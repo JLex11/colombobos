@@ -1,13 +1,23 @@
 import macroData from '../data/macro.json';
 import municipiosRaw from '../data/municipios.json';
+import verificacionesRaw from '../data/verificaciones.json';
 import { calcularEjecucionPGN } from './calculo';
 import { fetchPgnResumen2026, fetchSecopContratosCiudad } from './fuentes';
 import { type KvStoreLike, putKvJson } from './kv';
+import {
+	combinarVerificaciones,
+	extraerVerificacionesConWorkersAi,
+	generarVerificacionesOficiales,
+	parsearRssItems,
+	RSS_FISCAL_COLOMBIA_URL,
+	type WorkersAiLike,
+} from './noticias-ia';
 import {
 	type ContratoSecop,
 	type MacroSnapshot,
 	type MunicipioResumen,
 	parseMacroSnapshot,
+	parseVerificaciones,
 } from './schemas';
 
 export const CRON_TTL_SECONDS = 86_400; // 24 horas (el Cron corre cada 6 horas)
@@ -15,6 +25,7 @@ export const CRON_TTL_SECONDS = 86_400; // 24 horas (el Cron corre cada 6 horas)
 export interface CronEnv {
 	DATA_KV?: KvStoreLike;
 	SOCRATA_APP_TOKEN?: string;
+	AI?: WorkersAiLike;
 }
 
 export interface CronCiudadRef {
@@ -26,12 +37,16 @@ export interface CronSyncOptions {
 	fetchFn?: typeof fetch;
 	ciudades?: CronCiudadRef[];
 	limitPorCiudad?: number;
+	rssUrl?: string;
+	habilitarNoticiasIa?: boolean;
 }
 
 export interface CronSyncResult {
 	ok: boolean;
 	pgnActualizado: boolean;
 	ciudadesActualizadas: string[];
+	verificacionesActualizadas: boolean;
+	totalVerificaciones: number;
 	errores: string[];
 	ejecutadoEn: string;
 }
@@ -54,6 +69,8 @@ export async function ejecutarSincronizacionCron(
 			ok: false,
 			pgnActualizado: false,
 			ciudadesActualizadas,
+			verificacionesActualizadas: false,
+			totalVerificaciones: 0,
 			errores: ['DATA_KV no disponible'],
 			ejecutadoEn,
 		};
@@ -61,10 +78,11 @@ export async function ejecutarSincronizacionCron(
 
 	const kv = env.DATA_KV;
 	const appToken = env.SOCRATA_APP_TOKEN;
-	const fetchFn = opciones.fetchFn;
+	const fetchFn = opciones.fetchFn ?? fetch;
 	const ciudades = opciones.ciudades ?? ciudadesDefault;
 	const limitPorCiudad = opciones.limitPorCiudad ?? 10;
 
+	let macroActualizado: MacroSnapshot = parseMacroSnapshot(macroData);
 	let pgnActualizado = false;
 	try {
 		const resumen = await fetchPgnResumen2026({ appToken, fetchFn });
@@ -75,7 +93,7 @@ export async function ejecutarSincronizacionCron(
 				resumen.compromisosBillones,
 				resumen.pagosBillones,
 			);
-			const actualizado: MacroSnapshot = {
+			macroActualizado = {
 				...base,
 				ejecucionPGN: {
 					...base.ejecucionPGN,
@@ -87,7 +105,7 @@ export async function ejecutarSincronizacionCron(
 					fechaCorte: resumen.fechaCorte,
 				},
 			};
-			pgnActualizado = await putKvJson('macro:latest', actualizado, {
+			pgnActualizado = await putKvJson('macro:latest', macroActualizado, {
 				kv,
 				expirationTtl: CRON_TTL_SECONDS,
 			});
@@ -145,11 +163,57 @@ export async function ejecutarSincronizacionCron(
 		});
 	}
 
-	const ok = pgnActualizado || ciudadesActualizadas.length > 0;
+	let verificacionesActualizadas = false;
+	let totalVerificaciones = 0;
+	try {
+		const oficiales = generarVerificacionesOficiales(macroActualizado);
+		let noticiasExtraidas: ReturnType<typeof generarVerificacionesOficiales> = [];
+
+		if (env.AI && opciones.habilitarNoticiasIa !== false) {
+			try {
+				const rssUrl = opciones.rssUrl ?? RSS_FISCAL_COLOMBIA_URL;
+				const respRss = await fetchFn(rssUrl, {
+					headers: { Accept: 'application/rss+xml, application/xml, text/xml' },
+				});
+				if (respRss.ok) {
+					const xml = await respRss.text();
+					const itemsRss = parsearRssItems(xml, 6);
+					noticiasExtraidas = await extraerVerificacionesConWorkersAi(itemsRss, env.AI, {
+						fechaCorte: macroActualizado.ejecucionPGN.fechaCorte,
+					});
+				} else {
+					errores.push(`Error RSS (${respRss.status})`);
+				}
+			} catch (error) {
+				errores.push(
+					`Error RSS/Workers AI: ${error instanceof Error ? error.message : String(error)}`,
+				);
+			}
+		}
+
+		const fallback = parseVerificaciones(verificacionesRaw);
+		const combinadas = combinarVerificaciones(oficiales, noticiasExtraidas, fallback);
+		totalVerificaciones = combinadas.length;
+		verificacionesActualizadas = await putKvJson('verificaciones:latest', combinadas, {
+			kv,
+			expirationTtl: CRON_TTL_SECONDS,
+		});
+		if (!verificacionesActualizadas) {
+			errores.push('No se pudo escribir verificaciones:latest en DATA_KV');
+		}
+	} catch (error) {
+		errores.push(
+			`Error generando verificaciones: ${error instanceof Error ? error.message : String(error)}`,
+		);
+	}
+
+	const ok = pgnActualizado || ciudadesActualizadas.length > 0 || verificacionesActualizadas;
 	return {
 		ok,
 		pgnActualizado,
 		ciudadesActualizadas,
+		verificacionesActualizadas,
+		totalVerificaciones,
 		errores,
 		ejecutadoEn,
 	};

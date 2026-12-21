@@ -213,7 +213,12 @@ const pageDesc = municipio
 
 								<div class="flex items-baseline justify-between gap-2">
 									<span class="num font-display text-2xl font-bold text-accent">
-										{formatPorcentaje(municipio.plataPropiaPct, { decimales: 0 })} propios
+										<span
+											data-countup
+											data-to={municipio.plataPropiaPct}
+											data-decimals="0"
+											data-suffix="% propios"
+										>{formatPorcentaje(municipio.plataPropiaPct, { decimales: 0 })} propios</span>
 									</span>
 									<span class="num text-sm font-medium text-ink-muted">
 										{formatPorcentaje(municipio.plataNacionPct, { decimales: 0 })} Nación
@@ -251,7 +256,12 @@ const pageDesc = municipio
 									Inversión por habitante
 								</h3>
 								<p class="num font-display text-3xl font-bold tracking-tight text-ink sm:text-[2rem]">
-									{formatCOP(municipio.inversionPerCapitaCOP)}
+									<span
+										data-countup
+										data-to={municipio.inversionPerCapitaCOP}
+										data-decimals="0"
+										data-prefix="$"
+									>{formatCOP(municipio.inversionPerCapitaCOP)}</span>
 									<span class="font-sans text-sm font-normal text-ink-subtle"> / año</span>
 								</p>
 								<p class="text-xs text-ink-subtle">
@@ -279,13 +289,18 @@ const pageDesc = municipio
 								</div>
 
 								<p class="num font-display text-3xl font-bold tracking-tight text-ink sm:text-[2rem]">
-									{formatPorcentaje(municipio.ejecucionPct)}
+									<span
+										data-countup
+										data-to={municipio.ejecucionPct}
+										data-decimals="1"
+										data-suffix="%"
+									>{formatPorcentaje(municipio.ejecucionPct)}</span>
 									<span class="font-sans text-sm font-normal text-ink-subtle"> pagado</span>
 								</p>
 
 								<div class="h-2.5 overflow-hidden rounded-full bg-surface ring-1 ring-border">
 									<div
-										class="h-full rounded-full bg-accent"
+										class="anim-bar h-full rounded-full bg-accent"
 										style={`width: ${Math.max(0, Math.min(100, municipio.ejecucionPct))}%`}
 									></div>
 								</div>

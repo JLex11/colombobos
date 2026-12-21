@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { FlujoGastoItem } from '../../lib/schemas';
 	import { formatBillones, formatCOP, formatPorcentaje } from '../../lib/format';
+	import { crearNumeroAnimado } from '../../lib/tween.svelte';
 
 	interface Props {
 		porSector: FlujoGastoItem[];
@@ -41,6 +42,7 @@
 
 	let modoCasaActivo = $state(true);
 	let ingresoCasa = $state(4_000_000);
+	const ingresoCasaAnim = crearNumeroAnimado(() => ingresoCasa, 340, () => modoCasaActivo);
 
 	let rubroHoverId = $state<string | null>(null);
 	let rubroFocusId = $state<string | null>(null);
@@ -105,7 +107,7 @@
 			cuadros: cuadros[idx] ?? 0,
 			pesosBillete: (cuadros[idx] ?? 0) * 1_000,
 			colorHex: colores[idx] ?? '#1D4ED8',
-			montoCasa: Math.round(ingresoCasa * (item.porcentaje / 100)),
+			montoCasa: Math.round(ingresoCasaAnim.valor * (item.porcentaje / 100)),
 		}));
 	});
 
@@ -153,8 +155,7 @@
 	$effect(() => {
 		if (typeof window === 'undefined') return;
 
-		const alCambiarModoCasa = (event: Event) => {
-			const detail = (event as CustomEvent<ModoCasaDetail>).detail;
+		const aplicarEstado = (detail?: ModoCasaDetail) => {
 			if (!detail || typeof detail !== 'object') return;
 			if (typeof detail.activo === 'boolean') {
 				modoCasaActivo = detail.activo;
@@ -162,6 +163,15 @@
 			if (typeof detail.ingreso === 'number' && Number.isFinite(detail.ingreso) && detail.ingreso > 0) {
 				ingresoCasa = detail.ingreso;
 			}
+		};
+
+		const inicial = (window as Window & { __ccModoCasa?: ModoCasaDetail }).__ccModoCasa;
+		if (inicial) {
+			aplicarEstado(inicial);
+		}
+
+		const alCambiarModoCasa = (event: Event) => {
+			aplicarEstado((event as CustomEvent<ModoCasaDetail>).detail);
 		};
 
 		window.addEventListener('cc:modo-casa', alCambiarModoCasa);

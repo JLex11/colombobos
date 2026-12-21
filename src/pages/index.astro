@@ -106,6 +106,8 @@ const accesosRapidos = [
 			deficitPct={deficitFiscal.modoCasaBasePct}
 			ingresoInicial={4_000_000}
 			activoInicial={true}
+			ingresosPctPib={deficitFiscal.ingresosPctPib}
+			gastosPctPib={deficitFiscal.gastosPctPib}
 		/>
 	</section>
 
@@ -139,7 +141,12 @@ const accesosRapidos = [
 
 				<div class="space-y-1">
 					<p class="num font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-						{formatPorcentaje(deficitFiscal.valor)}{' '}
+						<span
+							data-countup
+							data-to={deficitFiscal.valor}
+							data-decimals="1"
+							data-suffix="%"
+						>{formatPorcentaje(deficitFiscal.valor)}</span>{' '}
 						<span class="text-base font-medium text-ink-subtle">
 							del <Glosario id="pib" class="text-ink-muted" />
 						</span>
@@ -195,7 +202,12 @@ const accesosRapidos = [
 
 				<div class="space-y-1">
 					<p class="num font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-						{formatPorcentaje(deudaPublica.valor)}{' '}
+						<span
+							data-countup
+							data-to={deudaPublica.valor}
+							data-decimals="1"
+							data-suffix="%"
+						>{formatPorcentaje(deudaPublica.valor)}</span>{' '}
 						<span class="text-base font-medium text-ink-subtle">
 							del <Glosario id="pib" class="text-ink-muted" />
 						</span>
@@ -325,7 +337,12 @@ const accesosRapidos = [
 
 				<div class="space-y-1">
 					<p class="num font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-						{formatPorcentaje(ejecucionPGN.pagadoPct)}{' '}
+						<span
+							data-countup
+							data-to={ejecucionPGN.pagadoPct}
+							data-decimals="1"
+							data-suffix="%"
+						>{formatPorcentaje(ejecucionPGN.pagadoPct)}</span>{' '}
 						<span class="text-base font-medium text-ink-subtle">ya pagado</span>
 					</p>
 					<p class="text-sm text-ink-muted">
@@ -383,7 +400,13 @@ const accesosRapidos = [
 
 				<div class="space-y-1">
 					<p class="num font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-						{formatBillones(recaudoDIAN.valor)}
+						<span
+							data-countup
+							data-to={recaudoDIAN.valor}
+							data-decimals="1"
+							data-prefix="$"
+							data-suffix=" billones"
+						>{formatBillones(recaudoDIAN.valor)}</span>
 					</p>
 					<p class="text-sm text-ink-muted">
 						Meta del año: <strong class="num font-semibold text-ink">{formatBillones(recaudoDIAN.metaBillones, { corto: true })}</strong>.

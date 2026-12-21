@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatCOP, formatPorcentaje } from '../../lib/format';
 	import type { MunicipioResumen } from '../../lib/schemas';
+	import { crearNumeroAnimado } from '../../lib/tween.svelte';
 
 	interface Props {
 		municipios: MunicipioResumen[];
@@ -36,6 +37,13 @@
 
 	const atrasadasA = $derived(ciudadA ? contarAtrasadas(ciudadA) : 0);
 	const atrasadasB = $derived(ciudadB ? contarAtrasadas(ciudadB) : 0);
+
+	const propiaAAnim = crearNumeroAnimado(() => ciudadA?.plataPropiaPct ?? 0, 360);
+	const propiaBAnim = crearNumeroAnimado(() => ciudadB?.plataPropiaPct ?? 0, 360);
+	const invAAnim = crearNumeroAnimado(() => ciudadA?.inversionPerCapitaCOP ?? 0, 360);
+	const invBAnim = crearNumeroAnimado(() => ciudadB?.inversionPerCapitaCOP ?? 0, 360);
+	const ejecAAnim = crearNumeroAnimado(() => ciudadA?.ejecucionPct ?? 0, 360);
+	const ejecBAnim = crearNumeroAnimado(() => ciudadB?.ejecucionPct ?? 0, 360);
 
 	$effect(() => {
 		if (municipios.length >= 2 && slugA === slugB) {
@@ -109,7 +117,7 @@
 						<div class="flex items-baseline justify-between text-xs">
 							<span class="font-medium text-ink">{ciudadA.nombre}</span>
 							<span class="num font-bold text-accent">
-								{formatPorcentaje(ciudadA.plataPropiaPct, { decimales: 0 })} propios
+								{formatPorcentaje(propiaAAnim.valor, { decimales: 0 })} propios
 							</span>
 						</div>
 						<div
@@ -131,7 +139,7 @@
 						<div class="flex items-baseline justify-between text-xs">
 							<span class="font-medium text-ink">{ciudadB.nombre}</span>
 							<span class="num font-bold text-ink">
-								{formatPorcentaje(ciudadB.plataPropiaPct, { decimales: 0 })} propios
+								{formatPorcentaje(propiaBAnim.valor, { decimales: 0 })} propios
 							</span>
 						</div>
 						<div
@@ -165,7 +173,7 @@
 						<div class="flex items-baseline justify-between text-xs">
 							<span class="font-medium text-ink">{ciudadA.nombre}</span>
 							<span class="num font-bold text-accent">
-								{formatCOP(ciudadA.inversionPerCapitaCOP)}/año
+								{formatCOP(invAAnim.valor)}/año
 							</span>
 						</div>
 						<div class="h-2.5 overflow-hidden rounded-full bg-surface ring-1 ring-border">
@@ -180,7 +188,7 @@
 						<div class="flex items-baseline justify-between text-xs">
 							<span class="font-medium text-ink">{ciudadB.nombre}</span>
 							<span class="num font-bold text-ink">
-								{formatCOP(ciudadB.inversionPerCapitaCOP)}/año
+								{formatCOP(invBAnim.valor)}/año
 							</span>
 						</div>
 						<div class="h-2.5 overflow-hidden rounded-full bg-surface ring-1 ring-border">
@@ -207,7 +215,7 @@
 						<div class="flex items-baseline justify-between text-xs">
 							<span class="font-medium text-ink">{ciudadA.nombre}</span>
 							<span class="num font-bold text-accent">
-								{formatPorcentaje(ciudadA.ejecucionPct)}
+								{formatPorcentaje(ejecAAnim.valor)}
 							</span>
 						</div>
 						<div class="h-2.5 overflow-hidden rounded-full bg-surface ring-1 ring-border">
@@ -222,7 +230,7 @@
 						<div class="flex items-baseline justify-between text-xs">
 							<span class="font-medium text-ink">{ciudadB.nombre}</span>
 							<span class="num font-bold text-ink">
-								{formatPorcentaje(ciudadB.ejecucionPct)}
+								{formatPorcentaje(ejecBAnim.valor)}
 							</span>
 						</div>
 						<div class="h-2.5 overflow-hidden rounded-full bg-surface ring-1 ring-border">

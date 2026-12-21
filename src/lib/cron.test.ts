@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { CRON_TTL_SECONDS, ejecutarSincronizacionCron } from './cron';
 import type { KvStoreLike } from './kv';
-import type { ContratoSecop, MacroSnapshot } from './schemas';
+import type { ContratoSecop, MacroSnapshot, VerificacionDebate } from './schemas';
+import type { WorkersAiLike } from './noticias-ia';
 
 function crearKvMock() {
 	const store = new Map<string, { value: string; ttl?: number }>();
@@ -22,6 +23,8 @@ describe('ejecutarSincronizacionCron', () => {
 		const res = await ejecutarSincronizacionCron({});
 		expect(res.ok).toBe(false);
 		expect(res.pgnActualizado).toBe(false);
+		expect(res.verificacionesActualizadas).toBe(false);
+		expect(res.totalVerificaciones).toBe(0);
 		expect(res.ciudadesActualizadas).toHaveLength(0);
 		expect(res.errores[0]).toContain('DATA_KV');
 	});
@@ -143,8 +146,78 @@ describe('ejecutarSincronizacionCron', () => {
 		expect(res.ok).toBe(true);
 		expect(res.pgnActualizado).toBe(false);
 		expect(res.ciudadesActualizadas).toEqual(['medellin']);
+		expect(res.verificacionesActualizadas).toBe(true);
 		expect(res.errores.length).toBeGreaterThanOrEqual(2);
 		expect(store.has('secop:medellin')).toBe(true);
 		expect(store.has('secop:cali')).toBe(false);
+		expect(store.has('verificaciones:latest')).toBe(true);
+	});
+
+	test('sincroniza RSS + Workers AI y escribe verificaciones:latest en DATA_KV', async () => {
+		const { kv, store } = crearKvMock();
+		const rssXml = `<?xml version="1.0"?><rss><channel><item><title>Gasto en vias sube 9,5% - Portafolio</title><link>https://www.portafolio.co/vias</link><pubDate>Mon, 21 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>`;
+
+		const fetchMock: typeof fetch = async (input) => {
+			const url = String(input);
+			if (url.includes('rss.demo')) {
+				return new Response(rssXml, { status: 200 });
+			}
+			if (url.includes('5phs-yqfw')) {
+				return new Response(
+					JSON.stringify([
+						{
+							anio: '2026',
+							nombremes: 'Noviembre',
+							vigencia: 'VigenciaActual',
+							apropiacionvigente: '543200000000000',
+							compromisos: '450000000000000',
+							obligaciones: '400000000000000',
+							pagos: '380000000000000',
+						},
+					]),
+					{ status: 200 },
+				);
+			}
+			return new Response(JSON.stringify([]), { status: 200 });
+		};
+
+		const aiMock: WorkersAiLike = {
+			async run() {
+				return {
+					response: JSON.stringify([
+						{
+							indice: 1,
+							titular: 'Gasto en vías sube 9,5%',
+							nominalPct: 9.5,
+							tema: 'regiones',
+							montoRefLabel: '+9,5% nominal',
+							loQueNoTeCuentan: 'Con inflación cerca de 7,11%, el alza real es menor.',
+						},
+					]),
+				};
+			},
+		};
+
+		const res = await ejecutarSincronizacionCron(
+			{ DATA_KV: kv, AI: aiMock },
+			{
+				fetchFn: fetchMock,
+				ciudades: [{ slug: 'medellin', nombre: 'Medellín' }],
+				rssUrl: 'https://rss.demo/fiscal',
+			},
+		);
+
+		expect(res.ok).toBe(true);
+		expect(res.pgnActualizado).toBe(true);
+		expect(res.verificacionesActualizadas).toBe(true);
+		expect(res.totalVerificaciones).toBe(6);
+		expect(res.errores).toHaveLength(0);
+
+		const entry = store.get('verificaciones:latest')!;
+		expect(entry.ttl).toBe(CRON_TTL_SECONDS);
+		const guardadas = JSON.parse(entry.value) as VerificacionDebate[];
+		expect(guardadas.some((v) => v.id.startsWith('rss-'))).toBe(true);
+		const pgnCard = guardadas.find((v) => v.id === 'ejecucion-pgn-caja')!;
+		expect(pgnCard.pagadoPct).toBeCloseTo(70.0, 1);
 	});
 });

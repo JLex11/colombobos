@@ -98,6 +98,37 @@ export interface TrucoCifra {
 	comoVerificar: string;
 }
 
+export type TemaVerificacion = 'presupuesto' | 'deuda' | 'impuestos' | 'ejecucion' | 'regiones';
+export type OrigenVerificacion = 'noticia' | 'oficial';
+export type TipoCalculoVerificacion = 'inflacion' | 'ejecucion' | 'pib';
+
+export interface VerificacionDebate {
+	id: string;
+	tema: TemaVerificacion;
+	origen: OrigenVerificacion;
+	titular: string;
+	dondeSono: string;
+	fechaPublicacion: string;
+	etiquetaOjo: string;
+	tipoCalculo: TipoCalculoVerificacion;
+	nominalPct: number;
+	inflacionPct: number;
+	montoRefLabel: string;
+	pagadoPct?: number;
+	comprometidoPct?: number;
+	valorActualLabel?: string;
+	faltanteLabel?: string;
+	pibAntesPct?: number;
+	pibAntesAnio?: number;
+	pibActualPct?: number;
+	pibPicoPct?: number;
+	pibPicoAnio?: number;
+	loQueNoTeCuentan: string;
+	fuente: string;
+	urlOficial: string;
+	fechaCorte: string;
+}
+
 export type TarjetaFormato = '1:1' | '9:16' | '16:9';
 export type TarjetaTema = 'claro' | 'oscuro';
 
@@ -438,6 +469,108 @@ export function parseTrucos(input: unknown): TrucoCifra[] {
 			ejemploCifra: exigirString(raw, 'ejemploCifra', ctx),
 			comoVerificar: exigirString(raw, 'comoVerificar', ctx),
 		};
+	});
+}
+
+const TEMAS_VERIFICACION = new Set<TemaVerificacion>([
+	'presupuesto',
+	'deuda',
+	'impuestos',
+	'ejecucion',
+	'regiones',
+]);
+const ORIGENES_VERIFICACION = new Set<OrigenVerificacion>(['noticia', 'oficial']);
+const TIPOS_CALCULO_VERIFICACION = new Set<TipoCalculoVerificacion>([
+	'inflacion',
+	'ejecucion',
+	'pib',
+]);
+
+function exigirNumeroOpcional(
+	obj: Record<string, unknown>,
+	campo: string,
+	contexto: string,
+): number | undefined {
+	const v = obj[campo];
+	if (v === undefined || v === null) return undefined;
+	return parseNumeroSoda(v, `${contexto}.${campo}`);
+}
+
+function exigirStringOpcional(
+	obj: Record<string, unknown>,
+	campo: string,
+	contexto: string,
+): string | undefined {
+	const v = obj[campo];
+	if (v === undefined || v === null) return undefined;
+	if (typeof v !== 'string' || v.trim().length === 0) {
+		throw new Error(`[${contexto}] Campo "${campo}" inválido o vacío.`);
+	}
+	return v.trim();
+}
+
+export function parseVerificaciones(raw: unknown): VerificacionDebate[] {
+	if (!Array.isArray(raw) || raw.length === 0) {
+		throw new Error('[verificaciones] Se esperaba un arreglo no vacío.');
+	}
+	return raw.map((item, i) => {
+		const ctx = `verificaciones[${i}]`;
+		if (!esObjeto(item)) throw new Error(`[${ctx}] Se esperaba un objeto.`);
+
+		const tema = exigirString(item, 'tema', ctx) as TemaVerificacion;
+		if (!TEMAS_VERIFICACION.has(tema)) {
+			throw new Error(`[${ctx}] Tema inválido: "${tema}".`);
+		}
+
+		const origen = exigirString(item, 'origen', ctx) as OrigenVerificacion;
+		if (!ORIGENES_VERIFICACION.has(origen)) {
+			throw new Error(`[${ctx}] Origen inválido: "${origen}".`);
+		}
+
+		const tipoCalculo = exigirString(item, 'tipoCalculo', ctx) as TipoCalculoVerificacion;
+		if (!TIPOS_CALCULO_VERIFICACION.has(tipoCalculo)) {
+			throw new Error(`[${ctx}] tipoCalculo inválido: "${tipoCalculo}".`);
+		}
+
+		const pagadoPct = exigirNumeroOpcional(item, 'pagadoPct', ctx);
+		const comprometidoPct = exigirNumeroOpcional(item, 'comprometidoPct', ctx);
+		const valorActualLabel = exigirStringOpcional(item, 'valorActualLabel', ctx);
+		const faltanteLabel = exigirStringOpcional(item, 'faltanteLabel', ctx);
+		const pibAntesPct = exigirNumeroOpcional(item, 'pibAntesPct', ctx);
+		const pibAntesAnio = exigirNumeroOpcional(item, 'pibAntesAnio', ctx);
+		const pibActualPct = exigirNumeroOpcional(item, 'pibActualPct', ctx);
+		const pibPicoPct = exigirNumeroOpcional(item, 'pibPicoPct', ctx);
+		const pibPicoAnio = exigirNumeroOpcional(item, 'pibPicoAnio', ctx);
+
+		const resultado: VerificacionDebate = {
+			id: exigirString(item, 'id', ctx),
+			tema,
+			origen,
+			titular: exigirString(item, 'titular', ctx),
+			dondeSono: exigirString(item, 'dondeSono', ctx),
+			fechaPublicacion: exigirFechaISO(item, 'fechaPublicacion', ctx),
+			etiquetaOjo: exigirString(item, 'etiquetaOjo', ctx),
+			tipoCalculo,
+			nominalPct: exigirNumero(item, 'nominalPct', ctx),
+			inflacionPct: exigirNumero(item, 'inflacionPct', ctx),
+			montoRefLabel: exigirString(item, 'montoRefLabel', ctx),
+			loQueNoTeCuentan: exigirString(item, 'loQueNoTeCuentan', ctx),
+			fuente: exigirString(item, 'fuente', ctx),
+			urlOficial: exigirString(item, 'urlOficial', ctx),
+			fechaCorte: exigirFechaISO(item, 'fechaCorte', ctx),
+		};
+
+		if (pagadoPct !== undefined) resultado.pagadoPct = pagadoPct;
+		if (comprometidoPct !== undefined) resultado.comprometidoPct = comprometidoPct;
+		if (valorActualLabel !== undefined) resultado.valorActualLabel = valorActualLabel;
+		if (faltanteLabel !== undefined) resultado.faltanteLabel = faltanteLabel;
+		if (pibAntesPct !== undefined) resultado.pibAntesPct = pibAntesPct;
+		if (pibAntesAnio !== undefined) resultado.pibAntesAnio = pibAntesAnio;
+		if (pibActualPct !== undefined) resultado.pibActualPct = pibActualPct;
+		if (pibPicoPct !== undefined) resultado.pibPicoPct = pibPicoPct;
+		if (pibPicoAnio !== undefined) resultado.pibPicoAnio = pibPicoAnio;
+
+		return resultado;
 	});
 }
 

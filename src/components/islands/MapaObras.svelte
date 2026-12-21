@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatCOP, formatPorcentaje, formatPP } from '../../lib/format';
 	import type { ObraPublica } from '../../lib/schemas';
+	import { crearNumeroAnimado } from '../../lib/tween.svelte';
 
 	interface Props {
 		ciudad: string;
@@ -25,6 +26,8 @@
 	const brechaPp = $derived(
 		obraActiva ? obraActiva.avanceFinancieroPct - obraActiva.avanceFisicoPct : 0,
 	);
+	const fisicoAnim = crearNumeroAnimado(() => obraActiva?.avanceFisicoPct ?? 0, 320);
+	const financieroAnim = crearNumeroAnimado(() => obraActiva?.avanceFinancieroPct ?? 0, 320);
 
 	// Obras ordenadas para dibujar la activa encima y evitar oclusión
 	const obrasOrdenadasPlot = $derived.by(() => {
@@ -596,7 +599,7 @@
 							<div class="flex items-baseline justify-between text-xs">
 								<span class="text-ink-muted">Lo construido</span>
 								<span class={`num text-sm font-bold ${meta.textFisico}`}>
-									{formatPorcentaje(obraActiva.avanceFisicoPct, { decimales: 0 })}
+									{formatPorcentaje(fisicoAnim.valor, { decimales: 0 })}
 								</span>
 							</div>
 							<div class="h-2 overflow-hidden rounded-full bg-bg ring-1 ring-border">
@@ -611,7 +614,7 @@
 							<div class="flex items-baseline justify-between text-xs">
 								<span class="text-ink-muted">Lo pagado</span>
 								<span class="num text-sm font-bold text-ink">
-									{formatPorcentaje(obraActiva.avanceFinancieroPct, { decimales: 0 })}
+									{formatPorcentaje(financieroAnim.valor, { decimales: 0 })}
 								</span>
 							</div>
 							<div class="h-2 overflow-hidden rounded-full bg-bg ring-1 ring-border">

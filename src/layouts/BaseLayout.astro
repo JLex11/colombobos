@@ -210,5 +210,65 @@ function isActive(href: string, current: string): boolean {
 				}
 			</div>
 		</nav>
+
+		<script>
+			import { formatearCountUp, interpolarNumero } from '../lib/countup';
+
+			const reduceMotion =
+				window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+			const nodos = document.querySelectorAll<HTMLElement>('[data-countup]');
+
+			if (!reduceMotion && nodos.length > 0) {
+				const DURACION_MS = 600;
+
+				const animar = (el: HTMLElement) => {
+					if (el.dataset.countupDone === '1') return;
+					el.dataset.countupDone = '1';
+
+					const objetivo = Number(el.dataset.to);
+					if (!Number.isFinite(objetivo)) return;
+
+					const decimales = Number(el.dataset.decimals ?? '0');
+					const prefijo = el.dataset.prefix ?? '';
+					const sufijo = el.dataset.suffix ?? '';
+					const conSigno = el.dataset.sign === 'true';
+					const opts = { decimales, prefijo, sufijo, conSigno };
+					const inicio = performance.now();
+
+					el.textContent = formatearCountUp(0, opts);
+
+					const tick = (ahora: number) => {
+						const progreso = Math.min(1, (ahora - inicio) / DURACION_MS);
+						const valor = interpolarNumero(0, objetivo, progreso);
+						el.textContent = formatearCountUp(valor, opts);
+						if (progreso < 1) {
+							requestAnimationFrame(tick);
+						} else {
+							el.textContent = formatearCountUp(objetivo, opts);
+						}
+					};
+
+					requestAnimationFrame(tick);
+				};
+
+				if ('IntersectionObserver' in window) {
+					const observer = new IntersectionObserver(
+						(entries) => {
+							for (const entry of entries) {
+								if (entry.isIntersecting) {
+									const el = entry.target as HTMLElement;
+									animar(el);
+									observer.unobserve(el);
+								}
+							}
+						},
+						{ threshold: 0.2 },
+					);
+					nodos.forEach((el) => observer.observe(el));
+				} else {
+					nodos.forEach(animar);
+				}
+			}
+		</script>
 	</body>
 </html>

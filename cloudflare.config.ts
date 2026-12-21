@@ -10,6 +10,7 @@ export default defineConfig({
 		env: {
 			ASSETS: bindings.assets(),
 			DATA_KV: bindings.kv(),
+			AI: bindings.ai(),
 		},
 		triggers: [triggers.scheduled({ schedule: '0 */6 * * *' })],
 		observability: {

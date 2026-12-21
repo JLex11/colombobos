@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { variacionRealPct } from '../../lib/calculo';
 	import { formatCOP, formatPorcentaje, formatPP } from '../../lib/format';
+	import { crearNumeroAnimado } from '../../lib/tween.svelte';
 
 	type LenteId = 'nominal' | 'real' | 'pib' | 'percapita' | 'pagado';
 
@@ -108,9 +109,45 @@
 	let claimId = $state('presupuesto');
 	let lenteActiva = $state<LenteId>('real');
 	let modoPersonalizado = $state(false);
+	let tituloPersonalizado = $state<string | null>(null);
 	let nominalInput = $state('8.4');
 	let inflacionInput = $state('7.11');
 	let baseHogar = $state(4_000_000);
+
+	interface PayloadCargarVerificacion {
+		titulo: string;
+		nominalPct: number;
+		inflacionPct: number;
+		lente: LenteId;
+	}
+
+	function aplicarVerificacionExterna(detail: PayloadCargarVerificacion) {
+		modoPersonalizado = true;
+		tituloPersonalizado = detail.titulo;
+		nominalInput = String(detail.nominalPct);
+		inflacionInput = String(detail.inflacionPct);
+		lenteActiva = detail.lente;
+	}
+
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		const win = window as Window & { __ccUltimaVerificacion?: PayloadCargarVerificacion };
+		if (win.__ccUltimaVerificacion) {
+			aplicarVerificacionExterna(win.__ccUltimaVerificacion);
+			win.__ccUltimaVerificacion = undefined;
+		}
+		const handler = (event: Event) => {
+			const custom = event as CustomEvent<PayloadCargarVerificacion>;
+			if (custom.detail) {
+				aplicarVerificacionExterna(custom.detail);
+				win.__ccUltimaVerificacion = undefined;
+			}
+		};
+		window.addEventListener('cc:cargar-verificacion', handler);
+		return () => {
+			window.removeEventListener('cc:cargar-verificacion', handler);
+		};
+	});
 
 	const claimActual = $derived(
 		afirmaciones.find((a) => a.id === claimId) ?? afirmaciones[0],
@@ -143,6 +180,13 @@
 	const hogarReal = $derived(Math.round(baseHogar * (realPct / 100)));
 	const hogarComidoInflacion = $derived(hogarNominal - hogarReal);
 
+	const nominalAnim = crearNumeroAnimado(() => nominalPct, 340);
+	const realAnim = crearNumeroAnimado(() => realPct, 340);
+	const brechaAnim = crearNumeroAnimado(() => brechaPP, 340);
+	const hogarRealAnim = crearNumeroAnimado(() => hogarReal, 340);
+	const hogarNominalAnim = crearNumeroAnimado(() => hogarNominal, 340);
+	const hogarComidoAnim = crearNumeroAnimado(() => hogarComidoInflacion, 340);
+
 	const barraRealAncho = $derived.by(() => {
 		if (nominalPct <= 0 || realPct <= 0) return 0;
 		return Math.min(100, Math.max(4, Math.round((realPct / nominalPct) * 100)));
@@ -155,7 +199,8 @@
 
 	const tituloDato = $derived(
 		modoPersonalizado
-			? `Dato comprobado: ${formatPorcentaje(nominalPct, { conSigno: true })} nominal`
+			? (tituloPersonalizado ??
+				`Dato comprobado: ${formatPorcentaje(nominalPct, { conSigno: true })} nominal`)
 			: claimActual.etiqueta,
 	);
 
@@ -212,6 +257,7 @@
 	function seleccionarAfirmacion(id: string) {
 		claimId = id;
 		modoPersonalizado = false;
+		tituloPersonalizado = null;
 		const encontrada = afirmaciones.find((a) => a.id === id);
 		if (encontrada) {
 			nominalInput = String(encontrada.nominalPct);
@@ -231,6 +277,7 @@
 
 	function restablecerEjemplo() {
 		modoPersonalizado = false;
+		tituloPersonalizado = null;
 		nominalInput = String(claimActual.nominalPct);
 		inflacionInput = String(claimActual.inflacionPct);
 	}
@@ -393,7 +440,7 @@
 				Sin inflación <span class="text-ink-subtle">(Nominal)</span>
 			</p>
 			<p class="num mt-1 font-display text-3xl font-bold tracking-tight text-ink">
-				{formatPorcentaje(nominalPct, { conSigno: true })}
+				{formatPorcentaje(nominalAnim.valor, { conSigno: true })}
 			</p>
 			<p class="mt-1 text-xs text-ink-muted">
 				El titular tal como suele anunciarse en pesos corrientes.
@@ -415,7 +462,7 @@
 					realPct < 0 ? 'text-alert' : 'text-accent'
 				}`}
 			>
-				{formatPorcentaje(realPct, { conSigno: true })}
+				{formatPorcentaje(realAnim.valor, { conSigno: true })}
 			</p>
 			<p class="mt-1 text-xs text-ink-muted">
 				Descontando la inflación anual de <span class="num font-medium text-ink">{formatPorcentaje(inflacionPct, { decimales: 2 })}</span>.
@@ -425,7 +472,7 @@
 		<div class="rounded-xl border border-amber-200/80 bg-surface p-4">
 			<p class="text-xs font-medium text-ink-subtle">Brecha por inflación</p>
 			<p class="num mt-1 font-display text-3xl font-bold tracking-tight text-warn">
-				{formatPP(brechaPP)}
+				{formatPP(brechaAnim.valor)}
 			</p>
 			<p class="mt-1 text-xs text-ink-muted">
 				se los comió la inflación
@@ -528,19 +575,19 @@
 			<div class="rounded-lg border border-border bg-bg px-3.5 py-2.5">
 				<span class="block text-[11px] text-ink-subtle">Aumento real</span>
 				<span class={`num font-display text-lg font-bold ${hogarReal < 0 ? 'text-alert' : 'text-ok'}`}>
-					{formatCOP(hogarReal)}
+					{formatCOP(hogarRealAnim.valor)}
 				</span>
 			</div>
 			<div class="rounded-lg border border-border bg-bg px-3.5 py-2.5">
 				<span class="block text-[11px] text-ink-subtle">Aumento nominal anunciado</span>
 				<span class="num font-display text-lg font-bold text-ink">
-					{formatCOP(hogarNominal)}
+					{formatCOP(hogarNominalAnim.valor)}
 				</span>
 			</div>
 			<div class="rounded-lg border border-border bg-bg px-3.5 py-2.5">
 				<span class="block text-[11px] text-ink-subtle">Lo que se comió la inflación</span>
 				<span class="num font-display text-lg font-bold text-warn">
-					{formatCOP(hogarComidoInflacion)}
+					{formatCOP(hogarComidoAnim.valor)}
 				</span>
 			</div>
 		</div>

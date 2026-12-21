@@ -6,12 +6,16 @@ import Glosario from '../components/ui/Glosario.astro';
 import FuentePie from '../components/ui/FuentePie.astro';
 import ComprobadorCifras from '../components/islands/ComprobadorCifras.svelte';
 import SerieHistoricaChart from '../components/islands/SerieHistoricaChart.svelte';
+import VerificacionesFeed from '../components/islands/VerificacionesFeed.svelte';
 import seriesRaw from '../data/series.json';
 import trucosRaw from '../data/trucos.json';
-import { parseSeriesHistoricas, parseTrucos } from '../lib/schemas';
+import verificacionesRaw from '../data/verificaciones.json';
+import { parseSeriesHistoricas, parseTrucos, parseVerificaciones } from '../lib/schemas';
+import { calcularVerificacionCard } from '../lib/verificaciones';
 
 const serie = parseSeriesHistoricas(seriesRaw);
 const trucos = parseTrucos(trucosRaw);
+const verificaciones = parseVerificaciones(verificacionesRaw).map(calcularVerificacionCard);
 ---
 
 <BaseLayout
@@ -32,20 +36,88 @@ const trucos = parseTrucos(trucosRaw);
 				Lo que no te dicen
 			</h1>
 			<p class="text-base leading-relaxed text-ink-muted sm:text-lg">
-				Cuando citan un récord económico suelen omitir la inflación (<Glosario id="ipc" />), el tamaño
-				del país (<Glosario id="pib" />), la diferencia en <Glosario id="pp" /> o si la plata pasó de
-				estar <Glosario id="apropiado" /> a <Glosario id="pagado" />. Compruébalo en dos clics.
+				Cifras que sonaron en noticias y reportes oficiales, ya cruzadas con inflación
+				(<Glosario id="ipc" />), tamaño del país (<Glosario id="pib" />), diferencia en
+				{' '}<Glosario id="pp" /> y ejecución real entre <Glosario id="apropiado" /> y
+				{' '}<Glosario id="pagado" />. Si escuchaste otro dato, abre la calculadora libre más abajo.
 			</p>
 		</div>
 	</section>
 
-	<!-- Comprobador interactivo -->
-	<div class="mt-8">
-		<ComprobadorCifras client:visible />
-	</div>
+	<!-- Feed protagonista: cards ya calculadas del debate reciente -->
+	<section aria-labelledby="conversacion-titulo" class="mt-8 space-y-5">
+		<div class="flex flex-wrap items-end justify-between gap-3">
+			<div class="max-w-2xl space-y-1">
+				<h2 id="conversacion-titulo" class="font-display text-2xl font-semibold text-ink">
+					En la conversación esta semana
+				</h2>
+				<p class="text-sm text-ink-muted sm:text-base">
+					Cada tarjeta traduce el titular a plata de hoy o ejecución real en caja, lista para
+					compartir o ajustar.
+				</p>
+			</div>
+			<a
+				href="#comprobador-libre"
+				class="text-xs font-semibold text-accent underline decoration-blue-200 underline-offset-4 hover:decoration-accent"
+			>
+				¿Tienes otra cifra? Ir a la calculadora ↓
+			</a>
+		</div>
+
+		<VerificacionesFeed client:visible {verificaciones} />
+	</section>
+
+	<!-- Comprobador interactivo secundario y colapsable -->
+	<section id="comprobador-libre" aria-label="Calculadora libre de cifras" class="mt-10 scroll-mt-6">
+		<details
+			id="comprobador-detalles"
+			class="group rounded-2xl border border-border bg-surface"
+		>
+			<summary
+				class="flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 transition-colors hover:bg-bg/60 sm:px-7"
+			>
+				<div class="space-y-1">
+					<div class="flex flex-wrap items-center gap-2">
+						<span class="font-display text-base font-semibold text-ink sm:text-lg">
+							¿Escuchaste otro dato? Compruébalo tú mismo
+						</span>
+						<span
+							class="inline-flex items-center rounded-full border border-border bg-bg px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-subtle"
+						>
+							Calculadora libre
+						</span>
+					</div>
+					<p class="text-xs text-ink-muted sm:text-sm">
+						Escribe cualquier porcentaje nominal o inflación para ver el efecto real y convertirlo
+						en tarjeta.
+					</p>
+				</div>
+				<svg
+					class="h-5 w-5 shrink-0 text-ink-subtle transition-transform group-open:rotate-180"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path d="m6 9 6 6 6-6"></path>
+				</svg>
+			</summary>
+
+			<div class="border-t border-border p-3 sm:p-5">
+				<ComprobadorCifras client:visible />
+			</div>
+		</details>
+	</section>
 
 	<!-- Gráfica histórica multi-gobierno -->
-	<section aria-label="Serie histórica multi-gobierno 2010 a 2026" class="mt-10 space-y-3">
+	<section
+		id="serie-historica"
+		aria-label="Serie histórica multi-gobierno 2010 a 2026"
+		class="mt-10 scroll-mt-6 space-y-3"
+	>
 		<SerieHistoricaChart client:visible {serie} />
 		<div class="rounded-2xl border border-border bg-surface px-5 py-3">
 			<FuentePie
