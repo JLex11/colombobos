@@ -24,4 +24,5 @@ pnpm-debug.log*
 .idea/
 
 .wrangler/
+.cloudflare/
 worker-configuration.d.ts

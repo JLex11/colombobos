@@ -1,0 +1,182 @@
+---
+export const prerender = true;
+
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { NOTA_LIMITE_MODO_CASA, UVT_2026_COP } from '../lib/calculo';
+import { formatCOP } from '../lib/format';
+
+const fuentes = [
+	{
+		dominio: 'Presupuesto nacional (PGN)',
+		entidad: 'MinHacienda en datos.gov.co',
+		id: '5phs-yqfw',
+		frecuencia: 'Mensual (rezago 1–3 meses)',
+		url: 'https://www.datos.gov.co/Hacienda-y-Cr-dito-P-blico/Informaci-n-de-Gastos-del-Presupuesto-General-de-l/5phs-yqfw',
+		nota: 'Filtramos vigencia = VigenciaActual y tomamos el último mes calendario acumulado (no se suman meses entre sí).',
+	},
+	{
+		dominio: 'Contratos públicos',
+		entidad: 'Colombia Compra Eficiente (SECOP II)',
+		id: 'jbjy-vk9h',
+		frecuencia: 'Semanal',
+		url: 'https://www.datos.gov.co/Estad-sticas-Nacionales/SECOP-II-Contratos-Electr-nicos/jbjy-vk9h',
+		nota: 'dias_adicionados alimenta "Pidió más plazo". No inventamos % de sobrecosto porque este dataset no expone el valor inicial.',
+	},
+	{
+		dominio: 'Procesos de compra',
+		entidad: 'Colombia Compra Eficiente (SECOP II)',
+		id: 'p6dx-8zbt',
+		frecuencia: 'Semanal',
+		url: 'https://www.datos.gov.co/Estad-sticas-Nacionales/SECOP-II-Procesos-de-Contrataci-n/p6dx-8zbt',
+		nota: 'Licitaciones, convocatorias y adjudicaciones abiertas.',
+	},
+	{
+		dominio: 'Series macro multi-gobierno',
+		entidad: 'Banco de la República (SUAMECA)',
+		id: 'Serie 6100 · SPNF',
+		frecuencia: 'Trimestral / anual',
+		url: 'https://suameca.banrep.gov.co/estadisticas-economicas/informacionSerie/6100/sector_publico_no_financiero',
+		nota: 'Referencia para balance fiscal y deuda pública comparando varios gobiernos.',
+	},
+	{
+		dominio: 'Obras e inversión territorial',
+		entidad: 'DNP — MapaInversiones, TerriData y CIFFIT',
+		id: 'Territorio',
+		frecuencia: 'Mensual / semestral',
+		url: 'https://mapainversiones.dnp.gov.co/',
+		nota: 'Compara lo construido (avance físico) frente a lo pagado (avance financiero).',
+	},
+	{
+		dominio: 'Ejecución ciudadana y recaudo',
+		entidad: 'Portal de Transparencia Económica (PTE) / MinHacienda',
+		id: 'PTE',
+		frecuencia: 'Mensual',
+		url: 'https://www.pte.gov.co/',
+		nota: 'Contraste de recaudo DIAN y apropiaciones vigentes.',
+	},
+] as const;
+
+const formulas = [
+	{
+		titulo: 'A plata de hoy (descontar inflación)',
+		expresion: 'Real = ((1 + nominal / 100) / (1 + inflación / 100) − 1) × 100',
+		detalle: 'Fórmula exacta de Fisher. Evita inflar logros presupuestales cuando los precios también suben.',
+	},
+	{
+		titulo: 'Como % del PIB',
+		expresion: '% PIB = (valor / PIB) × 100',
+		detalle: 'Sirve para comparar cifras entre 2010 y 2026 según el tamaño real de la economía.',
+	},
+	{
+		titulo: 'Conversión de UVT (2026)',
+		expresion: `Pesos = UVT × ${formatCOP(UVT_2026_COP)}`,
+		detalle: 'Referencia base para traducir topes de reformas tributarias a salarios mensuales (95 UVT ≈ $4,9M/mes).',
+	},
+	{
+		titulo: 'Modo Casa (escala de déficit)',
+		expresion: 'Gasto hogar = ingreso × (1 + déficit% / 100)',
+		detalle: NOTA_LIMITE_MODO_CASA,
+	},
+] as const;
+---
+
+<BaseLayout
+	title="Metodología y fuentes — Colombobos"
+	description="Fórmulas abiertas, reglas de neutralidad y catálogo de fuentes estatales oficiales que respaldan cada cifra de Colombobos."
+>
+	<section class="max-w-3xl space-y-3">
+		<p class="text-xs font-semibold uppercase tracking-wider text-accent">Transparencia auditable</p>
+		<h1 class="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+			Metodología y fuentes oficiales
+		</h1>
+		<p class="text-base text-ink-muted">
+			Cada cifra en <strong class="font-semibold text-ink">Colombobos</strong> debe poder rastrearse
+			en dos clics hasta un portal estatal oficial. Aquí explicamos exactamente cómo calculamos y qué
+			límites tienen los datos.
+		</p>
+	</section>
+
+	<section class="mt-10 space-y-4">
+		<h2 class="font-display text-xl font-semibold text-ink">Reglas de neutralidad</h2>
+		<div class="grid gap-4 md:grid-cols-3">
+			<article class="rounded-2xl border border-border bg-surface p-5">
+				<h3 class="font-display text-base font-semibold text-ink">Varios gobiernos</h3>
+				<p class="mt-1.5 text-sm text-ink-muted">
+					Las gráficas históricas comparan periodos presidenciales completos (2010–2026), nunca un
+					solo mandato aislado.
+				</p>
+			</article>
+			<article class="rounded-2xl border border-border bg-surface p-5">
+				<h3 class="font-display text-base font-semibold text-ink">Dos lados simétricos</h3>
+				<p class="mt-1.5 text-sm text-ink-muted">
+					En cada reforma en trámite mostramos el mismo peso para <em>Lo que defienden</em> y{' '}
+					<em>Lo que critican</em>.
+				</p>
+			</article>
+			<article class="rounded-2xl border border-border bg-surface p-5">
+				<h3 class="font-display text-base font-semibold text-ink">Corte real sin inventos</h3>
+				<p class="mt-1.5 text-sm text-ink-muted">
+					Cuando una entidad pública lleva rezago, mostramos la fecha real del dato en lugar de
+					rellenar meses faltantes.
+				</p>
+			</article>
+		</div>
+	</section>
+
+	<section class="mt-12 space-y-4">
+		<h2 class="font-display text-xl font-semibold text-ink">Fórmulas que usamos</h2>
+		<div class="grid gap-4 md:grid-cols-2">
+			{
+				formulas.map((f) => (
+					<article class="rounded-2xl border border-border bg-bg p-5">
+						<h3 class="font-display text-base font-semibold text-ink">{f.titulo}</h3>
+						<p class="num mt-2 rounded-lg border border-border bg-surface px-3 py-2 font-mono text-xs text-ink">
+							{f.expresion}
+						</p>
+						<p class="mt-2.5 text-sm text-ink-muted">{f.detalle}</p>
+					</article>
+				))
+			}
+		</div>
+	</section>
+
+	<section class="mt-12 space-y-4">
+		<h2 class="font-display text-xl font-semibold text-ink">Fuentes oficiales conectadas</h2>
+		<div class="overflow-hidden rounded-2xl border border-border bg-bg">
+			<div class="overflow-x-auto">
+				<table class="w-full border-collapse text-left text-sm">
+					<thead class="border-b border-border bg-surface text-xs uppercase tracking-wide text-ink-subtle">
+						<tr>
+							<th class="px-4 py-3 font-semibold">Dominio</th>
+							<th class="px-4 py-3 font-semibold">Entidad / Dataset</th>
+							<th class="px-4 py-3 font-semibold">Frecuencia</th>
+							<th class="px-4 py-3 font-semibold">Notas técnicas</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-border">
+						{
+							fuentes.map((f) => (
+								<tr class="align-top">
+									<td class="px-4 py-3.5 font-medium text-ink">{f.dominio}</td>
+									<td class="px-4 py-3.5">
+										<a
+											href={f.url}
+											target="_blank"
+											rel="noopener noreferrer"
+											class="font-medium text-accent hover:underline"
+										>
+											{f.entidad}
+										</a>
+										<span class="num mt-0.5 block text-xs text-ink-subtle">{f.id}</span>
+									</td>
+									<td class="px-4 py-3.5 text-xs text-ink-muted">{f.frecuencia}</td>
+									<td class="px-4 py-3.5 text-xs text-ink-muted">{f.nota}</td>
+								</tr>
+							))
+						}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</section>
+</BaseLayout>

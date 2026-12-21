@@ -1,0 +1,142 @@
+[
+	{
+		"id": "pib",
+		"termino": "PIB",
+		"terminoOficial": "Producto Interno Bruto",
+		"definicion": "Todo lo que produce y vende Colombia en un año; sirve para comparar cifras grandes según el tamaño real del país.",
+		"ejemplo": "Una deuda de 58,4% del PIB equivale a poco más de medio año de producción nacional."
+	},
+	{
+		"id": "pgn",
+		"termino": "PGN",
+		"terminoOficial": "Presupuesto General de la Nación",
+		"definicion": "El presupuesto anual aprobado por el Congreso para que el Gobierno Nacional funcione, invierta y pague intereses.",
+		"ejemplo": "En el corte oficial 2026 ronda los $543,2 billones."
+	},
+	{
+		"id": "ipc",
+		"termino": "IPC",
+		"terminoOficial": "Índice de Precios al Consumidor",
+		"definicion": "Mide cuánto suben los precios de la canasta familiar; se usa para pasar cifras a plata de hoy.",
+		"ejemplo": "Si un rubro sube +8,4% pero la inflación fue ~7,1%, solo ganó +1,2% real."
+	},
+	{
+		"id": "pp",
+		"termino": "pp",
+		"terminoOficial": "Puntos porcentuales",
+		"definicion": "La resta directa entre dos porcentajes (no es lo mismo que variar en %).",
+		"ejemplo": "Pasar de 54,2% a 58,4% del PIB es subir +4,2 pp."
+	},
+	{
+		"id": "uvt",
+		"termino": "UVT",
+		"terminoOficial": "Unidad de Valor Tributario",
+		"definicion": "Unidad que usa la DIAN para no reescribir cada año los topes de impuestos cuando sube la inflación.",
+		"ejemplo": "95 UVT ≈ $4,9M/mes en 2026."
+	},
+	{
+		"id": "sgp",
+		"termino": "SGP",
+		"terminoOficial": "Sistema General de Participaciones",
+		"definicion": "La plata que el Gobierno Nacional gira cada año a alcaldías y gobernaciones para salud, educación y agua.",
+		"ejemplo": "En municipios pequeños suele cubrir más de la mitad de la caja local."
+	},
+	{
+		"id": "deficit-fiscal",
+		"termino": "Déficit fiscal",
+		"terminoOficial": "Balance fiscal del Gobierno Nacional",
+		"definicion": "La diferencia cuando el Estado gasta más de lo que le entra por impuestos y otras rentas en el año.",
+		"ejemplo": "Con −5,1% del PIB, por cada $4M que entran se gastan $4,2M."
+	},
+	{
+		"id": "deuda-publica",
+		"termino": "Deuda pública",
+		"terminoOficial": "Deuda neta del Gobierno Nacional (TES y externa)",
+		"definicion": "La plata que debe el Estado a bancos, fondos y otros países, más los intereses que paga cada año.",
+		"ejemplo": "Hoy consume 21% del PGN solo en intereses y abonos."
+	},
+	{
+		"id": "recaudo-dian",
+		"termino": "Recaudo DIAN",
+		"terminoOficial": "Recaudo tributario bruto vs. meta",
+		"definicion": "Los impuestos que sí alcanzaron a entrar a la caja nacional frente a lo que el Gobierno esperaba cobrar.",
+		"ejemplo": "En el corte actual van $264,5 B de una meta de $275,5 B."
+	},
+	{
+		"id": "apropiado",
+		"termino": "En papel",
+		"terminoOficial": "Apropiación vigente",
+		"definicion": "Lo que quedó aprobado en el presupuesto y se puede gastar este año.",
+		"ejemplo": "Es el 100% de la línea de partida."
+	},
+	{
+		"id": "comprometido",
+		"termino": "Con contrato",
+		"terminoOficial": "Compromisos presupuestales",
+		"definicion": "La parte de lo aprobado que ya tiene contrato firmado o respaldo legal con un proveedor.",
+		"ejemplo": "Va en 81,0% del total del año."
+	},
+	{
+		"id": "pagado",
+		"termino": "Ya pagado",
+		"terminoOficial": "Pagos efectivos",
+		"definicion": "La plata que efectivamente ya salió del tesoro y llegó a quien ejecutó el bien o servicio.",
+		"ejemplo": "Va en 68,2%; el 31,8% restante sigue en trámite o sin girar."
+	},
+	{
+		"id": "base-gravable",
+		"termino": "Base gravable",
+		"terminoOficial": "Base gravable del impuesto",
+		"definicion": "La parte de tus ingresos o compras sobre la que sí se calcula el impuesto, después de restar deducciones.",
+		"ejemplo": "Si ganas $5,5M pero tienes rentas exentas, el impuesto no se aplica sobre todo el salario."
+	},
+	{
+		"id": "regimen-simple",
+		"termino": "Régimen Simple",
+		"terminoOficial": "Régimen Simple de Tributación (RST)",
+		"definicion": "Un esquema opcional para pequeños negocios e independientes que agrupa varios impuestos en un solo pago.",
+		"ejemplo": "Suele usarse en tiendas, consultorías y comercios con ingresos moderados."
+	},
+	{
+		"id": "ciffit",
+		"termino": "CIFFIT",
+		"terminoOficial": "Consulta de Información Financiera Territorial (DNP)",
+		"definicion": "Portal del DNP que resume cuántos ingresos propios tiene cada municipio y qué tanto depende de Bogotá.",
+		"ejemplo": "Medellín figura con 64% de plata propia y 36% transferida por la Nación."
+	},
+	{
+		"id": "terridata",
+		"termino": "TerriData",
+		"terminoOficial": "Sistema de Estadísticas Territoriales (DNP)",
+		"definicion": "Base oficial del DNP para comparar inversión, población y desempeño de alcaldías y gobernaciones.",
+		"ejemplo": "Permite ver la inversión por habitante: $1.840.000/año en el ejemplo de Medellín."
+	},
+	{
+		"id": "secop",
+		"termino": "SECOP II",
+		"terminoOficial": "Sistema Electrónico para la Contratación Pública",
+		"definicion": "La plataforma donde las entidades públicas publican licitaciones, contratos y proveedores en línea.",
+		"ejemplo": "Alimenta la lista de contratos más grandes en datos.gov.co (dataset jbjy-vk9h)."
+	},
+	{
+		"id": "prorroga",
+		"termino": "Pidió más plazo",
+		"terminoOficial": "Prórroga / Días adicionados",
+		"definicion": "Días extra que se le suman a un contrato cuando no se alcanza a terminar en la fecha pactada.",
+		"ejemplo": "Se lee directo del campo dias_adicionados en SECOP II."
+	},
+	{
+		"id": "adicion",
+		"termino": "Subió de precio",
+		"terminoOficial": "Adición presupuestal del contrato",
+		"definicion": "Plata adicional que se le añade a un contrato ya firmado (en Colombia no puede superar el 50% inicial por regla general).",
+		"ejemplo": "Requiere comparar valor inicial vs. modificado (no viene desglosado en jbjy-vk9h solo)."
+	},
+	{
+		"id": "spnf",
+		"termino": "SPNF",
+		"terminoOficial": "Sector Público No Financiero",
+		"definicion": "Foto amplia de las cuentas del Estado que suma Gobierno Nacional, alcaldías, gobernaciones y seguridad social.",
+		"ejemplo": "Es la metodología de Banco de la República en SUAMECA."
+	}
+]

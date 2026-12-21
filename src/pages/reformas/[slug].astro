@@ -1,0 +1,608 @@
+---
+export const prerender = true;
+
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Glosario from '../../components/ui/Glosario.astro';
+import FuentePie from '../../components/ui/FuentePie.astro';
+import IngresoSliderReforma from '../../components/islands/IngresoSliderReforma.svelte';
+import ReformaFiltros from '../../components/islands/ReformaFiltros.svelte';
+import { UVT_2026_COP } from '../../lib/calculo';
+import { formatCOP, formatFechaCorte } from '../../lib/format';
+
+export async function getStaticPaths() {
+	const reformas = await getCollection('reformas');
+	return reformas.map((reforma) => ({
+		params: { slug: reforma.id },
+		props: { reforma },
+	}));
+}
+
+const { reforma } = Astro.props;
+const { data } = reforma;
+const { Content } = await render(reforma);
+
+const uvtRef = data.uvtReferencia ?? UVT_2026_COP;
+const ingresoEjemplo = data.ingresoEjemploMensual ?? 5_500_000;
+const corteLegible = formatFechaCorte(data.fechaCorte);
+
+const impactoMeta = {
+	'te-sube': {
+		label: 'Te sube',
+		pillClass: 'border-rose-200 bg-rose-50 text-alert',
+		dotClass: 'bg-alert',
+		strike: false,
+	},
+	'te-alivia': {
+		label: 'Te alivia',
+		pillClass: 'border-emerald-200 bg-emerald-50 text-ok',
+		dotClass: 'bg-ok',
+		strike: false,
+	},
+	'en-debate': {
+		label: 'En debate',
+		pillClass: 'border-amber-200 bg-amber-50 text-warn',
+		dotClass: 'bg-warn',
+		strike: false,
+	},
+	'se-cayo': {
+		label: 'Se cayó',
+		pillClass: 'border-border bg-surface text-ink-subtle',
+		dotClass: 'bg-ink-subtle',
+		strike: true,
+	},
+} as const;
+
+const perfilLabels: Record<string, string> = {
+	empleado: 'Empleado',
+	independiente: 'Independiente',
+	familia: 'Familia / Hogar',
+	pyme: 'Pyme',
+	'comprador-online': 'Comprador online',
+};
+
+const pasoActualNombre = data.pasos[data.pasoActual - 1] ?? `Paso ${data.pasoActual}`;
+---
+
+<BaseLayout
+	title={`${data.titulo} — Colombobos`}
+	description={data.subtitulo}
+	activePath="/reformas"
+>
+	<!-- Breadcrumb & Header editorial -->
+	<section class="max-w-3xl space-y-4">
+		<nav aria-label="Ruta de navegación" class="flex flex-wrap items-center gap-2 text-xs font-medium text-ink-subtle">
+			<a href="/reformas" class="transition-colors hover:text-accent">Reformas</a>
+			<span aria-hidden="true">/</span>
+			<span class="text-ink-muted">{data.titulo}</span>
+		</nav>
+
+		<div class="space-y-2.5">
+			<span class="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-accent">
+				{data.badgeEstado}
+			</span>
+			<h1 class="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+				¿Qué cambia con esta ley?
+			</h1>
+			<p class="text-base text-ink-muted sm:text-lg">
+				<strong class="font-semibold text-ink">{data.titulo}.</strong> {data.subtitulo}
+			</p>
+		</div>
+
+		<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-subtle">
+			<span class="num">Actualizado {corteLegible}</span>
+			<span aria-hidden="true">·</span>
+			<span>{data.fuente}</span>
+			<span aria-hidden="true">·</span>
+			<a
+				href={data.urlOficial}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+			>
+				<span>Enlace oficial al Congreso</span>
+				<svg
+					class="h-3 w-3"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path d="M7 17 17 7"></path>
+					<path d="M8 7h9v9"></path>
+				</svg>
+			</a>
+		</p>
+	</section>
+
+	<!-- Stepper legislativo horizontal/responsive en HTML+CSS (0 KB JS) -->
+	<section
+		aria-label="Estado legislativo del proyecto"
+		class="mt-8 rounded-2xl border border-border bg-bg p-5"
+	>
+		<ol class="grid grid-cols-1 gap-3 sm:grid-cols-5 sm:gap-2">
+			{
+				data.pasos.map((paso, idx) => {
+					const numPaso = idx + 1;
+					const completado = numPaso < data.pasoActual;
+					const actual = numPaso === data.pasoActual;
+					const estadoTexto = completado ? 'Completado' : actual ? 'En curso' : 'Pendiente';
+
+					return (
+						<li
+							aria-current={actual ? 'step' : undefined}
+							class:list={[
+								'relative flex items-center gap-3 sm:flex-col sm:items-start sm:gap-2',
+								!completado && !actual && 'opacity-60',
+							]}
+						>
+							<div class="flex w-full items-center gap-2">
+								<span
+									class:list={[
+										'num flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+										completado && 'border border-emerald-200 bg-emerald-50 text-ok',
+										actual && 'border-2 border-accent bg-blue-50 text-accent',
+										!completado && !actual && 'border border-border bg-surface text-ink-subtle',
+									]}
+								>
+									{completado ? (
+										<svg
+											class="h-3.5 w-3.5"
+											viewBox="0 0 24 24"
+											fill="none"
+											stroke="currentColor"
+											stroke-width="2.5"
+											stroke-linecap="round"
+											stroke-linejoin="round"
+											aria-hidden="true"
+										>
+											<path d="M20 6 9 17l-5-5"></path>
+										</svg>
+									) : (
+										numPaso
+									)}
+								</span>
+								{idx < data.pasos.length - 1 && (
+									<span
+										aria-hidden="true"
+										class:list={[
+											'hidden h-px flex-1 sm:block',
+											completado ? 'bg-ok/50' : 'bg-border',
+										]}
+									></span>
+								)}
+							</div>
+							<div class="min-w-0">
+								<p
+									class:list={[
+										'font-display text-sm font-semibold leading-tight',
+										actual ? 'text-accent' : completado ? 'text-ink' : 'text-ink-muted',
+									]}
+								>
+									<span class="num mr-1 text-ink-subtle sm:hidden">{numPaso}.</span>
+									{paso}
+								</p>
+								<p
+									class:list={[
+										'text-[11px] font-medium',
+										completado ? 'text-ok' : actual ? 'text-accent' : 'text-ink-subtle',
+									]}
+								>
+									{estadoTexto}
+								</p>
+							</div>
+						</li>
+					);
+				})
+			}
+		</ol>
+
+		<div class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border pt-3 text-xs text-ink-muted">
+			<span class="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true"></span>
+			<span>
+				Estado actual: <strong class="font-semibold text-ink">En {pasoActualNombre.toLowerCase()}</strong>
+				(paso <span class="num">{data.pasoActual}</span> de <span class="num">{data.pasos.length}</span>)
+				· Corte <span class="num">{corteLegible}</span>. Las cifras pueden cambiar antes de la votación final.
+			</span>
+		</div>
+	</section>
+
+	<!-- Contexto MDX + Glosario inline -->
+	<section class="mt-6 rounded-2xl border border-border bg-surface p-5 sm:p-6">
+		<div class="max-w-3xl text-sm leading-relaxed text-ink-muted [&_strong]:font-semibold [&_strong]:text-ink">
+			<Content />
+		</div>
+		<div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3 text-xs text-ink-subtle">
+			<span class="font-medium text-ink-muted">Glosario rápido:</span>
+			<Glosario id="uvt" class="text-ink" />
+			<Glosario id="base-gravable" class="text-ink" />
+			<Glosario id="regimen-simple" class="text-ink" />
+		</div>
+	</section>
+
+	<!-- Simulador de ingreso mensual (Isla Svelte 5) -->
+	<div class="mt-8">
+		<IngresoSliderReforma
+			client:visible
+			uvtReferencia={uvtRef}
+			umbralUvt={95}
+			ingresoInicial={ingresoEjemplo}
+		/>
+	</div>
+
+	<!-- Filtros combinados por perfil e impacto (Isla Svelte 5) -->
+	<div class="mt-6">
+		<ReformaFiltros client:visible totalInicial={data.articulos.length} />
+	</div>
+
+	<!-- Artículos punto por punto: acordeones nativos <details>/<summary> -->
+	<section aria-labelledby="articulos-titulo" class="mt-6 space-y-3">
+		<div class="flex flex-wrap items-baseline justify-between gap-2">
+			<h2 id="articulos-titulo" class="font-display text-xl font-semibold text-ink">
+				Artículos clave, punto por punto
+			</h2>
+			<span class="text-xs text-ink-subtle">
+				Toca cualquier artículo para abrirlo o leer su texto oficial
+			</span>
+		</div>
+
+		<div class="space-y-3">
+			{
+				data.articulos.map((art, index) => {
+					const meta = impactoMeta[art.impacto];
+					const perfilesTexto = art.perfil.map((p) => perfilLabels[p] ?? p).join(' · ');
+					const dialogId = `dialog-${art.id}`;
+					const esArt14 = art.id === 'art-14';
+
+					return (
+						<details
+							data-articulo
+							data-impacto={art.impacto}
+							data-perfiles={art.perfil.join(' ')}
+							open={index === 0}
+							class="group rounded-2xl border border-border bg-bg transition-colors open:border-ink-subtle/70"
+						>
+							<summary class="flex cursor-pointer list-none flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between [&::-webkit-details-marker]:hidden">
+								<div class="min-w-0 space-y-1.5">
+									<div class="flex flex-wrap items-center gap-2">
+										<span class="num text-xs font-semibold uppercase tracking-wide text-ink-subtle">
+											{art.numero}
+										</span>
+										<span
+											class:list={[
+												'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold sm:hidden',
+												meta.pillClass,
+												meta.strike && 'line-through',
+											]}
+										>
+											<span class:list={['h-1.5 w-1.5 rounded-full', meta.dotClass]} aria-hidden="true"></span>
+											{meta.label}
+										</span>
+									</div>
+									<h3
+										class:list={[
+											'font-display text-base font-semibold leading-snug sm:text-lg',
+											art.impacto === 'se-cayo' ? 'text-ink-muted' : 'text-ink',
+										]}
+									>
+										{art.titulo}
+									</h3>
+								</div>
+
+								<div class="flex shrink-0 items-center justify-between gap-2.5 sm:justify-end">
+									<span class="num rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted">
+										{art.resumenCabecera}
+									</span>
+									<span
+										class:list={[
+											'hidden items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold sm:inline-flex',
+											meta.pillClass,
+											meta.strike && 'line-through',
+										]}
+									>
+										<span class:list={['h-1.5 w-1.5 rounded-full', meta.dotClass]} aria-hidden="true"></span>
+										{meta.label}
+									</span>
+									<svg
+										class="h-4 w-4 shrink-0 text-ink-subtle transition-transform duration-150 group-open:rotate-180"
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										aria-hidden="true"
+									>
+										<path d="m6 9 6 6 6-6"></path>
+									</svg>
+								</div>
+							</summary>
+
+							<div class="space-y-4 border-t border-border px-5 pb-5 pt-4">
+								<p class="text-xs font-medium text-ink-subtle">
+									Aplica a: <span class="text-ink-muted">{perfilesTexto}</span>
+								</p>
+
+								<p class="max-w-3xl text-sm leading-relaxed text-ink-muted sm:text-[15px]">
+									{art.explicacion}
+								</p>
+
+								<div class="rounded-xl border border-border bg-surface p-4 text-sm">
+									{esArt14 ? (
+										<p class="text-ink">
+											<strong class="font-semibold">Ejemplo concreto:</strong> Si te entran{' '}
+											<span class="num font-semibold">{formatCOP(ingresoEjemplo)}/mes</span>
+											(por encima de <span class="num font-medium">95 UVT ≈ $4,9M/mes</span>),
+											el impacto estimado sería entre{' '}
+											<span class="num font-semibold text-alert">+$42.000</span> y{' '}
+											<span class="num font-semibold text-alert">+$68.000/mes</span>.
+											Mueve el control de arriba para ver tu rango.
+										</p>
+									) : art.efectoBaseMensual !== 0 ? (
+										<p class="text-ink">
+											<strong class="font-semibold">Impacto de referencia:</strong>{' '}
+											<span
+												class:list={[
+													'num font-semibold',
+													art.efectoBaseMensual < 0 ? 'text-ok' : 'text-warn',
+												]}
+											>
+												{formatCOP(art.efectoBaseMensual, { conSigno: true, sufijo: '/mes' })}
+											</span>
+											{art.tasaPct !== undefined && (
+												<span class="text-ink-muted">
+													{' '}
+													(tasa de referencia: <span class="num font-medium">{art.tasaPct}%</span>)
+												</span>
+											)}
+											.
+										</p>
+									) : (
+										<p class="text-ink-muted">
+											<strong class="font-semibold text-ink">Sin efecto vigente:</strong>{' '}
+											este artículo fue retirado durante el trámite en comisiones y hoy no
+											genera cobro adicional.
+										</p>
+									)}
+								</div>
+
+								<div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+									<button
+										type="button"
+										data-open-dialog={dialogId}
+										class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-bg px-3 py-1.5 text-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+									>
+										<svg
+											class="h-3.5 w-3.5"
+											viewBox="0 0 24 24"
+											fill="none"
+											stroke="currentColor"
+											stroke-width="2"
+											stroke-linecap="round"
+											stroke-linejoin="round"
+											aria-hidden="true"
+										>
+											<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path>
+											<path d="M14 2v6h6"></path>
+											<path d="M16 13H8"></path>
+											<path d="M16 17H8"></path>
+										</svg>
+										<span>Leer texto oficial completo</span>
+									</button>
+
+									<span class="text-[11px] text-ink-subtle">
+										No pierdes tus filtros al abrirlo
+									</span>
+								</div>
+							</div>
+						</details>
+					);
+				})
+			}
+		</div>
+	</section>
+
+	<!-- <dialog> nativos con el texto oficial completo de cada artículo -->
+	{
+		data.articulos.map((art) => {
+			const meta = impactoMeta[art.impacto];
+			const dialogId = `dialog-${art.id}`;
+			const headingId = `dialog-titulo-${art.id}`;
+
+			return (
+				<dialog
+					id={dialogId}
+					aria-labelledby={headingId}
+					class="m-auto w-[min(42rem,calc(100vw-2rem))] rounded-2xl border border-border bg-bg p-0 text-ink shadow-2xl backdrop:bg-ink/40"
+				>
+					<div class="flex items-start justify-between gap-4 border-b border-border p-5">
+						<div class="space-y-1.5">
+							<div class="flex flex-wrap items-center gap-2">
+								<span class="num text-xs font-semibold uppercase tracking-wide text-ink-subtle">
+									{art.numero} · Texto oficial
+								</span>
+								<span
+									class:list={[
+										'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold',
+										meta.pillClass,
+										meta.strike && 'line-through',
+									]}
+								>
+									<span class:list={['h-1.5 w-1.5 rounded-full', meta.dotClass]} aria-hidden="true"></span>
+									{meta.label}
+								</span>
+							</div>
+							<h3 id={headingId} class="font-display text-lg font-semibold leading-snug text-ink">
+								{art.titulo}
+							</h3>
+						</div>
+						<button
+							type="button"
+							data-close-dialog
+							aria-label="Cerrar texto oficial"
+							class="shrink-0 cursor-pointer rounded-lg border border-border bg-bg p-1.5 text-ink-subtle transition-colors hover:bg-surface hover:text-ink"
+						>
+							<svg
+								class="h-4 w-4"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								aria-hidden="true"
+							>
+								<path d="M18 6 6 18"></path>
+								<path d="m6 6 12 12"></path>
+							</svg>
+						</button>
+					</div>
+
+					<div class="max-h-[65svh] space-y-4 overflow-y-auto p-5">
+						<div class="rounded-xl border border-border bg-surface p-4">
+							<p class="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">
+								En español claro
+							</p>
+							<p class="mt-1.5 text-sm leading-relaxed text-ink-muted">{art.explicacion}</p>
+						</div>
+						<div>
+							<p class="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">
+								Redacción del proyecto radicado / ponencia
+							</p>
+							<p class="mt-2 text-sm leading-relaxed text-ink">{art.textoOficial}</p>
+						</div>
+					</div>
+
+					<div class="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface px-5 py-3.5 text-xs">
+						<a
+							href={data.urlOficial}
+							target="_blank"
+							rel="noopener noreferrer"
+							class="font-medium text-accent hover:underline"
+						>
+							Consultar en el Congreso →
+						</a>
+						<button
+							type="button"
+							data-close-dialog
+							class="cursor-pointer rounded-lg bg-ink px-3.5 py-1.5 font-semibold text-bg transition-opacity hover:opacity-90"
+						>
+							Cerrar
+						</button>
+					</div>
+				</dialog>
+			);
+		})
+	}
+
+	<!-- Bloque simétrico: ¿Qué dice cada lado? -->
+	<section aria-labelledby="debate-titulo" class="mt-12 space-y-5">
+		<div class="space-y-1">
+			<h2 id="debate-titulo" class="font-display text-2xl font-semibold text-ink">
+				¿Qué dice cada lado?
+			</h2>
+			<p class="text-sm text-ink-muted">
+				Síntesis equilibrada de las posturas técnicas y gremiales registradas durante el trámite.
+			</p>
+		</div>
+
+		<div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+			<div class="flex flex-col rounded-2xl border border-border border-l-4 border-l-ok bg-bg p-6">
+				<h3 class="mb-4 flex items-center gap-2 font-display text-lg font-semibold text-ink">
+					<span class="h-2 w-2 rounded-full bg-ok" aria-hidden="true"></span>
+					<span>Lo que defienden</span>
+				</h3>
+				<ul class="space-y-3.5 text-sm leading-relaxed text-ink-muted">
+					{
+						data.loQueDefienden.map((punto) => (
+							<li class="flex items-start gap-2.5">
+								<span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-ok/70" aria-hidden="true"></span>
+								<span>{punto}</span>
+							</li>
+						))
+					}
+				</ul>
+			</div>
+
+			<div class="flex flex-col rounded-2xl border border-border border-l-4 border-l-alert bg-bg p-6">
+				<h3 class="mb-4 flex items-center gap-2 font-display text-lg font-semibold text-ink">
+					<span class="h-2 w-2 rounded-full bg-alert" aria-hidden="true"></span>
+					<span>Lo que critican</span>
+				</h3>
+				<ul class="space-y-3.5 text-sm leading-relaxed text-ink-muted">
+					{
+						data.loQueCritican.map((punto) => (
+							<li class="flex items-start gap-2.5">
+								<span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-alert/70" aria-hidden="true"></span>
+								<span>{punto}</span>
+							</li>
+						))
+					}
+				</ul>
+			</div>
+		</div>
+	</section>
+
+	<!-- CTA de cierre editorial -->
+	<section class="mt-10 flex flex-col items-start justify-between gap-4 rounded-2xl border border-border bg-surface p-5 sm:p-6 md:flex-row md:items-center">
+		<div class="space-y-1">
+			<h2 class="font-display text-lg font-semibold text-ink">
+				¿Quieres explicar un punto en un grupo o red social?
+			</h2>
+			<p class="text-sm text-ink-muted">
+				Arma una ficha visual limpia con la fuente oficial y la fecha de corte visibles.
+			</p>
+		</div>
+		<div class="flex shrink-0 flex-wrap items-center gap-3">
+			<a
+				href="/tarjeta"
+				class="rounded-lg bg-accent px-4 py-2.5 text-xs font-semibold text-bg transition-opacity hover:opacity-90"
+			>
+				Arma tu tarjeta para WhatsApp
+			</a>
+			<a
+				href="/metodologia"
+				class="rounded-lg border border-border bg-bg px-4 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-ink-subtle"
+			>
+				Ver metodología
+			</a>
+		</div>
+	</section>
+
+	<!-- Fuente auditable al cierre -->
+	<div class="mt-8">
+		<FuentePie
+			fuente={data.fuente}
+			urlOficial={data.urlOficial}
+			fechaCorte={data.fechaCorte}
+			nota={`UVT de referencia 2026: ${formatCOP(uvtRef)}. El análisis separa hechos del texto radicado y posturas en debate.`}
+		/>
+	</div>
+</BaseLayout>
+
+<script>
+	document.addEventListener('click', (event) => {
+		const target = event.target instanceof Element ? event.target : null;
+		if (!target) return;
+
+		const openBtn = target.closest<HTMLButtonElement>('[data-open-dialog]');
+		if (openBtn?.dataset.openDialog) {
+			const dialog = document.getElementById(openBtn.dataset.openDialog);
+			if (dialog instanceof HTMLDialogElement) dialog.showModal();
+			return;
+		}
+
+		const closeBtn = target.closest('[data-close-dialog]');
+		if (closeBtn) {
+			closeBtn.closest('dialog')?.close();
+			return;
+		}
+
+		if (target instanceof HTMLDialogElement && target.open) {
+			target.close();
+		}
+	});
+</script>

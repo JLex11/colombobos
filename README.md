@@ -1,63 +1,39 @@
-# Astro Starter Kit: Blog
+# Colombobos
 
-```sh
-bun create astro@latest -- --template blog
+Medio digital de periodismo de datos fiscales enfocado en el ciudadano de a pie en Colombia: traduce el presupuesto, la deuda, las reformas y los contratos públicos a lenguaje cercano, con fuentes oficiales verificables y sin sesgo partidista.
+
+## Stack
+
+- **Framework:** [Astro 7](https://astro.build) con `@astrojs/cloudflare` (prerender por defecto + SSR donde aplica)
+- **Tipografía:** `Inter` + `Geist` con `tabular-nums`
+- **Interactividad:** [Svelte 5](https://svelte.dev) en islas pequeñas y quirúrgicas (`client:visible` / `client:idle`)
+- **Estilos:** [Tailwind CSS v4](https://tailwindcss.com)
+- **Datos y APIs:** snapshots versionados en `src/data/` + endpoints ligeros en `src/pages/api/` con **Cloudflare KV** y **Cron Trigger**
+- **Contenido editorial:** MDX (`@astrojs/mdx`) + Content Collections
+- **Iconos y tarjetas PNG:** `astro-iconify`, `astro-og-canvas` y `sharp`
+- **Runtime y tests:** [Bun](https://bun.sh) (`bun test`)
+
+## Comandos rápidos
+
+```bash
+bun install                 # Instalar dependencias
+bun run dev                 # Levantar servidor local
+bun test                    # Ejecutar tests unitarios (cálculos, formato y esquemas)
+bun run build               # Compilar producción (Cloudflare Workers)
+bun run preview             # Probar el build localmente
+bun run generate-types      # Generar tipos de Cloudflare Workers
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+## Documentación
 
-Features:
+- [AGENTS.md](AGENTS.md) — Reglas obligatorias para agentes y colaboradores (JS mínimo, islas Svelte 5, rutas reales, `bun test`, rigor editorial).
+- [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) — Mapa de rutas, endpoints API + KV + Cron, islas Svelte 5, estructura de `src/` y roadmap por hitos.
+- [docs/SISTEMA_DISENO_Y_CONTENIDO.md](docs/SISTEMA_DISENO_Y_CONTENIDO.md) — Tokens Tailwind v4, `Inter` + `Geist`, IDs de las 10 pantallas en Stitch y guía de microcopy coloquial.
+- [docs/FUENTES_DE_DATOS.md](docs/FUENTES_DE_DATOS.md) — APIs y portales oficiales (`datos.gov.co`, BanRep, DANE, DNP, SECOP II), contrato de datos y cifras base unificadas.
 
-- ✅ Minimal styling (make it your own!)
-- ✅ 100/100 Lighthouse performance
-- ✅ SEO-friendly with canonical URLs and Open Graph data
-- ✅ Sitemap support
-- ✅ RSS Feed support
-- ✅ Markdown & MDX support
+## Roadmap
 
-## 🚀 Project Structure
-
-Inside of your Astro project, you'll see the following folders and files:
-
-```text
-├── public/
-├── src/
-│   ├── assets/
-│   ├── components/
-│   ├── content/
-│   ├── layouts/
-│   └── pages/
-├── astro.config.mjs
-├── README.md
-├── package.json
-└── tsconfig.json
-```
-
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
-
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
-
-The `src/content/` directory contains "collections" of related Markdown and MDX documents. Use `getCollection()` to retrieve posts from `src/content/blog/`, and type-check your frontmatter using an optional schema. See [Astro's Content Collections docs](https://docs.astro.build/en/guides/content-collections/) to learn more.
-
-Any static assets, like images, can be placed in the `public/` directory.
-
-## 🧞 Commands
-
-All commands are run from the root of the project, from a terminal:
-
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `bun install`             | Installs dependencies                            |
-| `bun dev`             | Starts local dev server at `localhost:4321`      |
-| `bun build`           | Build your production site to `./dist/`          |
-| `bun preview`         | Preview your build locally, before deploying     |
-| `bun astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `bun astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Check out [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
-
-## Credit
-
-This theme is based off of the lovely [Bear Blog](https://github.com/HermanMartinus/bearblog/).
+1. **Hito 1 — Fundación + Portada (`/`):** limpiar starter, configurar `Inter` + `Geist`, tokens Tailwind v4, `BaseLayout`, `Glosario`, tests base (`bun test`) y **Tu bolsillo**.
+2. **Hito 2 — Core viral:** `/sin-cuento`, `/tarjeta` y `/api/tarjeta.png`.
+3. **Hito 3 — Capa editorial:** `/reformas` y `/reformas/[slug]` en MDX.
+4. **Hito 4 — Endpoints API + KV + Cron + Territorial:** `/api/*`, Cloudflare KV, Cron Trigger y `/tu-ciudad/[municipio]` conectado a `datos.gov.co`.

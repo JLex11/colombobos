@@ -1,5 +1,5 @@
-// Place any global data in this file.
-// You can import this data from anywhere in your site by using the `import` keyword.
-
-export const SITE_TITLE = 'Astro Blog';
-export const SITE_DESCRIPTION = 'Welcome to my website!';
+export const SITE_TITLE = 'Colombobos';
+export const SITE_DESCRIPTION =
+	'Las cuentas públicas de Colombia explicadas en español claro, con cifras oficiales verificables y sin sesgo partidista.';
+export const CORTE_OFICIAL_LABEL = 'Cifras oficiales · Dic 2026';
+export const CORTE_OFICIAL_ISO = '2026-12-01';

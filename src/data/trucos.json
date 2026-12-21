@@ -1,0 +1,47 @@
+[
+	{
+		"id": "inflacion",
+		"numero": 1,
+		"titulo": "No descontar la inflación",
+		"loQueDicen": "«Aprobamos el presupuesto más alto de la historia: subió +8,4%».",
+		"loQueNoTeCuentan": "En pesos corrientes casi todos los años son récord solo porque todo se encarece. Sin restar el IPC, el anuncio infla cuánto alcanzó realmente.",
+		"ejemploCifra": "+8,4% sin inflación vs. +1,2% a plata de hoy (−7,2 pp se los comió la inflación).",
+		"comoVerificar": "Pasa la cifra a pesos constantes usando la fórmula de Fisher con el IPC del DANE."
+	},
+	{
+		"id": "papel-vs-pagado",
+		"numero": 2,
+		"titulo": "Confundir lo aprobado con lo pagado",
+		"loQueDicen": "«Destinamos $78,8 billones a educación o $40,2 billones a vías este año».",
+		"loQueNoTeCuentan": "Una cosa es la plata anotada en el papel (apropiada) y otra la que ya tiene contrato o efectivamente salió del tesoro para obras y salarios.",
+		"ejemploCifra": "100% en papel · 81,0% con contrato · 68,2% ya pagado (31,8% sigue sin girar).",
+		"comoVerificar": "Revisa las tres etapas (apropiado, comprometido y pagado) en MinHacienda (5phs-yqfw) o el PTE."
+	},
+	{
+		"id": "deuda-sin-pib",
+		"numero": 3,
+		"titulo": "Mostrar la deuda sin el tamaño del país",
+		"loQueDicen": "«Recibimos la deuda más alta jamás vista en pesos».",
+		"loQueNoTeCuentan": "Un país que produce más también puede cargar una deuda más grande. Mirar solo el monto en pesos ignora la economía (PIB) y choques como la pandemia de 2020.",
+		"ejemploCifra": "Deuda/PIB: 36,4% en 2010 · pico 61,4% en 2020 · 54,2% en 2022 · 58,4% en Dic 2026 (+4,2 pp).",
+		"comoVerificar": "Compara siempre la deuda como % del PIB en la serie multi-gobierno de BanRep (SUAMECA)."
+	},
+	{
+		"id": "sin-per-capita",
+		"numero": 4,
+		"titulo": "Tirar billones totales sin dividir por persona",
+		"loQueDicen": "«Invertimos $2,4 billones en infraestructura para esta región».",
+		"loQueNoTeCuentan": "Los departamentos más poblados siempre reciben más plata en total. Sin dividir por habitante, parece más favorable de lo que realmente le toca a cada ciudadano.",
+		"ejemploCifra": "$2,4 billones repartidos en ~7,9 millones de habitantes equivalen a ~$304.000 por persona.",
+		"comoVerificar": "Divide el monto entre la población proyectada por el DANE para comparar en igualdad de condiciones."
+	},
+	{
+		"id": "cherry-picking",
+		"numero": 5,
+		"titulo": "Recortar el calendario a conveniencia",
+		"loQueDicen": "«En mi gobierno bajó el déficit» o «en el anterior se disparó la inflación».",
+		"loQueNoTeCuentan": "Elegir un único trimestre favorable o un año de crisis global (como 2020) esconde la tendencia real de fondo y puede armar dos titulares opuestos con la misma tabla.",
+		"ejemploCifra": "1 trimestre elegido vs. 64 trimestres (serie completa 2010–2026 en cuatro gobiernos).",
+		"comoVerificar": "Exige siempre la serie de varios gobiernos completos antes de sacar conclusiones."
+	}
+]

@@ -1,0 +1,139 @@
+---
+export const prerender = true;
+
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Glosario from '../components/ui/Glosario.astro';
+import FuentePie from '../components/ui/FuentePie.astro';
+import ComprobadorCifras from '../components/islands/ComprobadorCifras.svelte';
+import SerieHistoricaChart from '../components/islands/SerieHistoricaChart.svelte';
+import seriesRaw from '../data/series.json';
+import trucosRaw from '../data/trucos.json';
+import { parseSeriesHistoricas, parseTrucos } from '../lib/schemas';
+
+const serie = parseSeriesHistoricas(seriesRaw);
+const trucos = parseTrucos(trucosRaw);
+---
+
+<BaseLayout
+	title="Lo que no te dicen — Colombobos"
+	description="Comprueba cifras del debate público con inflación (IPC), tamaño de la economía (% del PIB), ejecución real y series históricas 2010–2026."
+>
+	<!-- Hero: Lo que no te dicen -->
+	<section class="space-y-4">
+		<div class="max-w-3xl space-y-2.5">
+			<p class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-warn">
+				<span>Sin cuento · Cifras con contexto</span>
+				<span aria-hidden="true" class="text-border">·</span>
+				<span class="num font-medium normal-case tracking-normal text-ink-subtle">
+					Corte Dic 2026
+				</span>
+			</p>
+			<h1 class="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl lg:text-[2.65rem] lg:leading-[1.1]">
+				Lo que no te dicen
+			</h1>
+			<p class="text-base leading-relaxed text-ink-muted sm:text-lg">
+				Cuando citan un récord económico suelen omitir la inflación (<Glosario id="ipc" />), el tamaño
+				del país (<Glosario id="pib" />), la diferencia en <Glosario id="pp" /> o si la plata pasó de
+				estar <Glosario id="apropiado" /> a <Glosario id="pagado" />. Compruébalo en dos clics.
+			</p>
+		</div>
+	</section>
+
+	<!-- Comprobador interactivo -->
+	<div class="mt-8">
+		<ComprobadorCifras client:visible />
+	</div>
+
+	<!-- Gráfica histórica multi-gobierno -->
+	<section aria-label="Serie histórica multi-gobierno 2010 a 2026" class="mt-10 space-y-3">
+		<SerieHistoricaChart client:visible {serie} />
+		<div class="rounded-2xl border border-border bg-surface px-5 py-3">
+			<FuentePie
+				fuente={serie.fuente}
+				urlOficial={serie.urlOficial}
+				fechaCorte={serie.fechaCorte}
+				nota={serie.metodologia}
+			/>
+		</div>
+	</section>
+
+	<!-- Los 5 trucos con cifras más usados (0 KB JS) -->
+	<section aria-labelledby="trucos-titulo" class="mt-12 space-y-5">
+		<div class="max-w-2xl space-y-1.5">
+			<h2 id="trucos-titulo" class="font-display text-2xl font-semibold text-ink">
+				Los 5 trucos con cifras más usados
+			</h2>
+			<p class="text-sm text-ink-muted sm:text-base">
+				Guía rápida para detectar omisiones frecuentes en discursos, ruedas de prensa y cadenas de WhatsApp.
+			</p>
+		</div>
+
+		<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+			{
+				trucos.map((truco) => (
+					<article class="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-bg p-5">
+						<div class="space-y-3">
+							<div class="flex items-center justify-between gap-2">
+								<span class="num text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">
+									Truco #{truco.numero}
+								</span>
+								<span class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-warn">
+									OJO AL DATO
+								</span>
+							</div>
+
+							<h3 class="font-display text-lg font-semibold leading-snug text-ink">
+								{truco.titulo}
+							</h3>
+
+							<div class="space-y-2.5 text-sm">
+								<div class="rounded-xl border border-border bg-surface p-3">
+									<p class="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">
+										Lo que dicen
+									</p>
+									<p class="mt-1 font-medium leading-snug text-ink">
+										{truco.loQueDicen}
+									</p>
+								</div>
+
+								<div class="rounded-xl border border-amber-200/70 bg-amber-50/50 p-3">
+									<p class="text-[11px] font-semibold uppercase tracking-wide text-warn">
+										Lo que no te cuentan
+									</p>
+									<p class="mt-1 leading-relaxed text-ink-muted">
+										{truco.loQueNoTeCuentan}
+									</p>
+								</div>
+							</div>
+
+							<p class="num rounded-lg border border-border bg-bg px-3 py-2 text-xs font-medium text-ink">
+								{truco.ejemploCifra}
+							</p>
+						</div>
+
+						<details class="group border-t border-border pt-3 text-xs">
+							<summary class="flex cursor-pointer list-none items-center justify-between font-semibold text-accent hover:underline">
+								<span>Cómo verificarlo</span>
+								<svg
+									class="h-3.5 w-3.5 transition-transform group-open:rotate-180"
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="2"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+								>
+									<path d="m6 9 6 6 6-6"></path>
+								</svg>
+							</summary>
+							<p class="mt-2 leading-relaxed text-ink-muted">
+								{truco.comoVerificar}
+							</p>
+						</details>
+					</article>
+				))
+			}
+		</div>
+	</section>
+</BaseLayout>

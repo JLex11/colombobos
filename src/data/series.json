@@ -1,0 +1,151 @@
+{
+	"id": "serie-fiscal-2010-2026",
+	"titulo": "Deuda pública e inflación presupuestal (2010–2026)",
+	"subtitulo": "Serie histórica multi-gobierno para leer cada cifra con el contexto completo de cuatro periodos presidenciales.",
+	"fuente": "Banco de la República (SUAMECA) · MinHacienda · DANE",
+	"urlOficial": "https://suameca.banrep.gov.co/estadisticas-economicas/informacionSerie/6100/sector_publico_no_financiero",
+	"fechaCorte": "2026-12-01",
+	"metodologia": "Deuda del Gobierno Nacional como % del PIB (cierre anual / corte proyectado Dic 2026). Variación real calculada con fórmula de Fisher: ((1 + nominal) / (1 + inflación IPC) − 1) × 100.",
+	"puntos": [
+		{
+			"anio": 2010,
+			"gobierno": "Santos I (2010–2014)",
+			"deudaPctPib": 36.4,
+			"variacionNominalPct": 6.8,
+			"variacionRealPct": 3.5,
+			"inflacionPct": 3.2
+		},
+		{
+			"anio": 2011,
+			"gobierno": "Santos I (2010–2014)",
+			"deudaPctPib": 35.1,
+			"variacionNominalPct": 7.5,
+			"variacionRealPct": 3.7,
+			"inflacionPct": 3.7
+		},
+		{
+			"anio": 2012,
+			"gobierno": "Santos I (2010–2014)",
+			"deudaPctPib": 34.1,
+			"variacionNominalPct": 8.9,
+			"variacionRealPct": 6.3,
+			"inflacionPct": 2.4
+		},
+		{
+			"anio": 2013,
+			"gobierno": "Santos I (2010–2014)",
+			"deudaPctPib": 37.2,
+			"variacionNominalPct": 10.6,
+			"variacionRealPct": 8.5,
+			"inflacionPct": 1.9
+		},
+		{
+			"anio": 2014,
+			"gobierno": "Santos II (2014–2018)",
+			"deudaPctPib": 40.0,
+			"variacionNominalPct": 8.2,
+			"variacionRealPct": 4.3,
+			"inflacionPct": 3.7
+		},
+		{
+			"anio": 2015,
+			"gobierno": "Santos II (2014–2018)",
+			"deudaPctPib": 45.0,
+			"variacionNominalPct": 4.8,
+			"variacionRealPct": -1.9,
+			"inflacionPct": 6.8,
+			"hito": "Choque petrolero"
+		},
+		{
+			"anio": 2016,
+			"gobierno": "Santos II (2014–2018)",
+			"deudaPctPib": 45.6,
+			"variacionNominalPct": 3.9,
+			"variacionRealPct": -1.8,
+			"inflacionPct": 5.8
+		},
+		{
+			"anio": 2017,
+			"gobierno": "Santos II (2014–2018)",
+			"deudaPctPib": 44.9,
+			"variacionNominalPct": 7.2,
+			"variacionRealPct": 3.0,
+			"inflacionPct": 4.1
+		},
+		{
+			"anio": 2018,
+			"gobierno": "Duque (2018–2022)",
+			"deudaPctPib": 48.6,
+			"variacionNominalPct": 5.9,
+			"variacionRealPct": 2.6,
+			"inflacionPct": 3.2
+		},
+		{
+			"anio": 2019,
+			"gobierno": "Duque (2018–2022)",
+			"deudaPctPib": 50.3,
+			"variacionNominalPct": 9.8,
+			"variacionRealPct": 5.8,
+			"inflacionPct": 3.8
+		},
+		{
+			"anio": 2020,
+			"gobierno": "Duque (2018–2022)",
+			"deudaPctPib": 61.4,
+			"variacionNominalPct": 14.2,
+			"variacionRealPct": 12.4,
+			"inflacionPct": 1.6,
+			"hito": "Pandemia COVID-19"
+		},
+		{
+			"anio": 2021,
+			"gobierno": "Duque (2018–2022)",
+			"deudaPctPib": 60.2,
+			"variacionNominalPct": 12.9,
+			"variacionRealPct": 6.9,
+			"inflacionPct": 5.6
+		},
+		{
+			"anio": 2022,
+			"gobierno": "Petro (2022–2026)",
+			"deudaPctPib": 54.2,
+			"variacionNominalPct": 11.4,
+			"variacionRealPct": -1.5,
+			"inflacionPct": 13.1
+		},
+		{
+			"anio": 2023,
+			"gobierno": "Petro (2022–2026)",
+			"deudaPctPib": 53.6,
+			"variacionNominalPct": 16.5,
+			"variacionRealPct": 6.6,
+			"inflacionPct": 9.3,
+			"hito": "Alza tasas de interés"
+		},
+		{
+			"anio": 2024,
+			"gobierno": "Petro (2022–2026)",
+			"deudaPctPib": 55.8,
+			"variacionNominalPct": 12.4,
+			"variacionRealPct": 6.8,
+			"inflacionPct": 5.2
+		},
+		{
+			"anio": 2025,
+			"gobierno": "Petro (2022–2026)",
+			"deudaPctPib": 57.1,
+			"variacionNominalPct": 9.6,
+			"variacionRealPct": 3.6,
+			"inflacionPct": 5.8
+		},
+		{
+			"anio": 2026,
+			"gobierno": "Transición 2026",
+			"deudaPctPib": 58.4,
+			"variacionNominalPct": 8.4,
+			"variacionRealPct": 1.2,
+			"inflacionPct": 7.11,
+			"hito": "Corte Dic 2026"
+		}
+	]
+}

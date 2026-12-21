@@ -1,0 +1,685 @@
+---
+export const prerender = false;
+
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import FuentePie from '../../components/ui/FuentePie.astro';
+import Glosario from '../../components/ui/Glosario.astro';
+import MapaObras from '../../components/islands/MapaObras.svelte';
+import municipiosRaw from '../../data/municipios.json';
+import { NOTA_PAGOS_SECOP } from '../../lib/fuentes';
+import { getKvJson } from '../../lib/kv';
+import { formatCOP, formatFechaCorte, formatPorcentaje } from '../../lib/format';
+import type { ContratoSecop, MunicipioResumen } from '../../lib/schemas';
+
+const municipios = municipiosRaw as MunicipioResumen[];
+const PROMEDIO_NACIONAL_PROPIOS = 31;
+
+function normalizarClave(valor: string): string {
+	return valor
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.trim()
+		.toLowerCase();
+}
+
+function buscarLocal(query: string): MunicipioResumen | undefined {
+	const q = normalizarClave(query);
+	if (!q) return undefined;
+	return municipios.find(
+		(m) =>
+			m.slug === q ||
+			m.codigoDane === q ||
+			normalizarClave(m.nombre) === q ||
+			normalizarClave(m.nombre).includes(q),
+	);
+}
+
+const rawParam = Astro.params.municipio ?? '';
+const queryParam = Astro.url.searchParams.get('q')?.trim() ?? '';
+
+// Soporte para redirección desde <form method="GET" action="/tu-ciudad/buscar?q=...">
+if (rawParam === 'buscar' && queryParam) {
+	const match = buscarLocal(queryParam);
+	if (match) {
+		return Astro.redirect(`/tu-ciudad/${match.slug}`, 302);
+	}
+}
+
+const terminoBusqueda = rawParam === 'buscar' ? queryParam : rawParam;
+const claveNormalizada = normalizarClave(decodeURIComponent(terminoBusqueda));
+const municipioLocal = buscarLocal(terminoBusqueda);
+
+const municipioKv =
+	(claveNormalizada
+		? await getKvJson<MunicipioResumen>(`municipio:${claveNormalizada}`, Astro.locals)
+		: null) ??
+	(municipioLocal
+		? await getKvJson<MunicipioResumen>(`municipio:${municipioLocal.codigoDane}`, Astro.locals)
+		: null);
+
+const municipio = municipioKv ?? municipioLocal ?? null;
+
+if (!municipio) {
+	Astro.response.status = 404;
+}
+
+const contratosKv = municipio
+	? await getKvJson<ContratoSecop[]>(`secop:${municipio.slug}`, Astro.locals)
+	: null;
+const contratos = contratosKv ?? municipio?.contratosDestacados ?? [];
+const hayPagosEnCero = contratos.some((c) => c.valorPagado === 0);
+
+function formatPoblacionLarga(habitantes: number): string {
+	if (habitantes >= 1_000_000) {
+		return `${(habitantes / 1_000_000).toFixed(1).replace('.', ',')}M habitantes`;
+	}
+	return `${habitantes.toLocaleString('es-CO')} habitantes`;
+}
+
+function claseBadgeEstado(estado: string): string {
+	const low = estado.toLowerCase();
+	if (low.includes('ejecuci')) return 'border-emerald-200 bg-emerald-50 text-ok';
+	if (low.includes('modific')) return 'border-amber-200 bg-amber-50 text-warn';
+	if (low.includes('terminad') || low.includes('liquidad')) {
+		return 'border-border bg-surface text-ink-muted';
+	}
+	return 'border-blue-200 bg-blue-50 text-accent';
+}
+
+const pageTitle = municipio
+	? `${municipio.nombre}, ${municipio.departamento} — ¿Y en mi municipio qué? · Colombobos`
+	: 'Municipio no encontrado — Colombobos';
+const pageDesc = municipio
+	? `Cuentas locales de ${municipio.nombre}: ${municipio.plataPropiaPct}% plata propia, ${formatCOP(municipio.inversionPerCapitaCOP)} por habitante, obras atrasadas y contratos más grandes en SECOP II.`
+	: 'Consulta los municipios disponibles en Colombobos.';
+---
+
+<BaseLayout title={pageTitle} description={pageDesc} activePath="/tu-ciudad">
+	{
+		!municipio ? (
+			<section class="mx-auto max-w-2xl space-y-6 rounded-2xl border border-border bg-surface p-6 text-center sm:p-10">
+				<span class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-warn">
+					OJO AL DATO · 404
+				</span>
+				<div class="space-y-2">
+					<h1 class="font-display text-2xl font-bold text-ink sm:text-3xl">
+						Aún no tenemos lupa para «{terminoBusqueda || 'ese municipio'}»
+					</h1>
+					<p class="text-sm text-ink-muted sm:text-base">
+						Por ahora este corte incluye 6 ciudades capitales con cifras auditadas de TerriData,
+						CIFFIT, MapaInversiones y SECOP II.
+					</p>
+				</div>
+
+				<div class="flex flex-wrap justify-center gap-2">
+					{municipios.map((m) => (
+						<a
+							href={`/tu-ciudad/${m.slug}`}
+							class="rounded-full border border-border bg-bg px-3.5 py-1.5 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+						>
+							{m.nombre}
+						</a>
+					))}
+				</div>
+
+				<div>
+					<a
+						href="/tu-ciudad"
+						class="inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline"
+					>
+						<span aria-hidden="true">←</span>
+						<span>Volver a Tu ciudad</span>
+					</a>
+				</div>
+			</section>
+		) : (
+			<div class="space-y-12">
+				<!-- Encabezado y selector rápido -->
+				<section class="space-y-5">
+					<div class="flex flex-wrap items-center gap-2 text-xs text-ink-subtle">
+						<a href="/tu-ciudad" class="font-medium text-accent hover:underline">
+							Tu ciudad
+						</a>
+						<span aria-hidden="true">/</span>
+						<span class="text-ink-muted">{municipio.nombre}</span>
+					</div>
+
+					<div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+						<div class="max-w-3xl space-y-2">
+							<p class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent">
+								<span>Lupa territorial</span>
+								<span aria-hidden="true" class="text-border">·</span>
+								<span class="num font-medium normal-case tracking-normal text-ink-subtle">
+									DANE {municipio.codigoDane} · Corte {formatFechaCorte(municipio.fechaCorte)}
+								</span>
+							</p>
+							<h1 class="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl lg:text-[2.65rem] lg:leading-[1.1]">
+								¿Y en {municipio.nombre} qué?
+							</h1>
+							<p class="text-base text-ink-muted">
+								{municipio.nombre}, {municipio.departamento} ·{' '}
+								<span class="num">{formatPoblacionLarga(municipio.poblacion)}</span> · Comparado
+								contra el promedio nacional de municipios.
+							</p>
+						</div>
+
+						<!-- Cambio rápido de ciudad -->
+						<div class="flex flex-wrap items-center gap-1.5" aria-label="Cambiar de ciudad">
+							{municipios.map((m) => {
+								const activa = m.slug === municipio.slug;
+								return (
+									<a
+										href={`/tu-ciudad/${m.slug}`}
+										aria-current={activa ? 'page' : undefined}
+										class:list={[
+											'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+											activa
+												? 'border-accent bg-accent text-bg'
+												: 'border-border bg-bg text-ink-muted hover:border-ink-subtle hover:text-ink',
+										]}
+									>
+										{m.nombre}
+									</a>
+								);
+							})}
+						</div>
+					</div>
+				</section>
+
+				<!-- Módulo 1: ¿Cómo están las cuentas acá? -->
+				<section aria-labelledby="cuentas-titulo" class="space-y-4">
+					<div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
+						<h2 id="cuentas-titulo" class="font-display text-xl font-semibold text-ink sm:text-2xl">
+							¿Cómo están las cuentas acá?
+						</h2>
+						<p class="text-xs text-ink-subtle">
+							Fuente: <Glosario id="terridata" /> y <Glosario id="ciffit" /> (DNP)
+						</p>
+					</div>
+
+					<div class="grid gap-4 md:grid-cols-3">
+						<!-- Tarjeta 1: Plata propia vs. plata de Bogotá -->
+						<article class="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-bg p-5 sm:p-6">
+							<div class="space-y-3">
+								<div class="space-y-1">
+									<h3 class="font-display text-sm font-semibold text-ink">
+										Plata propia vs. plata de Bogotá
+									</h3>
+									<p class="text-xs text-ink-subtle">
+										Impuestos locales vs. giros <Glosario id="sgp" /> de la Nación.
+									</p>
+								</div>
+
+								<div class="flex items-baseline justify-between gap-2">
+									<span class="num font-display text-2xl font-bold text-accent">
+										{formatPorcentaje(municipio.plataPropiaPct, { decimales: 0 })} propios
+									</span>
+									<span class="num text-sm font-medium text-ink-muted">
+										{formatPorcentaje(municipio.plataNacionPct, { decimales: 0 })} Nación
+									</span>
+								</div>
+
+								<div
+									class="flex h-3 overflow-hidden rounded-full bg-surface ring-1 ring-border"
+									role="img"
+									aria-label={`${municipio.plataPropiaPct}% plata propia y ${municipio.plataNacionPct}% plata girada por la Nación`}
+								>
+									<div
+										class="h-full bg-accent"
+										style={`width: ${municipio.plataPropiaPct}%`}
+									></div>
+									<div
+										class="h-full bg-ink/20"
+										style={`width: ${municipio.plataNacionPct}%`}
+									></div>
+								</div>
+							</div>
+
+							<p class="num border-t border-border pt-3 text-xs text-ink-muted">
+								{municipio.plataPropiaPct >= 50
+									? 'Alta autonomía fiscal'
+									: 'Dependencia moderada de giros nacionales'}{' '}
+								(promedio nacional: {PROMEDIO_NACIONAL_PROPIOS}% propios).
+							</p>
+						</article>
+
+						<!-- Tarjeta 2: Inversión por habitante -->
+						<article class="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-bg p-5 sm:p-6">
+							<div class="space-y-2">
+								<h3 class="font-display text-sm font-semibold text-ink">
+									Inversión por habitante
+								</h3>
+								<p class="num font-display text-3xl font-bold tracking-tight text-ink sm:text-[2rem]">
+									{formatCOP(municipio.inversionPerCapitaCOP)}
+									<span class="font-sans text-sm font-normal text-ink-subtle"> / año</span>
+								</p>
+								<p class="text-xs text-ink-subtle">
+									Plata de inversión dividida por la población local estimada.
+								</p>
+							</div>
+
+							<div class="border-t border-border pt-3">
+								<span class="num inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-ok">
+									Base: {formatPoblacionLarga(municipio.poblacion)}
+								</span>
+							</div>
+						</article>
+
+						<!-- Tarjeta 3: Ejecución de inversión local -->
+						<article class="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-bg p-5 sm:p-6">
+							<div class="space-y-3">
+								<div class="space-y-1">
+									<h3 class="font-display text-sm font-semibold text-ink">
+										Ejecución de inversión local
+									</h3>
+									<p class="text-xs text-ink-subtle">
+										Qué tanto del presupuesto municipal ya quedó pagado.
+									</p>
+								</div>
+
+								<p class="num font-display text-3xl font-bold tracking-tight text-ink sm:text-[2rem]">
+									{formatPorcentaje(municipio.ejecucionPct)}
+									<span class="font-sans text-sm font-normal text-ink-subtle"> pagado</span>
+								</p>
+
+								<div class="h-2.5 overflow-hidden rounded-full bg-surface ring-1 ring-border">
+									<div
+										class="h-full rounded-full bg-accent"
+										style={`width: ${Math.max(0, Math.min(100, municipio.ejecucionPct))}%`}
+									></div>
+								</div>
+							</div>
+
+							<p class="num border-t border-border pt-3 text-xs text-ink-muted">
+								Por ejecutar o en trámite:{' '}
+								<strong class="font-semibold text-ink">
+									{formatPorcentaje(100 - municipio.ejecucionPct)}
+								</strong>
+								.
+							</p>
+						</article>
+					</div>
+				</section>
+
+				<!-- Módulo 2: ¿Cómo van las obras? -->
+				<section aria-labelledby="obras-titulo" class="space-y-4">
+					<div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
+						<h2 id="obras-titulo" class="font-display text-xl font-semibold text-ink sm:text-2xl">
+							¿Cómo van las obras?
+						</h2>
+						<p class="text-xs text-ink-subtle">
+							Lo construido vs. lo pagado · MapaInversiones (DNP)
+						</p>
+					</div>
+
+					<MapaObras client:visible ciudad={municipio.nombre} obras={municipio.obras} />
+				</section>
+
+				<!-- Módulo 3: Los contratos más grandes -->
+				<section aria-labelledby="contratos-titulo" class="space-y-4">
+					<div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
+						<h2 id="contratos-titulo" class="font-display text-xl font-semibold text-ink sm:text-2xl">
+							Los contratos más grandes
+						</h2>
+						<p class="text-xs text-ink-subtle">
+							Fuente: <Glosario id="secop" /> · Dataset <code class="font-mono text-[11px]">jbjy-vk9h</code>
+						</p>
+					</div>
+
+					{hayPagosEnCero && (
+						<div class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-ink-muted sm:text-sm">
+							<span class="mt-0.5 inline-flex shrink-0 items-center rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-warn">
+								OJO AL DATO
+							</span>
+							<p>{NOTA_PAGOS_SECOP}</p>
+						</div>
+					)}
+
+					<!-- Vista de tabla (escritorio) -->
+					<div class="hidden overflow-x-auto rounded-2xl border border-border bg-bg md:block">
+						<table class="w-full border-collapse text-left">
+							<thead>
+								<tr class="border-b border-border bg-surface text-xs font-semibold text-ink-muted">
+									<th scope="col" class="px-5 py-3.5">Objeto del contrato</th>
+									<th scope="col" class="px-5 py-3.5">Contratista</th>
+									<th scope="col" class="px-5 py-3.5 text-right">Valor</th>
+									<th scope="col" class="px-5 py-3.5 text-right">Pagado</th>
+									<th scope="col" class="px-5 py-3.5">Estado</th>
+									<th scope="col" class="px-5 py-3.5 text-right">Verificación</th>
+								</tr>
+							</thead>
+							<tbody class="divide-y divide-border text-sm">
+								{contratos.map((c) => (
+									<tr class="transition-colors hover:bg-surface/60">
+										<td class="max-w-xs px-5 py-4 font-medium text-ink">
+											<span class="line-clamp-2">{c.objeto}</span>
+											<span class="mt-0.5 block text-xs font-normal text-ink-subtle">
+												{c.entidad}
+											</span>
+										</td>
+										<td class="px-5 py-4 text-ink-muted">{c.contratista}</td>
+										<td class="num whitespace-nowrap px-5 py-4 text-right font-semibold text-ink">
+											{formatCOP(c.valorContrato)}
+										</td>
+										<td class="num whitespace-nowrap px-5 py-4 text-right text-ink-muted">
+											{c.valorPagado === 0 ? (
+												<span class="text-warn">$0*</span>
+											) : (
+												formatCOP(c.valorPagado)
+											)}
+										</td>
+										<td class="px-5 py-4">
+											<div class="flex flex-wrap items-center gap-1.5">
+												<span
+													class={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${claseBadgeEstado(c.estado)}`}
+												>
+													{c.estado}
+												</span>
+												{c.diasAdicionados > 0 && (
+													<span class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-warn">
+														<Glosario id="prorroga" class="text-warn" />
+														<span class="num">+{c.diasAdicionados}d</span>
+													</span>
+												)}
+											</div>
+										</td>
+										<td class="whitespace-nowrap px-5 py-4 text-right">
+											<div class="inline-flex items-center justify-end gap-2">
+												<button
+													type="button"
+													data-contrato-detalle
+													data-id={c.idContrato}
+													data-objeto={c.objeto}
+													data-entidad={c.entidad}
+													data-contratista={c.contratista}
+													data-estado={c.estado}
+													data-tipo={c.tipo}
+													data-modalidad={c.modalidad}
+													data-valor={formatCOP(c.valorContrato)}
+													data-pagado={formatCOP(c.valorPagado)}
+													data-pagado-cero={c.valorPagado === 0 ? 'true' : 'false'}
+													data-dias={String(c.diasAdicionados)}
+													data-firma={c.fechaFirma}
+													data-actualizacion={c.ultimaActualizacion ?? 'Sin fecha reportada'}
+													data-url={c.urlProceso}
+													class="cursor-pointer rounded-lg border border-border bg-bg px-2.5 py-1 text-xs font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
+												>
+													Detalle
+												</button>
+												<a
+													href={c.urlProceso}
+													target="_blank"
+													rel="noopener noreferrer"
+													class="text-xs font-semibold text-accent hover:underline"
+												>
+													SECOP II ↗
+												</a>
+											</div>
+										</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+
+					<!-- Vista de tarjetas (móvil) -->
+					<div class="space-y-3 md:hidden">
+						{contratos.map((c) => (
+							<article class="space-y-3 rounded-2xl border border-border bg-bg p-4">
+								<div class="flex flex-wrap items-center gap-1.5">
+									<span
+										class={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${claseBadgeEstado(c.estado)}`}
+									>
+										{c.estado}
+									</span>
+									{c.diasAdicionados > 0 && (
+										<span class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-warn">
+											<Glosario id="prorroga" class="text-warn" />
+											<span class="num">+{c.diasAdicionados}d</span>
+										</span>
+									)}
+								</div>
+
+								<div class="space-y-1">
+									<h3 class="font-display text-sm font-semibold leading-snug text-ink">
+										{c.objeto}
+									</h3>
+									<p class="text-xs text-ink-subtle">
+										{c.contratista} · {c.entidad}
+									</p>
+								</div>
+
+								<dl class="grid grid-cols-2 gap-3 border-t border-border pt-3 text-xs">
+									<div>
+										<dt class="text-ink-subtle">Valor contrato</dt>
+										<dd class="num font-semibold text-ink">{formatCOP(c.valorContrato)}</dd>
+									</div>
+									<div class="text-right">
+										<dt class="text-ink-subtle">Pagado SECOP</dt>
+										<dd class={`num font-semibold ${c.valorPagado === 0 ? 'text-warn' : 'text-ink-muted'}`}>
+											{c.valorPagado === 0 ? '$0*' : formatCOP(c.valorPagado)}
+										</dd>
+									</div>
+								</dl>
+
+								<div class="flex items-center justify-between gap-3 border-t border-border pt-3">
+									<button
+										type="button"
+										data-contrato-detalle
+										data-id={c.idContrato}
+										data-objeto={c.objeto}
+										data-entidad={c.entidad}
+										data-contratista={c.contratista}
+										data-estado={c.estado}
+										data-tipo={c.tipo}
+										data-modalidad={c.modalidad}
+										data-valor={formatCOP(c.valorContrato)}
+										data-pagado={formatCOP(c.valorPagado)}
+										data-pagado-cero={c.valorPagado === 0 ? 'true' : 'false'}
+										data-dias={String(c.diasAdicionados)}
+										data-firma={c.fechaFirma}
+										data-actualizacion={c.ultimaActualizacion ?? 'Sin fecha reportada'}
+										data-url={c.urlProceso}
+										class="cursor-pointer rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
+									>
+										Ver detalle
+									</button>
+									<a
+										href={c.urlProceso}
+										target="_blank"
+										rel="noopener noreferrer"
+										class="text-xs font-semibold text-accent hover:underline"
+									>
+										SECOP II ↗
+									</a>
+								</div>
+							</article>
+						))}
+					</div>
+
+					<p class="text-xs text-ink-subtle">
+						* El dataset público <code class="font-mono text-[11px]">jbjy-vk9h</code> de SECOP II
+						reporta días adicionados (<span class="font-medium text-ink-muted">Pidió más plazo</span>),
+						pero no desglosa valor inicial vs. adición monetaria; por eso no se inventa porcentaje
+						de sobrecosto.
+					</p>
+				</section>
+
+				<FuentePie
+					fuente={municipio.fuente}
+					urlOficial={municipio.urlOficial}
+					fechaCorte={municipio.fechaCorte}
+					nota="Nota metodológica: las cifras de ejecución local y obras se presentan según el último corte disponible en DNP y SECOP II."
+				/>
+			</div>
+		)
+	}
+
+	<!-- Dialog nativo auditable para detalle de contrato -->
+	<dialog
+		id="dialog-contrato"
+		aria-labelledby="dlg-titulo"
+		class="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-2xl border border-border bg-bg p-0 text-ink shadow-2xl backdrop:bg-ink/40"
+	>
+		<div class="space-y-4 p-5 sm:p-6">
+			<div class="flex items-start justify-between gap-3">
+				<div class="space-y-1">
+					<p id="dlg-id" class="num font-mono text-[11px] text-ink-subtle"></p>
+					<h3 id="dlg-titulo" class="font-display text-lg font-semibold leading-snug text-ink">
+						Detalle del contrato
+					</h3>
+				</div>
+				<form method="dialog">
+					<button
+						type="submit"
+						aria-label="Cerrar detalle del contrato"
+						class="cursor-pointer rounded-lg border border-border p-1.5 text-ink-muted transition-colors hover:bg-surface hover:text-ink"
+					>
+						<svg
+							class="h-4 w-4"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<path d="M18 6 6 18"></path>
+							<path d="m6 6 12 12"></path>
+						</svg>
+					</button>
+				</form>
+			</div>
+
+			<div class="flex flex-wrap items-center gap-2">
+				<span
+					id="dlg-estado"
+					class="inline-flex rounded-full border border-border bg-surface px-2.5 py-0.5 text-xs font-semibold text-ink"
+				></span>
+				<span
+					id="dlg-prorroga"
+					class="num hidden items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-warn"
+				></span>
+			</div>
+
+			<p id="dlg-objeto" class="text-sm leading-relaxed text-ink-muted"></p>
+
+			<dl class="grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface p-4 text-xs sm:grid-cols-2">
+				<div>
+					<dt class="text-ink-subtle">Entidad</dt>
+					<dd id="dlg-entidad" class="mt-0.5 font-medium text-ink"></dd>
+				</div>
+				<div>
+					<dt class="text-ink-subtle">Contratista</dt>
+					<dd id="dlg-contratista" class="mt-0.5 font-medium text-ink"></dd>
+				</div>
+				<div>
+					<dt class="text-ink-subtle">Valor del contrato</dt>
+					<dd id="dlg-valor" class="num mt-0.5 font-display text-sm font-bold text-ink"></dd>
+				</div>
+				<div>
+					<dt class="text-ink-subtle">Pagado en SECOP II</dt>
+					<dd id="dlg-pagado" class="num mt-0.5 font-display text-sm font-bold text-ink"></dd>
+				</div>
+				<div>
+					<dt class="text-ink-subtle">Tipo / Modalidad</dt>
+					<dd id="dlg-tipo-mod" class="mt-0.5 font-medium text-ink-muted"></dd>
+				</div>
+				<div>
+					<dt class="text-ink-subtle">Firma / Actualización</dt>
+					<dd id="dlg-fechas" class="num mt-0.5 font-medium text-ink-muted"></dd>
+				</div>
+			</dl>
+
+			<p
+				id="dlg-nota-cero"
+				class="hidden rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs leading-snug text-ink-muted"
+			>
+				{NOTA_PAGOS_SECOP}
+			</p>
+
+			<div class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+				<form method="dialog">
+					<button
+						type="submit"
+						class="cursor-pointer rounded-xl border border-border bg-bg px-4 py-2 text-xs font-semibold text-ink-muted hover:border-ink-subtle hover:text-ink"
+					>
+						Cerrar
+					</button>
+				</form>
+				<a
+					id="dlg-url"
+					href="#"
+					target="_blank"
+					rel="noopener noreferrer"
+					class="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-bg transition-opacity hover:opacity-90"
+				>
+					<span>Ver contrato oficial en SECOP II</span>
+					<span aria-hidden="true">↗</span>
+				</a>
+			</div>
+		</div>
+	</dialog>
+
+	<script>
+		const dialog = document.getElementById('dialog-contrato') as HTMLDialogElement | null;
+		const botones = document.querySelectorAll<HTMLButtonElement>('[data-contrato-detalle]');
+
+		if (dialog) {
+			const setText = (id: string, value: string) => {
+				const el = document.getElementById(id);
+				if (el) el.textContent = value;
+			};
+
+			botones.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const d = btn.dataset;
+					const dias = Number(d.dias ?? '0');
+					const esCero = d.pagadoCero === 'true';
+
+					setText('dlg-id', d.id ?? '');
+					setText('dlg-titulo', d.contratista ?? 'Detalle del contrato');
+					setText('dlg-estado', d.estado ?? '');
+					setText('dlg-objeto', d.objeto ?? '');
+					setText('dlg-entidad', d.entidad ?? '');
+					setText('dlg-contratista', d.contratista ?? '');
+					setText('dlg-valor', d.valor ?? '');
+					setText('dlg-pagado', esCero ? `${d.pagado ?? '$0'} (ver nota)` : (d.pagado ?? ''));
+					setText('dlg-tipo-mod', `${d.tipo ?? ''} · ${d.modalidad ?? ''}`);
+					setText('dlg-fechas', `${d.firma ?? 'Sin fecha'} · Act. ${d.actualizacion ?? 'N/D'}`);
+
+					const prorrogaEl = document.getElementById('dlg-prorroga');
+					if (prorrogaEl) {
+						if (dias > 0) {
+							prorrogaEl.textContent = `Pidió más plazo: +${dias} días`;
+							prorrogaEl.classList.remove('hidden');
+							prorrogaEl.classList.add('inline-flex');
+						} else {
+							prorrogaEl.classList.add('hidden');
+							prorrogaEl.classList.remove('inline-flex');
+						}
+					}
+
+					const notaCero = document.getElementById('dlg-nota-cero');
+					if (notaCero) {
+						notaCero.classList.toggle('hidden', !esCero);
+					}
+
+					const urlEl = document.getElementById('dlg-url') as HTMLAnchorElement | null;
+					if (urlEl) {
+						urlEl.href = d.url ?? 'https://www.datos.gov.co/Estad-sticas-Nacionales/SECOP-II-Contratos-Electr-nicos/jbjy-vk9h';
+					}
+
+					dialog.showModal();
+				});
+			});
+
+			dialog.addEventListener('click', (event) => {
+				if (event.target === dialog) {
+					dialog.close();
+				}
+			});
+		}
+	</script>
+</BaseLayout>

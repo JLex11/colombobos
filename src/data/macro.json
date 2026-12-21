@@ -1,0 +1,87 @@
+{
+	"fechaCorte": "2026-12-01",
+	"notaCorte": "Cifras base unificadas del prototipo (corte Dic 2026). El refresco automático desde datos.gov.co (5phs-yqfw y jbjy-vk9h) vía Cloudflare KV y Cron se conecta en el Hito 4.",
+	"deficitFiscal": {
+		"id": "deficit-fiscal",
+		"valor": -5.1,
+		"unidad": "pct_pib",
+		"etiqueta": "¿Alcanza la plata?",
+		"terminoOficial": "Déficit fiscal",
+		"fuente": "MinHacienda · BanRep (SPNF)",
+		"urlOficial": "https://suameca.banrep.gov.co/estadisticas-economicas/informacionSerie/6100/sector_publico_no_financiero",
+		"fechaCorte": "2026-12-01",
+		"metodologia": "Balance fiscal anual expresado como % del PIB proyectado.",
+		"formula": "ingresosPctPib - gastosPctPib",
+		"ingresosPctPib": 16.2,
+		"gastosPctPib": 21.3,
+		"modoCasaBasePct": 5.1
+	},
+	"deudaPublica": {
+		"id": "deuda-publica",
+		"valor": 58.4,
+		"unidad": "pct_pib",
+		"etiqueta": "Lo que debemos (y los intereses)",
+		"terminoOficial": "Deuda pública",
+		"fuente": "MinHacienda · Crédito Público",
+		"urlOficial": "https://www.minhacienda.gov.co/",
+		"fechaCorte": "2026-12-01",
+		"metodologia": "Saldo de deuda del Gobierno Nacional como % del PIB y peso del servicio de deuda en el PGN.",
+		"interesesPctPgn": 21.0,
+		"tendencia2022_2026Pp": 4.2,
+		"pico2020PctPib": 61.4
+	},
+	"ejecucionPGN": {
+		"id": "ejecucion-pgn",
+		"valor": 68.2,
+		"unidad": "porcentaje",
+		"etiqueta": "Lo prometido vs. lo gastado",
+		"terminoOficial": "Ejecución PGN",
+		"fuente": "MinHacienda · datos.gov.co (5phs-yqfw)",
+		"urlOficial": "https://www.datos.gov.co/Hacienda-y-Cr-dito-P-blico/Informaci-n-de-Gastos-del-Presupuesto-General-de-l/5phs-yqfw",
+		"fechaCorte": "2026-12-01",
+		"metodologia": "VigenciaActual acumulada en tres etapas: En papel (apropiado), Con contrato (comprometido) y Ya pagado (pagos).",
+		"apropiadoPct": 100.0,
+		"comprometidoPct": 81.0,
+		"pagadoPct": 68.2,
+		"rezagoPct": 31.8,
+		"totalBillones": 543.2
+	},
+	"recaudoDIAN": {
+		"id": "recaudo-dian",
+		"valor": 264.5,
+		"unidad": "cop_billones",
+		"etiqueta": "¿Está entrando la plata esperada?",
+		"terminoOficial": "Recaudo DIAN",
+		"fuente": "DIAN · MinHacienda (PTE)",
+		"urlOficial": "https://www.pte.gov.co/",
+		"fechaCorte": "2026-12-01",
+		"metodologia": "Recaudo acumulado en billones de pesos corrientes frente a la meta anual vigente.",
+		"metaBillones": 275.5,
+		"cumplimientoPct": 96.0,
+		"faltanteBillones": 11.0
+	},
+	"flujoGasto": {
+		"fuente": "MinHacienda · datos.gov.co (5phs-yqfw)",
+		"urlOficial": "https://www.datos.gov.co/Hacienda-y-Cr-dito-P-blico/Informaci-n-de-Gastos-del-Presupuesto-General-de-l/5phs-yqfw",
+		"fechaCorte": "2026-12-01",
+		"metodologia": "Distribución porcentual ilustrativa sobre un PGN de referencia de $543,2 billones (alineada al 21% de servicio de deuda).",
+		"totalBillones": 543.2,
+		"porSector": [
+			{ "id": "deuda", "etiqueta": "Pago de intereses y deuda", "terminoOficial": "Servicio de la deuda", "porcentaje": 21.0, "billones": 114.1, "color": "alert" },
+			{ "id": "educacion", "etiqueta": "Educación", "terminoOficial": "Sector Educación", "porcentaje": 14.5, "billones": 78.8, "color": "accent" },
+			{ "id": "salud", "etiqueta": "Salud y protección social", "terminoOficial": "Sector Salud", "porcentaje": 13.8, "billones": 75.0, "color": "ok" },
+			{ "id": "defensa", "etiqueta": "Defensa y Policía", "terminoOficial": "Sector Defensa", "porcentaje": 11.2, "billones": 60.8, "color": "ink" },
+			{ "id": "pensiones", "etiqueta": "Trabajo y pensiones", "terminoOficial": "Transferencias pensionales", "porcentaje": 10.5, "billones": 57.0, "color": "warn" },
+			{ "id": "hacienda", "etiqueta": "Hacienda y giros", "terminoOficial": "SGP y otros giros", "porcentaje": 9.8, "billones": 53.2, "color": "accent" },
+			{ "id": "infra", "etiqueta": "Vías, transporte y vivienda", "terminoOficial": "Inversión física", "porcentaje": 7.4, "billones": 40.2, "color": "ok" },
+			{ "id": "otros", "etiqueta": "Otros sectores", "terminoOficial": "Resto de entidades PGN", "porcentaje": 11.8, "billones": 64.1, "color": "ink" }
+		],
+		"porOrigen": [
+			{ "id": "iva", "etiqueta": "IVA e impuesto al consumo", "terminoOficial": "Impuestos indirectos", "porcentaje": 29.5, "billones": 160.2, "color": "accent" },
+			{ "id": "renta", "etiqueta": "Renta de personas y empresas", "terminoOficial": "Impuestos directos", "porcentaje": 28.0, "billones": 152.1, "color": "ok" },
+			{ "id": "credito", "etiqueta": "Préstamos y bonos (TES)", "terminoOficial": "Recursos de crédito", "porcentaje": 24.0, "billones": 130.4, "color": "alert" },
+			{ "id": "dividendos", "etiqueta": "Dividendos y tasas públicas", "terminoOficial": "Rentas no tributarias", "porcentaje": 11.5, "billones": 62.5, "color": "warn" },
+			{ "id": "comercio", "etiqueta": "Aranceles y otros ingresos", "terminoOficial": "Comercio exterior y varios", "porcentaje": 7.0, "billones": 38.0, "color": "ink" }
+		]
+	}
+}
