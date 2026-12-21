@@ -13,6 +13,7 @@
 		obras.find((o) => o.estado === 'atrasada')?.id ?? obras[0]?.id ?? '';
 
 	let seleccionadaId = $state(idInicial());
+	let vista = $state<'cuadrante' | 'mapa'>('cuadrante');
 
 	const obraActiva = $derived(
 		obras.find((o) => o.id === seleccionadaId) ??
@@ -24,6 +25,52 @@
 	const brechaPp = $derived(
 		obraActiva ? obraActiva.avanceFinancieroPct - obraActiva.avanceFisicoPct : 0,
 	);
+
+	// Obras ordenadas para dibujar la activa encima y evitar oclusión
+	const obrasOrdenadasPlot = $derived.by(() => {
+		const idActiva = obraActiva?.id;
+		const resto = obras.filter((o) => o.id !== idActiva);
+		return obraActiva ? [...resto, obraActiva] : resto;
+	});
+
+	// Dimensiones del scatter plot SVG (Cuadrante de riesgo)
+	const SCATTER_W = 360;
+	const SCATTER_H = 270;
+	const PAD_LEFT = 46;
+	const PAD_RIGHT = 24;
+	const PAD_TOP = 20;
+	const PAD_BOTTOM = 44;
+	const PLOT_W = SCATTER_W - PAD_LEFT - PAD_RIGHT;
+	const PLOT_H = SCATTER_H - PAD_TOP - PAD_BOTTOM;
+	const TICKS = [0, 25, 50, 75, 100] as const;
+
+	function sx(pct: number): number {
+		const clamped = Math.max(0, Math.min(100, pct));
+		return PAD_LEFT + (clamped / 100) * PLOT_W;
+	}
+
+	function sy(pct: number): number {
+		const clamped = Math.max(0, Math.min(100, pct));
+		return PAD_TOP + PLOT_H - (clamped / 100) * PLOT_H;
+	}
+
+	const colorBrechaActiva = $derived(
+		brechaPp >= 15 ? '#BE123C' : brechaPp > 0 ? '#B45309' : '#047857',
+	);
+
+	const etiquetaBrecha = $derived.by(() => {
+		if (!obraActiva) return null;
+		const x = sx(obraActiva.avanceFisicoPct);
+		const yFin = sy(obraActiva.avanceFinancieroPct);
+		const yFis = sy(obraActiva.avanceFisicoPct);
+		const midY = (yFin + yFis) / 2;
+		const texto = formatPP(brechaPp, { decimales: 0 });
+		const ancho = Math.max(40, texto.length * 6.2 + 12);
+		const aLaIzquierda = obraActiva.avanceFisicoPct > 68;
+		const rx = aLaIzquierda ? x - ancho - 8 : x + 8;
+		const ry = Math.max(PAD_TOP + 2, Math.min(PAD_TOP + PLOT_H - 18, midY - 9));
+		return { x, yFin, yFis, rx, ry, ancho, texto };
+	});
 
 	function colorEstado(estado: ObraPublica['estado']) {
 		if (estado === 'atrasada') {
@@ -166,88 +213,356 @@
 			{/each}
 		</div>
 
-		<!-- Mapa SVG esquemático minimalista + ficha activa -->
+		<!-- Cuadrante de riesgo / Mapa SVG esquemático + ficha activa -->
 		<aside class="space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-5 lg:col-span-6">
-			<div class="flex items-center justify-between gap-2">
+			<div class="flex flex-wrap items-start justify-between gap-3">
 				<div>
 					<h3 class="font-display text-sm font-semibold text-ink">
-						Mapa esquemático de obras
+						{vista === 'cuadrante' ? 'Cuadrante de riesgo' : 'Mapa esquemático de obras'}
 					</h3>
-					<p class="text-xs text-ink-subtle">Toca un punto para comparar lo construido vs. lo pagado.</p>
+					<p class="text-xs text-ink-subtle">
+						{vista === 'cuadrante'
+							? 'Compara lo construido (eje X) frente a lo pagado (eje Y).'
+							: 'Toca un punto para comparar lo construido vs. lo pagado.'}
+					</p>
 				</div>
 				<span class="shrink-0 rounded-full border border-border bg-bg px-2.5 py-0.5 text-xs font-medium text-ink-muted">
 					{ciudad}
 				</span>
 			</div>
 
-			<div class="overflow-hidden rounded-xl border border-border bg-bg p-3">
-				<svg
-					viewBox="0 0 320 240"
-					class="aspect-[4/3] h-auto w-full"
-					role="img"
-					aria-label={`Mapa geométrico de obras públicas en ${ciudad}`}
+			<!-- Selector segmentado de vista -->
+			<div
+				class="inline-flex w-full rounded-xl border border-border bg-bg p-1 sm:w-auto"
+				role="group"
+				aria-label="Modo de visualización de obras"
+			>
+				<button
+					type="button"
+					aria-pressed={vista === 'cuadrante'}
+					onclick={() => (vista = 'cuadrante')}
+					class={`flex-1 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:flex-initial ${
+						vista === 'cuadrante'
+							? 'bg-accent text-bg'
+							: 'text-ink-muted hover:text-ink'
+					}`}
 				>
-					<defs>
-						<pattern id="grid-urbana" width="24" height="24" patternUnits="userSpaceOnUse">
-							<path d="M 24 0 L 0 0 0 24" fill="none" stroke="#E4E4E7" stroke-width="0.6" />
-						</pattern>
-					</defs>
+					Cuadrante de riesgo
+				</button>
+				<button
+					type="button"
+					aria-pressed={vista === 'mapa'}
+					onclick={() => (vista = 'mapa')}
+					class={`flex-1 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:flex-initial ${
+						vista === 'mapa'
+							? 'bg-accent text-bg'
+							: 'text-ink-muted hover:text-ink'
+					}`}
+				>
+					Mapa esquemático
+				</button>
+			</div>
 
-					<!-- Cuadrícula urbana abstracta -->
-					<rect x="0" y="0" width="320" height="240" fill="url(#grid-urbana)" opacity="0.65" />
+			<div class="overflow-hidden rounded-xl border border-border bg-bg p-3">
+				{#if vista === 'cuadrante'}
+					<svg
+						viewBox={`0 0 ${SCATTER_W} ${SCATTER_H}`}
+						class="aspect-[4/3] h-auto w-full"
+						role="img"
+						aria-label={`Cuadrante de riesgo de obras en ${ciudad}: eje X lo construido, eje Y lo pagado`}
+					>
+						<!-- Triángulo superior izquierdo: pagado por encima de lo construido -->
+						<polygon
+							points={`${sx(0)},${sy(0)} ${sx(0)},${sy(100)} ${sx(100)},${sy(100)}`}
+							fill="#BE123C"
+							fill-opacity="0.06"
+						/>
 
-					<!-- Perímetro municipal estilizado -->
-					<polygon
-						points="88,20 192,16 254,54 282,126 244,198 164,224 84,204 42,138 56,66"
-						fill="#F8FAFC"
-						stroke="#CBD5E1"
-						stroke-width="1.5"
-					/>
-
-					<!-- Divisiones internas de sectores -->
-					<polyline points="88,20 156,118 282,126" fill="none" stroke="#E4E4E7" stroke-width="1" />
-					<polyline points="56,66 156,118 164,224" fill="none" stroke="#E4E4E7" stroke-width="1" />
-					<polyline points="192,16 156,118 84,204" fill="none" stroke="#E4E4E7" stroke-width="1" />
-
-					<!-- Eje vial / río esquemático -->
-					<path
-						d="M 148,18 Q 166,116 138,220"
-						fill="none"
-						stroke="#CBD5E1"
-						stroke-width="2"
-						stroke-dasharray="4 3"
-					/>
-
-					<!-- Marcadores interactivos -->
-					{#each obras as obra (obra.id)}
-						{@const cx = mapX(obra.x)}
-						{@const cy = mapY(obra.y)}
-						{@const meta = colorEstado(obra.estado)}
-						{@const activa = obraActiva?.id === obra.id}
-						<g
-							role="button"
-							tabindex="0"
-							aria-pressed={activa}
-							aria-label={`${obra.nombre} (${meta.label})`}
-							class="cursor-pointer outline-none"
-							onclick={() => (seleccionadaId = obra.id)}
-							onkeydown={(e) => seleccionarConTeclado(e, obra.id)}
-						>
-							{#if activa}
-								<circle {cx} {cy} r="15" fill={meta.ring} />
-								<circle {cx} {cy} r="11" fill="none" stroke={meta.fill} stroke-width="1.5" />
-							{/if}
-							<circle
-								{cx}
-								{cy}
-								r={activa ? 8 : 6.5}
-								fill={meta.fill}
-								stroke="#FFFFFF"
-								stroke-width="2"
+						<!-- Rejilla de porcentaje -->
+						{#each TICKS as tick (tick)}
+							<line
+								x1={sx(tick)}
+								y1={sy(0)}
+								x2={sx(tick)}
+								y2={sy(100)}
+								stroke="#E4E4E7"
+								stroke-width={tick === 0 ? 1 : 0.75}
+								stroke-dasharray={tick === 0 ? undefined : '2 3'}
 							/>
-						</g>
-					{/each}
-				</svg>
+							<line
+								x1={sx(0)}
+								y1={sy(tick)}
+								x2={sx(100)}
+								y2={sy(tick)}
+								stroke="#E4E4E7"
+								stroke-width={tick === 0 ? 1 : 0.75}
+								stroke-dasharray={tick === 0 ? undefined : '2 3'}
+							/>
+						{/each}
+
+						<!-- Ejes principales -->
+						<line
+							x1={sx(0)}
+							y1={sy(0)}
+							x2={sx(100)}
+							y2={sy(0)}
+							stroke="#CBD5E1"
+							stroke-width="1.2"
+						/>
+						<line
+							x1={sx(0)}
+							y1={sy(0)}
+							x2={sx(0)}
+							y2={sy(100)}
+							stroke="#CBD5E1"
+							stroke-width="1.2"
+						/>
+
+						<!-- Diagonal de equilibrio 45° (pagado = construido) -->
+						<line
+							x1={sx(0)}
+							y1={sy(0)}
+							x2={sx(100)}
+							y2={sy(100)}
+							stroke="#64748B"
+							stroke-width="1.25"
+							stroke-dasharray="4 4"
+						/>
+
+						<!-- Etiqueta discreta del cuadrante superior izquierdo -->
+						<text
+							x={sx(4)}
+							y={sy(91)}
+							fill="#BE123C"
+							fill-opacity="0.82"
+							font-size="9"
+							font-weight="600"
+						>
+							Pagado por encima
+						</text>
+						<text
+							x={sx(4)}
+							y={sy(85)}
+							fill="#BE123C"
+							fill-opacity="0.82"
+							font-size="9"
+							font-weight="600"
+						>
+							de lo construido
+						</text>
+
+						<text
+							x={sx(97)}
+							y={sy(6)}
+							text-anchor="end"
+							fill="#64748B"
+							font-size="8.5"
+						>
+							Diagonal: pagado = construido
+						</text>
+
+						<!-- Marcas de eje X -->
+						{#each TICKS as tick (tick)}
+							<text
+								x={sx(tick)}
+								y={sy(0) + 14}
+								text-anchor="middle"
+								fill="#64748B"
+								font-size="9"
+								style="font-variant-numeric: tabular-nums;"
+							>
+								{tick}%
+							</text>
+						{/each}
+
+						<!-- Marcas de eje Y -->
+						{#each TICKS as tick (tick)}
+							<text
+								x={sx(0) - 7}
+								y={sy(tick) + 3}
+								text-anchor="end"
+								fill="#64748B"
+								font-size="9"
+								style="font-variant-numeric: tabular-nums;"
+							>
+								{tick}%
+							</text>
+						{/each}
+
+						<!-- Títulos de ejes -->
+						<text
+							x={PAD_LEFT + PLOT_W / 2}
+							y={SCATTER_H - 10}
+							text-anchor="middle"
+							fill="#475569"
+							font-size="10"
+							font-weight="600"
+						>
+							Lo construido (%)
+						</text>
+						<text
+							x={13}
+							y={PAD_TOP + PLOT_H / 2}
+							text-anchor="middle"
+							fill="#475569"
+							font-size="10"
+							font-weight="600"
+							transform={`rotate(-90 13 ${PAD_TOP + PLOT_H / 2})`}
+						>
+							Lo pagado (%)
+						</text>
+
+						<!-- Línea vertical punteada de brecha para la obra seleccionada -->
+						{#if obraActiva && etiquetaBrecha && Math.abs(brechaPp) > 0}
+							{#key obraActiva.id}
+								<g class="anim-fade-in">
+									<line
+										x1={etiquetaBrecha.x}
+										y1={etiquetaBrecha.yFin}
+										x2={etiquetaBrecha.x}
+										y2={etiquetaBrecha.yFis}
+										stroke={colorBrechaActiva}
+										stroke-width="1.75"
+										stroke-dasharray="3 3"
+									/>
+									<circle
+										cx={etiquetaBrecha.x}
+										cy={etiquetaBrecha.yFis}
+										r="2.8"
+										fill="#FFFFFF"
+										stroke={colorBrechaActiva}
+										stroke-width="1.5"
+									/>
+									<g aria-hidden="true">
+										<rect
+											x={etiquetaBrecha.rx}
+											y={etiquetaBrecha.ry}
+											width={etiquetaBrecha.ancho}
+											height="17"
+											rx="5"
+											fill="#FFFFFF"
+											stroke={colorBrechaActiva}
+											stroke-width="1"
+										/>
+										<text
+											x={etiquetaBrecha.rx + etiquetaBrecha.ancho / 2}
+											y={etiquetaBrecha.ry + 11.5}
+											text-anchor="middle"
+											fill={colorBrechaActiva}
+											font-size="9.2"
+											font-weight="700"
+											style="font-variant-numeric: tabular-nums;"
+										>
+											{etiquetaBrecha.texto}
+										</text>
+									</g>
+								</g>
+							{/key}
+						{/if}
+
+						<!-- Puntos interactivos -->
+						{#each obrasOrdenadasPlot as obra (obra.id)}
+							{@const cx = sx(obra.avanceFisicoPct)}
+							{@const cy = sy(obra.avanceFinancieroPct)}
+							{@const meta = colorEstado(obra.estado)}
+							{@const activa = obraActiva?.id === obra.id}
+							<g
+								role="button"
+								tabindex="0"
+								aria-pressed={activa}
+								aria-label={`${obra.nombre}: ${obra.avanceFisicoPct}% construido, ${obra.avanceFinancieroPct}% pagado (${meta.label})`}
+								class="cursor-pointer outline-none"
+								onclick={() => (seleccionadaId = obra.id)}
+								onkeydown={(e) => seleccionarConTeclado(e, obra.id)}
+							>
+								<title>{obra.nombre} — Construido {obra.avanceFisicoPct}% · Pagado {obra.avanceFinancieroPct}%</title>
+								{#if activa}
+									<circle {cx} {cy} r="13" fill={meta.ring} class="anim-dot-pop" style="--dot-delay: 0ms;" />
+									<circle {cx} {cy} r="9.5" fill="none" stroke={meta.fill} stroke-width="1.4" class="anim-dot-pop" style="--dot-delay: 0ms;" />
+								{/if}
+								<circle
+									{cx}
+									{cy}
+									r={activa ? 6.8 : 5.6}
+									fill={meta.fill}
+									stroke="#FFFFFF"
+									stroke-width="1.8"
+									style="transition: r var(--duration-quick) var(--ease-smooth-out);"
+								/>
+							</g>
+						{/each}
+					</svg>
+				{:else}
+					<svg
+						viewBox="0 0 320 240"
+						class="aspect-[4/3] h-auto w-full"
+						role="img"
+						aria-label={`Mapa geométrico de obras públicas en ${ciudad}`}
+					>
+						<defs>
+							<pattern id="grid-urbana" width="24" height="24" patternUnits="userSpaceOnUse">
+								<path d="M 24 0 L 0 0 0 24" fill="none" stroke="#E4E4E7" stroke-width="0.6" />
+							</pattern>
+						</defs>
+
+						<!-- Cuadrícula urbana abstracta -->
+						<rect x="0" y="0" width="320" height="240" fill="url(#grid-urbana)" opacity="0.65" />
+
+						<!-- Perímetro municipal estilizado -->
+						<polygon
+							points="88,20 192,16 254,54 282,126 244,198 164,224 84,204 42,138 56,66"
+							fill="#F8FAFC"
+							stroke="#CBD5E1"
+							stroke-width="1.5"
+						/>
+
+						<!-- Divisiones internas de sectores -->
+						<polyline points="88,20 156,118 282,126" fill="none" stroke="#E4E4E7" stroke-width="1" />
+						<polyline points="56,66 156,118 164,224" fill="none" stroke="#E4E4E7" stroke-width="1" />
+						<polyline points="192,16 156,118 84,204" fill="none" stroke="#E4E4E7" stroke-width="1" />
+
+						<!-- Eje vial / río esquemático -->
+						<path
+							d="M 148,18 Q 166,116 138,220"
+							fill="none"
+							stroke="#CBD5E1"
+							stroke-width="2"
+							stroke-dasharray="4 3"
+						/>
+
+						<!-- Marcadores interactivos -->
+						{#each obras as obra (obra.id)}
+							{@const cx = mapX(obra.x)}
+							{@const cy = mapY(obra.y)}
+							{@const meta = colorEstado(obra.estado)}
+							{@const activa = obraActiva?.id === obra.id}
+							<g
+								role="button"
+								tabindex="0"
+								aria-pressed={activa}
+								aria-label={`${obra.nombre} (${meta.label})`}
+								class="cursor-pointer outline-none"
+								onclick={() => (seleccionadaId = obra.id)}
+								onkeydown={(e) => seleccionarConTeclado(e, obra.id)}
+							>
+								<title>{obra.nombre} — {meta.label}</title>
+								{#if activa}
+									<circle {cx} {cy} r="15" fill={meta.ring} class="anim-dot-pop" style="--dot-delay: 0ms;" />
+									<circle {cx} {cy} r="11" fill="none" stroke={meta.fill} stroke-width="1.5" class="anim-dot-pop" style="--dot-delay: 0ms;" />
+								{/if}
+								<circle
+									{cx}
+									{cy}
+									r={activa ? 8 : 6.5}
+									fill={meta.fill}
+									stroke="#FFFFFF"
+									stroke-width="2"
+									style="transition: r var(--duration-quick) var(--ease-smooth-out);"
+								/>
+							</g>
+						{/each}
+					</svg>
+				{/if}
 			</div>
 
 			{#if obraActiva}
@@ -286,7 +601,7 @@
 							</div>
 							<div class="h-2 overflow-hidden rounded-full bg-bg ring-1 ring-border">
 								<div
-									class={`h-full rounded-full ${meta.barFisico}`}
+									class={`anim-bar-smooth h-full rounded-full ${meta.barFisico}`}
 									style={`width: ${Math.max(0, Math.min(100, obraActiva.avanceFisicoPct))}%`}
 								></div>
 							</div>
@@ -301,7 +616,7 @@
 							</div>
 							<div class="h-2 overflow-hidden rounded-full bg-bg ring-1 ring-border">
 								<div
-									class="h-full rounded-full bg-ink"
+									class="anim-bar-smooth h-full rounded-full bg-ink"
 									style={`width: ${Math.max(0, Math.min(100, obraActiva.avanceFinancieroPct))}%`}
 								></div>
 							</div>

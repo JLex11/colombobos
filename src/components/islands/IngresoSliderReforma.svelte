@@ -42,6 +42,44 @@
 		Math.round(((umbralPesos - MIN_INGRESO) / (MAX_INGRESO - MIN_INGRESO)) * 1000) / 10,
 	);
 
+	// Geometría de la mini curva marginal (SVG sin librerías externas)
+	const CHART_W = 560;
+	const CHART_H = 122;
+	const PAD_L = 48;
+	const PAD_R = 16;
+	const PAD_T = 22;
+	const PAD_B = 26;
+	const PLOT_W = CHART_W - PAD_L - PAD_R;
+	const PLOT_H = CHART_H - PAD_T - PAD_B;
+
+	const umbralClamped = $derived(Math.min(MAX_INGRESO, Math.max(MIN_INGRESO, umbralPesos)));
+	const maxExcedente = $derived(Math.max(0, MAX_INGRESO - umbralClamped));
+	const maxAltoReal = $derived(Math.round((maxExcedente * TASA_ALTA) / 1000) * 1000);
+	const maxBajoReal = $derived(Math.round((maxExcedente * TASA_BAJA) / 1000) * 1000);
+	const maxY = $derived(Math.max(200_000, Math.ceil(maxAltoReal / 200_000) * 200_000));
+	const yTicks = $derived([0, maxY / 2, maxY]);
+
+	function xPorIngreso(val: number): number {
+		return PAD_L + ((val - MIN_INGRESO) / (MAX_INGRESO - MIN_INGRESO)) * PLOT_W;
+	}
+
+	function yPorImpacto(val: number): number {
+		return PAD_T + PLOT_H - (val / maxY) * PLOT_H;
+	}
+
+	const xUmbral = $derived(xPorIngreso(umbralClamped));
+	const xMax = $derived(xPorIngreso(MAX_INGRESO));
+	const xActual = $derived(xPorIngreso(ingreso));
+	const yCero = $derived(yPorImpacto(0));
+	const yActualBajo = $derived(yPorImpacto(bajoImpacto));
+	const yActualAlto = $derived(yPorImpacto(altoImpacto));
+	const yMaxBajo = $derived(yPorImpacto(maxBajoReal));
+	const yMaxAlto = $derived(yPorImpacto(maxAltoReal));
+
+	const bandaMargenPath = $derived(
+		`M${xUmbral.toFixed(1)},${yCero.toFixed(1)} L${xMax.toFixed(1)},${yMaxAlto.toFixed(1)} L${xMax.toFixed(1)},${yMaxBajo.toFixed(1)} Z`,
+	);
+
 	$effect(() => {
 		if (typeof window === 'undefined') return;
 		window.dispatchEvent(
@@ -102,6 +140,201 @@
 			</span>
 			<span class="num">{formatCOP(MAX_INGRESO, { compacto: true })}</span>
 		</div>
+	</div>
+
+	<!-- Mini gráfica SVG de curva marginal sincronizada con el slider -->
+	<div class="mt-4 rounded-xl border border-border bg-bg px-3.5 pt-3 pb-2.5 sm:px-4">
+		<div class="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+			<span class="font-medium text-ink">
+				Solo pagas sobre lo que pasa de
+				<strong class="num font-semibold text-ink">{formatCOP(umbralPesos, { compacto: true })}</strong>
+			</span>
+			<div class="flex items-center gap-3 text-ink-subtle">
+				<span class="inline-flex items-center gap-1">
+					<span class="h-0.5 w-2.5 rounded-full bg-ok"></span>$0
+				</span>
+				<span class="inline-flex items-center gap-1">
+					<span class="h-2.5 w-3 rounded-[2px] border border-alert/35 bg-alert/15"></span>Rango estimado
+				</span>
+			</div>
+		</div>
+
+		<svg
+			viewBox={`0 0 ${CHART_W} ${CHART_H}`}
+			role="img"
+			aria-label={`Curva marginal estimada: $0 hasta ${formatCOP(umbralPesos, { compacto: true })} y rango progresivo hasta ${formatCOP(maxAltoReal, { compacto: true })} al mes en ${formatCOP(MAX_INGRESO, { compacto: true })}`}
+			class="h-auto w-full select-none"
+		>
+			<!-- Grilla Y -->
+			{#each yTicks as tick (tick)}
+				{@const y = yPorImpacto(tick)}
+				<line
+					x1={PAD_L}
+					x2={CHART_W - PAD_R}
+					y1={y}
+					y2={y}
+					stroke={tick === 0 ? '#CBD5E1' : '#E4E4E7'}
+					stroke-width="1"
+				/>
+				<text
+					x={PAD_L - 8}
+					y={y + 3.5}
+					text-anchor="end"
+					fill="#64748B"
+					font-size="9.5"
+					style="font-variant-numeric: tabular-nums;"
+				>
+					{tick === 0 ? '$0' : formatCOP(tick, { compacto: true })}
+				</text>
+			{/each}
+
+			<!-- Banda sombreada progresiva entre bajoImpacto y altoImpacto -->
+			<path d={bandaMargenPath} fill="#BE123C" fill-opacity="0.14" />
+
+			<!-- Límite inferior (bajoImpacto) -->
+			<line
+				x1={xUmbral}
+				y1={yCero}
+				x2={xMax}
+				y2={yMaxBajo}
+				stroke="#BE123C"
+				stroke-opacity="0.5"
+				stroke-width="1.5"
+				stroke-dasharray="3 2"
+			/>
+
+			<!-- Límite superior (altoImpacto) -->
+			<line
+				x1={xUmbral}
+				y1={yCero}
+				x2={xMax}
+				y2={yMaxAlto}
+				stroke="#BE123C"
+				stroke-width="2"
+				stroke-linecap="round"
+			/>
+
+			<!-- Tramo plano en $0 desde $1,5M hasta 95 UVT -->
+			<line
+				x1={PAD_L}
+				y1={yCero}
+				x2={xUmbral}
+				y2={yCero}
+				stroke="#047857"
+				stroke-width="2.5"
+				stroke-linecap="round"
+			/>
+
+			<!-- Línea vertical punteada en 95 UVT -->
+			<line
+				x1={xUmbral}
+				x2={xUmbral}
+				y1={PAD_T}
+				y2={yCero}
+				stroke="#64748B"
+				stroke-width="1.2"
+				stroke-dasharray="3 3"
+			/>
+			<text
+				x={xUmbral}
+				y={PAD_T - 6}
+				text-anchor="middle"
+				fill="#475569"
+				font-size="9.5"
+				font-weight="600"
+				style="font-variant-numeric: tabular-nums;"
+			>
+				{umbralUvt} UVT ({formatCOP(umbralPesos, { compacto: true })})
+			</text>
+
+			<!-- Crosshair vertical sincronizado con el ingreso actual -->
+			<line
+				x1="0"
+				x2="0"
+				y1={PAD_T}
+				y2={yCero}
+				stroke={superaUmbral ? '#BE123C' : '#047857'}
+				stroke-opacity="0.35"
+				stroke-width="1.2"
+				stroke-dasharray="2 2"
+				style={`transform: translateX(${xActual}px); transition: transform 120ms var(--ease-smooth-out), stroke var(--duration-quick) var(--ease-smooth-out);`}
+			/>
+
+			{#if superaUmbral}
+				<!-- Rango vertical del ingreso actual -->
+				<line
+					x1="0"
+					x2="0"
+					y1={yActualBajo}
+					y2={yActualAlto}
+					stroke="#BE123C"
+					stroke-width="2.5"
+					stroke-linecap="round"
+					style={`transform: translateX(${xActual}px); transition: transform 120ms var(--ease-smooth-out), stroke var(--duration-quick) var(--ease-smooth-out);`}
+				/>
+				<circle
+					cx="0"
+					cy="0"
+					r="3.2"
+					fill="#FFFFFF"
+					stroke="#BE123C"
+					stroke-width="1.75"
+					style={`transform: translate(${xActual}px, ${yActualBajo}px); transition: transform 120ms var(--ease-smooth-out), stroke var(--duration-quick) var(--ease-smooth-out);`}
+				/>
+				<circle
+					cx="0"
+					cy="0"
+					r="5"
+					fill="#FFFFFF"
+					stroke="#BE123C"
+					stroke-width="2.5"
+					style={`transform: translate(${xActual}px, ${yActualAlto}px); transition: transform 120ms var(--ease-smooth-out), stroke var(--duration-quick) var(--ease-smooth-out);`}
+				/>
+			{:else}
+				<circle
+					cx="0"
+					cy="0"
+					r="5"
+					fill="#FFFFFF"
+					stroke="#047857"
+					stroke-width="2.5"
+					style={`transform: translate(${xActual}px, ${yCero}px); transition: transform 120ms var(--ease-smooth-out), stroke var(--duration-quick) var(--ease-smooth-out);`}
+				/>
+			{/if}
+
+			<!-- Etiquetas eje X -->
+			<text
+				x={PAD_L}
+				y={CHART_H - 6}
+				text-anchor="start"
+				fill="#64748B"
+				font-size="9.5"
+				style="font-variant-numeric: tabular-nums;"
+			>
+				{formatCOP(MIN_INGRESO, { compacto: true })}
+			</text>
+			<text
+				x={xUmbral}
+				y={CHART_H - 6}
+				text-anchor="middle"
+				fill="#475569"
+				font-size="9.5"
+				font-weight="500"
+				style="font-variant-numeric: tabular-nums;"
+			>
+				{formatCOP(umbralPesos, { compacto: true })}
+			</text>
+			<text
+				x={xMax}
+				y={CHART_H - 6}
+				text-anchor="end"
+				fill="#64748B"
+				font-size="9.5"
+				style="font-variant-numeric: tabular-nums;"
+			>
+				{formatCOP(MAX_INGRESO, { compacto: true })}
+			</text>
+		</svg>
 	</div>
 
 	<div

@@ -116,7 +116,7 @@
 					<div class="flex items-center gap-2">
 						<span class="w-16 text-[11px] font-medium text-ink-subtle">Entra</span>
 						<div class="h-2.5 flex-1 overflow-hidden rounded-full bg-bg ring-1 ring-border">
-							<div class="h-full rounded-full bg-ok" style={`width: ${anchoIngresoPct}%`}></div>
+							<div class="anim-bar-smooth h-full rounded-full bg-ok" style={`width: ${anchoIngresoPct}%`}></div>
 						</div>
 						<span class="num w-14 text-right text-[11px] font-medium text-ink">
 							{formatCOP(resultado.ingreso, { compacto: true })}
@@ -125,9 +125,9 @@
 					<div class="flex items-center gap-2">
 						<span class="w-16 text-[11px] font-medium text-ink-subtle">Se gasta</span>
 						<div class="flex h-2.5 flex-1 overflow-hidden rounded-full bg-bg ring-1 ring-border">
-							<div class="h-full bg-ink" style={`width: ${anchoIngresoPct}%`}></div>
+							<div class="anim-bar-smooth h-full bg-ink" style={`width: ${anchoIngresoPct}%`}></div>
 							<div
-								class="h-full bg-alert"
+								class="anim-bar-smooth h-full bg-alert"
 								style={`width: ${(100 - anchoIngresoPct).toFixed(1)}%`}
 							></div>
 						</div>

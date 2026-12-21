@@ -1,17 +1,23 @@
 <script lang="ts">
 	import type { TarjetaFormato, TarjetaTema } from '../../lib/schemas';
 	import {
+		construirPayloadPersonalizado,
 		construirPayloadTarjeta,
 		construirTarjetaSvg,
 		normalizarFormato,
 		normalizarTema,
 		obtenerPresetTarjeta,
 		TARJETA_DIMENSIONES,
+		TARJETA_PERSONALIZADA_ID,
 		TARJETAS_PRESET,
+		tieneParamsPersonalizados,
 	} from '../../lib/tarjeta-svg';
 
 	interface Props {
 		datoInicial?: string;
+		nominalInicial?: string;
+		realInicial?: string;
+		brechaInicial?: string;
 		formatoInicial?: TarjetaFormato;
 		temaInicial?: TarjetaTema;
 		incluirCasaInicial?: boolean;
@@ -19,12 +25,27 @@
 
 	const {
 		datoInicial = TARJETAS_PRESET[0].id,
+		nominalInicial = '',
+		realInicial = '',
+		brechaInicial = '',
 		formatoInicial = '1:1',
 		temaInicial = 'claro',
 		incluirCasaInicial = true,
 	}: Props = $props();
 
-	let datoId = $state(obtenerPresetTarjeta(datoInicial).id);
+	const iniciaPersonalizado = tieneParamsPersonalizados({
+		dato: datoInicial,
+		nominal: nominalInicial,
+		real: realInicial,
+		brecha: brechaInicial,
+	});
+
+	let datoId = $state(iniciaPersonalizado ? TARJETAS_PRESET[0].id : obtenerPresetTarjeta(datoInicial).id);
+	let modoPersonalizado = $state(iniciaPersonalizado);
+	let datoCustom = $state(iniciaPersonalizado ? datoInicial : '');
+	let nominalCustom = $state(nominalInicial);
+	let realCustom = $state(realInicial);
+	let brechaCustom = $state(brechaInicial);
 	let formato = $state<TarjetaFormato>(normalizarFormato(formatoInicial));
 	let tema = $state<TarjetaTema>(normalizarTema(temaInicial));
 	let incluirCasa = $state(incluirCasaInicial);
@@ -48,16 +69,34 @@
 		{ valor: 'oscuro', etiqueta: 'Oscuro' },
 	];
 
-	const presetActual = $derived(obtenerPresetTarjeta(datoId));
+	const hayDatoPersonalizado = $derived(
+		tieneParamsPersonalizados({
+			dato: datoCustom,
+			nominal: nominalCustom,
+			real: realCustom,
+			brecha: brechaCustom,
+		}),
+	);
+
 	const dimensiones = $derived(TARJETA_DIMENSIONES[formato]);
 
 	const payloadActual = $derived(
-		construirPayloadTarjeta({
-			dato: datoId,
-			formato,
-			tema,
-			incluirCasa,
-		}),
+		modoPersonalizado
+			? construirPayloadPersonalizado({
+					dato: datoCustom,
+					nominal: nominalCustom,
+					real: realCustom,
+					brecha: brechaCustom,
+					formato,
+					tema,
+					incluirCasa,
+				})
+			: construirPayloadTarjeta({
+					dato: datoId,
+					formato,
+					tema,
+					incluirCasa,
+				}),
 	);
 
 	const svgActual = $derived(construirTarjetaSvg(payloadActual));
@@ -68,7 +107,14 @@
 
 	const queryParams = $derived.by(() => {
 		const params = new URLSearchParams();
-		params.set('dato', datoId);
+		if (modoPersonalizado) {
+			params.set('dato', datoCustom.trim() || TARJETA_PERSONALIZADA_ID);
+			if (nominalCustom.trim()) params.set('nominal', nominalCustom.trim());
+			if (realCustom.trim()) params.set('real', realCustom.trim());
+			if (brechaCustom.trim()) params.set('brecha', brechaCustom.trim());
+		} else {
+			params.set('dato', datoId);
+		}
 		params.set('formato', formato);
 		params.set('tema', tema);
 		params.set('casa', incluirCasa ? '1' : '0');
@@ -78,8 +124,10 @@
 	const apiSvgUrl = $derived(`/api/tarjeta.svg?${queryParams}`);
 
 	const archivoBase = $derived(
-		`colombobos-${datoId}-${formato.replace(':', 'x')}-${tema}`,
+		`colombobos-${modoPersonalizado ? TARJETA_PERSONALIZADA_ID : datoId}-${formato.replace(':', 'x')}-${tema}`,
 	);
+
+	const selectValor = $derived(modoPersonalizado ? TARJETA_PERSONALIZADA_ID : datoId);
 
 	const previewMaxClass = $derived(
 		formato === '9:16'
@@ -98,11 +146,30 @@
 		if (typeof window === 'undefined' || urlSincronizada) return;
 		const params = new URLSearchParams(window.location.search);
 		const datoParam = params.get('dato');
+		const nominalParam = params.get('nominal');
+		const realParam = params.get('real');
+		const brechaParam = params.get('brecha');
 		const formatoParam = params.get('formato');
 		const temaParam = params.get('tema');
 		const casaParam = params.get('casa');
 
-		if (datoParam) datoId = obtenerPresetTarjeta(datoParam).id;
+		if (
+			tieneParamsPersonalizados({
+				dato: datoParam,
+				nominal: nominalParam,
+				real: realParam,
+				brecha: brechaParam,
+			})
+		) {
+			modoPersonalizado = true;
+			datoCustom = datoParam ?? '';
+			nominalCustom = nominalParam ?? '';
+			realCustom = realParam ?? '';
+			brechaCustom = brechaParam ?? '';
+		} else if (datoParam) {
+			modoPersonalizado = false;
+			datoId = obtenerPresetTarjeta(datoParam).id;
+		}
 		if (formatoParam) formato = normalizarFormato(formatoParam);
 		if (temaParam) tema = normalizarTema(temaParam);
 		if (casaParam === '0' || casaParam === 'false') incluirCasa = false;
@@ -110,6 +177,25 @@
 
 		urlSincronizada = true;
 	});
+
+	function seleccionarPreset(id: string) {
+		modoPersonalizado = false;
+		datoId = obtenerPresetTarjeta(id).id;
+	}
+
+	function activarPersonalizado() {
+		if (!hayDatoPersonalizado) return;
+		modoPersonalizado = true;
+	}
+
+	function manejarCambioSelect(event: Event) {
+		const target = event.currentTarget as HTMLSelectElement;
+		if (target.value === TARJETA_PERSONALIZADA_ID) {
+			activarPersonalizado();
+		} else {
+			seleccionarPreset(target.value);
+		}
+	}
 
 	// Mantiene la barra de direcciones actualizada para que compartir la URL conserve el estado.
 	$effect(() => {
@@ -307,21 +393,41 @@
 			</label>
 			<select
 				id="tarjeta-dato-select"
-				bind:value={datoId}
+				value={selectValor}
+				onchange={manejarCambioSelect}
 				class="w-full rounded-xl border border-border bg-bg px-3 py-2.5 text-sm text-ink transition-colors focus:border-accent focus:outline-2 focus:outline-offset-0 focus:outline-accent/25"
 			>
+				{#if hayDatoPersonalizado}
+					<option value={TARJETA_PERSONALIZADA_ID}>
+						Tu dato comprobado — {realCustom || nominalCustom || 'personalizado'}
+					</option>
+				{/if}
 				{#each TARJETAS_PRESET as preset (preset.id)}
 					<option value={preset.id}>{preset.etiquetaCorta} — {preset.cifraPrincipal}</option>
 				{/each}
 			</select>
 
 			<div class="flex flex-wrap gap-1.5" role="group" aria-label="Atajos de datos">
+				{#if hayDatoPersonalizado}
+					<button
+						type="button"
+						aria-pressed={modoPersonalizado}
+						onclick={activarPersonalizado}
+						class={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+							modoPersonalizado
+								? 'border-warn bg-amber-50 text-warn'
+								: 'border-amber-200 bg-surface text-warn hover:border-warn'
+						}`}
+					>
+						Tu dato comprobado
+					</button>
+				{/if}
 				{#each TARJETAS_PRESET as preset (preset.id)}
-					{@const activo = datoId === preset.id}
+					{@const activo = !modoPersonalizado && datoId === preset.id}
 					<button
 						type="button"
 						aria-pressed={activo}
-						onclick={() => (datoId = preset.id)}
+						onclick={() => seleccionarPreset(preset.id)}
 						class={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
 							activo
 								? 'border-accent bg-accent/10 text-accent'
@@ -332,6 +438,22 @@
 					</button>
 				{/each}
 			</div>
+
+			{#if modoPersonalizado}
+				<div class="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs">
+					<p class="font-semibold text-warn">OJO AL DATO · Dato traído de Sin cuento</p>
+					<p class="leading-snug text-ink">{payloadActual.titulo}</p>
+					<p class="num text-ink-muted">
+						Real: <strong class="font-semibold text-ink">{payloadActual.cifraPrincipal}</strong>
+						{#if payloadActual.cifraComparada}
+							· Nominal: <strong class="font-semibold text-ink">{payloadActual.cifraComparada}</strong>
+						{/if}
+					</p>
+					{#if payloadActual.brechaLabel}
+						<p class="num font-medium text-warn">{payloadActual.brechaLabel}</p>
+					{/if}
+				</div>
+			{/if}
 		</div>
 
 		<hr class="border-border" />
@@ -426,7 +548,7 @@
 			>
 				<img
 					src={svgPreviewSrc}
-					alt={`Vista previa de tarjeta Colombobos: ${presetActual.titulo} (${presetActual.cifraPrincipal}). Fuente: ${presetActual.fuente}. Corte: ${presetActual.fechaCorte}.`}
+					alt={`Vista previa de tarjeta Colombobos: ${payloadActual.titulo} (${payloadActual.cifraPrincipal}). Fuente: ${payloadActual.fuente}. Corte: ${payloadActual.fechaCorte}.`}
 					width={dimensiones.width}
 					height={dimensiones.height}
 					class="block h-full w-full object-contain"
@@ -434,8 +556,8 @@
 			</div>
 
 			<p class="num mt-4 text-center text-xs text-ink-subtle">
-				Tamaño final: {dimensiones.width}×{dimensiones.height} px · {presetActual.fuente} · Corte
-				{presetActual.fechaCorte}
+				Tamaño final: {dimensiones.width}×{dimensiones.height} px · {payloadActual.fuente} · Corte
+				{payloadActual.fechaCorte}
 			</p>
 		</div>
 

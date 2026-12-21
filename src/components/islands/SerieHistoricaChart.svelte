@@ -12,6 +12,7 @@
 
 	let modo = $state<ModoSerie>('deuda');
 	let indiceActivo = $state(10); // 2020 · Pandemia COVID-19
+	let svgEl = $state<SVGSVGElement | null>(null);
 
 	const W = 920;
 	const H = 300;
@@ -92,10 +93,53 @@
 			.join(' '),
 	);
 
+	const areaInflacion = $derived.by(() => {
+		if (total === 0) return '';
+		const ida = puntos
+			.map(
+				(p, i) =>
+					`${i === 0 ? 'M' : 'L'}${xPorIndice(i).toFixed(1)},${yPorValor(p.variacionNominalPct).toFixed(1)}`,
+			)
+			.join(' ');
+		const vuelta = [...puntos]
+			.reverse()
+			.map((p, revIdx) => {
+				const i = total - 1 - revIdx;
+				return `L${xPorIndice(i).toFixed(1)},${yPorValor(p.variacionRealPct).toFixed(1)}`;
+			})
+			.join(' ');
+		return `${ida} ${vuelta} Z`;
+	});
+
 	const hitos = $derived(
 		puntos
 			.map((p, i) => ({ punto: p, index: i, x: xPorIndice(i) }))
 			.filter((item) => item.punto.hito && item.punto.anio !== 2026),
+	);
+
+	const hitosAcceso = $derived.by(() => {
+		const definicion = [
+			{ anio: 2015, etiqueta: '2015 Petróleo' },
+			{ anio: 2020, etiqueta: '2020 Pandemia' },
+			{ anio: 2023, etiqueta: '2023 Tasas' },
+			{ anio: 2026, etiqueta: '2026 Hoy' },
+		];
+		return definicion
+			.map((item) => ({ ...item, index: puntos.findIndex((p) => p.anio === item.anio) }))
+			.filter((item) => item.index >= 0);
+	});
+
+	function actualizarIndiceDesdePointer(e: PointerEvent) {
+		if (!svgEl || total <= 1) return;
+		const rect = svgEl.getBoundingClientRect();
+		if (rect.width <= 0) return;
+		const xSvg = ((e.clientX - rect.left) / rect.width) * W;
+		const t = Math.min(1, Math.max(0, (xSvg - PAD_LEFT) / PLOT_W));
+		indiceActivo = Math.round(t * (total - 1));
+	}
+
+	const brechaInflacionActiva = $derived(
+		Math.round((puntoActivo.variacionNominalPct - puntoActivo.variacionRealPct) * 10) / 10,
 	);
 
 	const activoX = $derived(xPorIndice(indiceActivo));
@@ -154,8 +198,32 @@
 		</div>
 	</div>
 
+	<!-- Píldoras de salto rápido a hitos -->
+	<div
+		role="group"
+		aria-label="Saltar a hito histórico"
+		class="mt-4 flex flex-wrap items-center gap-2"
+	>
+		<span class="text-[11px] font-medium text-ink-subtle">Saltar a hito:</span>
+		{#each hitosAcceso as h (h.anio)}
+			{@const activo = indiceActivo === h.index}
+			<button
+				type="button"
+				aria-pressed={activo}
+				onclick={() => (indiceActivo = h.index)}
+				class={`num cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+					activo
+						? 'border-accent bg-accent text-bg'
+						: 'border-border bg-bg text-ink-muted hover:border-ink-subtle hover:text-ink'
+				}`}
+			>
+				{h.etiqueta}
+			</button>
+		{/each}
+	</div>
+
 	<!-- Franja de lectura rápida -->
-	<div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 text-xs">
+	<div class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 text-xs">
 		{#if modo === 'deuda'}
 			<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
 				<span class="text-ink-muted">
@@ -183,12 +251,15 @@
 					vs. <strong class="num font-semibold text-accent">{formatPorcentaje(punto2026.variacionRealPct, { conSigno: true })}</strong> a plata de hoy
 				</span>
 			</div>
-			<div class="flex items-center gap-3 text-ink-subtle">
+			<div class="flex flex-wrap items-center gap-3 text-ink-subtle">
 				<span class="inline-flex items-center gap-1.5">
 					<span class="h-0.5 w-3 border-t-2 border-dashed border-ink-subtle"></span>Sin inflación
 				</span>
 				<span class="inline-flex items-center gap-1.5">
 					<span class="h-0.5 w-3 bg-accent"></span>A plata de hoy
+				</span>
+				<span class="inline-flex items-center gap-1.5">
+					<span class="h-2.5 w-3 rounded-[2px] border border-warn/40 bg-warn/15"></span>Lo que se comió la inflación
 				</span>
 			</div>
 		{/if}
@@ -198,12 +269,19 @@
 	<div class="relative mt-4 overflow-x-auto">
 		<div class="relative min-w-[620px]">
 			<svg
+				bind:this={svgEl}
 				viewBox={`0 0 ${W} ${H}`}
 				role="img"
 				aria-label={modo === 'deuda'
 					? 'Gráfica de deuda pública como porcentaje del PIB entre 2010 y 2026 por gobierno'
 					: 'Gráfica comparando variación nominal sin inflación y variación real a plata de hoy entre 2010 y 2026'}
-				class="h-auto w-full select-none"
+				onpointerdown={actualizarIndiceDesdePointer}
+				onpointermove={(e) => {
+					if (e.buttons === 1 || e.pointerType === 'touch') {
+						actualizarIndiceDesdePointer(e);
+					}
+				}}
+				class="h-auto w-full touch-pan-y select-none"
 			>
 				<!-- Bandas por periodo presidencial -->
 				{#each bandasGobierno as b (b.etiqueta)}
@@ -291,82 +369,98 @@
 				{/each}
 
 				<!-- Series -->
-				{#if modo === 'deuda'}
-					<path d={areaDeuda} fill="#1D4ED8" fill-opacity="0.09" />
-					<path
-						d={pathDeuda}
-						fill="none"
-						stroke="#1D4ED8"
-						stroke-width="2.5"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					/>
-					{#each hitos as h (h.punto.anio)}
-						<circle
-							cx={h.x}
-							cy={yPorValor(h.punto.deudaPctPib)}
-							r="4"
-							fill="#B45309"
-							stroke="#FFFFFF"
-							stroke-width="1.5"
+				{#key modo}
+					{#if modo === 'deuda'}
+						<path d={areaDeuda} fill="#1D4ED8" fill-opacity="0.09" class="anim-fade-in" />
+						<path
+							d={pathDeuda}
+							pathLength="1"
+							fill="none"
+							stroke="#1D4ED8"
+							stroke-width="2.5"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							class="anim-line-draw"
 						/>
-					{/each}
-				{:else}
-					<path
-						d={pathNominal}
-						fill="none"
-						stroke="#64748B"
-						stroke-width="2"
-						stroke-dasharray="5 4"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					/>
-					<path
-						d={pathReal}
-						fill="none"
-						stroke="#1D4ED8"
-						stroke-width="2.5"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					/>
-				{/if}
+						{#each hitos as h (h.punto.anio)}
+							<circle
+								cx={h.x}
+								cy={yPorValor(h.punto.deudaPctPib)}
+								r="4"
+								fill="#B45309"
+								stroke="#FFFFFF"
+								stroke-width="1.5"
+								class="anim-dot-pop"
+								style="--dot-delay: 260ms;"
+							/>
+						{/each}
+					{:else}
+						<path d={areaInflacion} fill="#B45309" fill-opacity="0.14" class="anim-fade-in" style="--fade-delay: 120ms;" />
+						<path
+							d={pathNominal}
+							pathLength="1"
+							fill="none"
+							stroke="#64748B"
+							stroke-width="2"
+							stroke-dasharray="5 4"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							class="anim-line-draw"
+						/>
+						<path
+							d={pathReal}
+							pathLength="1"
+							fill="none"
+							stroke="#1D4ED8"
+							stroke-width="2.5"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							class="anim-line-draw"
+							style="--line-delay: 80ms;"
+						/>
+					{/if}
+				{/key}
 
-				<!-- Crosshair vertical del año activo -->
+				<!-- Crosshair vertical del año activo (transform fluido GPU) -->
 				<line
-					x1={activoX}
-					x2={activoX}
+					x1="0"
+					x2="0"
 					y1={PAD_TOP}
 					y2={PAD_TOP + PLOT_H}
 					stroke="#1D4ED8"
 					stroke-width="1.5"
 					stroke-dasharray="4 3"
+					style={`transform: translateX(${activoX}px); transition: transform var(--duration-fast) var(--ease-smooth-out);`}
 				/>
 
 				{#if modo === 'deuda'}
 					<circle
-						cx={activoX}
-						cy={yPorValor(puntoActivo.deudaPctPib)}
+						cx="0"
+						cy="0"
 						r="6"
 						fill="#FFFFFF"
 						stroke="#1D4ED8"
 						stroke-width="2.5"
+						style={`transform: translate(${activoX}px, ${yPorValor(puntoActivo.deudaPctPib)}px); transition: transform var(--duration-fast) var(--ease-smooth-out);`}
 					/>
 				{:else}
 					<circle
-						cx={activoX}
-						cy={yPorValor(puntoActivo.variacionNominalPct)}
+						cx="0"
+						cy="0"
 						r="5"
 						fill="#FFFFFF"
 						stroke="#64748B"
 						stroke-width="2"
+						style={`transform: translate(${activoX}px, ${yPorValor(puntoActivo.variacionNominalPct)}px); transition: transform var(--duration-fast) var(--ease-smooth-out);`}
 					/>
 					<circle
-						cx={activoX}
-						cy={yPorValor(puntoActivo.variacionRealPct)}
+						cx="0"
+						cy="0"
 						r="6"
 						fill="#FFFFFF"
 						stroke="#1D4ED8"
 						stroke-width="2.5"
+						style={`transform: translate(${activoX}px, ${yPorValor(puntoActivo.variacionRealPct)}px); transition: transform var(--duration-fast) var(--ease-smooth-out);`}
 					/>
 				{/if}
 
@@ -419,12 +513,14 @@
 				{/each}
 			</svg>
 
-			<!-- Tooltip flotante HTML -->
+			<!-- Tooltip flotante HTML (solo escritorio / tablet >= 640px) -->
 			<div
-				class="pointer-events-none absolute top-12 z-10 w-56 rounded-xl border border-border bg-bg p-3 shadow-lg shadow-slate-900/5 transition-all duration-150"
-				style={tooltipEnIzquierda
-					? `left: calc(${activoXPct.toFixed(1)}% - 15rem);`
-					: `left: calc(${activoXPct.toFixed(1)}% + 0.85rem);`}
+				class="pointer-events-none absolute top-12 z-10 hidden w-56 rounded-xl border border-border bg-bg p-3 shadow-lg shadow-slate-900/5 sm:block"
+				style={`transition: left var(--duration-quick) var(--ease-smooth-out); ${
+					tooltipEnIzquierda
+						? `left: calc(${activoXPct.toFixed(1)}% - 15rem);`
+						: `left: calc(${activoXPct.toFixed(1)}% + 0.85rem);`
+				}`}
 			>
 				<div class="flex items-start justify-between gap-2">
 					<span class="num font-display text-sm font-bold text-ink">{puntoActivo.anio}</span>
@@ -463,17 +559,70 @@
 							<span class="text-ink-muted">Inflación (IPC)</span>
 							<span class="num font-medium text-warn">{formatPorcentaje(puntoActivo.inflacionPct, { decimales: puntoActivo.anio === 2026 ? 2 : 1 })}</span>
 						</div>
+						<div class="flex items-center justify-between border-t border-border/70 pt-1">
+							<span class="text-ink-subtle">Comió inflación</span>
+							<span class="num font-semibold text-warn">{formatPP(brechaInflacionActiva, { conSigno: false })}</span>
+						</div>
 					</div>
 				{/if}
 			</div>
 		</div>
 	</div>
 
+	<!-- Ficha limpia debajo de la gráfica en móvil (< 640px) -->
+	<div
+		aria-live="polite"
+		class="mt-3 rounded-xl border border-border bg-surface p-3.5 sm:hidden"
+	>
+		<div class="flex items-start justify-between gap-2">
+			<div>
+				<span class="num font-display text-base font-bold text-ink">{puntoActivo.anio}</span>
+				<span class="ml-2 text-xs font-medium text-ink-subtle">{puntoActivo.gobierno}</span>
+			</div>
+			{#if puntoActivo.hito}
+				<span class="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-warn">
+					{puntoActivo.hito}
+				</span>
+			{/if}
+		</div>
+
+		{#if modo === 'deuda'}
+			<div class="mt-2.5 grid grid-cols-2 gap-3 border-t border-border pt-2.5 text-xs">
+				<div>
+					<span class="block text-ink-subtle">Deuda / PIB</span>
+					<span class="num mt-0.5 block text-sm font-bold text-accent">{formatPorcentaje(puntoActivo.deudaPctPib)}</span>
+				</div>
+				<div>
+					<span class="block text-ink-subtle">Inflación (IPC)</span>
+					<span class="num mt-0.5 block text-sm font-semibold text-ink">{formatPorcentaje(puntoActivo.inflacionPct, { decimales: puntoActivo.anio === 2026 ? 2 : 1 })}</span>
+				</div>
+			</div>
+		{:else}
+			<div class="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-border pt-2.5 text-xs">
+				<div>
+					<span class="block text-ink-subtle">Sin inflación</span>
+					<span class="num mt-0.5 block text-sm font-semibold text-ink">{formatPorcentaje(puntoActivo.variacionNominalPct, { conSigno: true })}</span>
+				</div>
+				<div>
+					<span class="block text-ink-subtle">A plata de hoy</span>
+					<span class={`num mt-0.5 block text-sm font-bold ${puntoActivo.variacionRealPct < 0 ? 'text-alert' : 'text-accent'}`}>
+						{formatPorcentaje(puntoActivo.variacionRealPct, { conSigno: true })}
+					</span>
+				</div>
+				<div>
+					<span class="block text-ink-subtle">Inflación (IPC)</span>
+					<span class="num mt-0.5 block text-sm font-medium text-warn">{formatPorcentaje(puntoActivo.inflacionPct, { decimales: puntoActivo.anio === 2026 ? 2 : 1 })}</span>
+				</div>
+				<div>
+					<span class="block text-ink-subtle">Comió inflación</span>
+					<span class="num mt-0.5 block text-sm font-semibold text-warn">{formatPP(brechaInflacionActiva, { conSigno: false })}</span>
+				</div>
+			</div>
+		{/if}
+	</div>
+
 	<!-- Hint interactivo para móvil/teclado -->
-	<p class="mt-2 text-[11px] text-ink-subtle">
-		Pasa el cursor, toca cualquier año o usa las flechas del teclado para mover la línea guía entre 2010 y 2026.
-		Hitos clave: <strong class="font-medium text-ink-muted">2015</strong> Choque petrolero ·
-		<strong class="font-medium text-ink-muted">2020</strong> Pandemia COVID-19 ·
-		<strong class="font-medium text-ink-muted">2023</strong> Alza tasas de interés.
+	<p class="mt-2.5 text-[11px] text-ink-subtle">
+		Desliza o arrastra sobre la gráfica, toca una píldora de hito o usa las flechas del teclado para mover la línea guía entre 2010 y 2026.
 	</p>
 </div>

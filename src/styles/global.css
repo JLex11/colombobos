@@ -15,6 +15,14 @@
 	--font-display: var(--font-geist), var(--font-inter), system-ui, sans-serif;
 }
 
+:root {
+	--duration-quick: 150ms;
+	--duration-fast: 240ms;
+	--duration-medium: 350ms;
+	--duration-slow: 480ms;
+	--ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @layer base {
 	html {
 		background-color: var(--color-bg);
@@ -42,6 +50,100 @@
 
 .num {
 	font-variant-numeric: tabular-nums;
+}
+
+/* Animaciones editoriales sobrias (GPU-friendly) */
+@keyframes cc-bar-grow {
+	from {
+		transform: scaleX(0);
+	}
+	to {
+		transform: scaleX(1);
+	}
+}
+
+@keyframes cc-line-draw {
+	from {
+		stroke-dashoffset: 1;
+	}
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+
+@keyframes cc-fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes cc-dot-pop {
+	from {
+		opacity: 0;
+		transform: scale(0.4);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+
+.anim-bar {
+	transform-origin: left center;
+	animation: cc-bar-grow var(--duration-slow) var(--ease-smooth-out) both;
+	animation-delay: var(--bar-delay, 0ms);
+}
+
+.anim-bar-smooth {
+	transition: width var(--duration-medium) var(--ease-smooth-out), background-color var(--duration-quick) var(--ease-smooth-out);
+}
+
+.anim-line-draw {
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
+	animation: cc-line-draw var(--duration-slow) var(--ease-smooth-out) both;
+	animation-delay: var(--line-delay, 0ms);
+}
+
+.anim-fade-in {
+	animation: cc-fade-in var(--duration-medium) var(--ease-smooth-out) both;
+	animation-delay: var(--fade-delay, 0ms);
+}
+
+.anim-dot-pop {
+	transform-box: fill-box;
+	transform-origin: center;
+	animation: cc-dot-pop var(--duration-fast) var(--ease-smooth-out) both;
+	animation-delay: var(--dot-delay, 320ms);
+}
+
+/* Apertura suave de <dialog> nativo sin JS extra */
+dialog[open] {
+	opacity: 1;
+	transform: translateY(0) scale(1);
+	transition:
+		opacity var(--duration-fast) var(--ease-smooth-out),
+		transform var(--duration-fast) var(--ease-smooth-out),
+		overlay var(--duration-fast) allow-discrete,
+		display var(--duration-fast) allow-discrete;
+}
+
+dialog[open]::backdrop {
+	opacity: 1;
+	transition: opacity var(--duration-fast) var(--ease-smooth-out);
+}
+
+@starting-style {
+	dialog[open] {
+		opacity: 0;
+		transform: translateY(6px) scale(0.98);
+	}
+	dialog[open]::backdrop {
+		opacity: 0;
+	}
 }
 
 /* Popover nativo del glosario inline (0 KB JS) */
@@ -80,5 +182,26 @@
 @supports (position-anchor: --x) {
 	.glosario-popover:popover-open {
 		margin: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.anim-bar,
+	.anim-line-draw,
+	.anim-fade-in,
+	.anim-dot-pop {
+		animation: none !important;
+		opacity: 1 !important;
+		transform: none !important;
+		stroke-dashoffset: 0 !important;
+	}
+
+	.anim-bar-smooth {
+		transition: none !important;
+	}
+
+	dialog[open],
+	dialog[open]::backdrop {
+		transition: none !important;
 	}
 }

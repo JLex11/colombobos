@@ -4,6 +4,7 @@ export const prerender = true;
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import FuentePie from '../../components/ui/FuentePie.astro';
 import Glosario from '../../components/ui/Glosario.astro';
+import ComparadorCiudades from '../../components/islands/ComparadorCiudades.svelte';
 import municipiosRaw from '../../data/municipios.json';
 import { formatCOP, formatPorcentaje } from '../../lib/format';
 import type { MunicipioResumen } from '../../lib/schemas';
@@ -191,6 +192,20 @@ function formatPoblacion(habitantes: number): string {
 				})
 			}
 		</div>
+	</section>
+
+	<!-- Comparador lado a lado entre dos ciudades -->
+	<section aria-labelledby="comparador-titulo" class="mt-10 space-y-4">
+		<div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
+			<h2 id="comparador-titulo" class="font-display text-xl font-semibold text-ink">
+				Compara dos ciudades
+			</h2>
+			<p class="text-xs text-ink-subtle">
+				Caja propia, inversión por habitante, ejecución y obras atrasadas cara a cara.
+			</p>
+		</div>
+
+		<ComparadorCiudades client:visible municipios={municipios} />
 
 		<FuentePie
 			fuente="TerriData y CIFFIT (DNP) · MapaInversiones · SECOP II (datos.gov.co)"

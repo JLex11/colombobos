@@ -438,11 +438,11 @@
 		<div class="mt-4 space-y-1.5" aria-hidden="true">
 			<div class="flex h-3 w-full overflow-hidden rounded-full bg-surface ring-1 ring-border">
 				<div
-					class="h-full bg-accent transition-all duration-300"
+					class="anim-bar-smooth h-full bg-accent"
 					style={`width: ${barraRealAncho}%`}
 				></div>
 				<div
-					class="h-full bg-amber-400 transition-all duration-300"
+					class="anim-bar-smooth h-full bg-amber-400"
 					style={`width: ${barraInflacionAncho}%`}
 				></div>
 			</div>
@@ -471,9 +471,9 @@
 				<span class="num font-semibold text-ok">{formatPorcentaje(claimActual.pagadoPct)} ya pagado</span>
 			</div>
 			<div class="flex h-3 w-full overflow-hidden rounded-full bg-bg ring-1 ring-border">
-				<div class="h-full bg-ok" style={`width: ${claimActual.pagadoPct}%`}></div>
+				<div class="anim-bar-smooth h-full bg-ok" style={`width: ${claimActual.pagadoPct}%`}></div>
 				<div
-					class="h-full bg-accent/65"
+					class="anim-bar-smooth h-full bg-accent/65"
 					style={`width: ${(claimActual.comprometidoPct - claimActual.pagadoPct).toFixed(1)}%`}
 				></div>
 			</div>

@@ -7,11 +7,44 @@ import FuentePie from '../components/ui/FuentePie.astro';
 import ModoCasaToggle from '../components/islands/ModoCasaToggle.svelte';
 import FlujoGastoToggle from '../components/islands/FlujoGastoToggle.svelte';
 import macroRaw from '../data/macro.json';
-import { parseMacroSnapshot } from '../lib/schemas';
+import seriesRaw from '../data/series.json';
+import { parseMacroSnapshot, parseSeriesHistoricas } from '../lib/schemas';
 import { formatBillones, formatPorcentaje, formatPP } from '../lib/format';
 
 const macro = parseMacroSnapshot(macroRaw);
+const serie = parseSeriesHistoricas(seriesRaw);
 const { deficitFiscal, deudaPublica, ejecucionPGN, recaudoDIAN, flujoGasto } = macro;
+
+// Sparkline SVG estática (0 KB JS) de deuda pública % del PIB (2010–2026)
+const sparkW = 320;
+const sparkH = 68;
+const sparkPadX = 10;
+const sparkPadTop = 20;
+const sparkPadBottom = 8;
+const sparkPlotW = sparkW - sparkPadX * 2;
+const sparkPlotH = sparkH - sparkPadTop - sparkPadBottom;
+const deudaValores = serie.puntos.map((p) => p.deudaPctPib);
+const sparkMin = Math.floor(Math.min(...deudaValores) - 2);
+const sparkMax = Math.ceil(Math.max(...deudaValores) + 2);
+const sparkX = (idx: number) =>
+	sparkPadX + (idx / Math.max(1, serie.puntos.length - 1)) * sparkPlotW;
+const sparkY = (val: number) =>
+	sparkPadTop + (1 - (val - sparkMin) / Math.max(1, sparkMax - sparkMin)) * sparkPlotH;
+const sparkCoords = serie.puntos.map((p, idx) => ({
+	...p,
+	x: Number(sparkX(idx).toFixed(1)),
+	y: Number(sparkY(p.deudaPctPib).toFixed(1)),
+}));
+const sparkLinePoints = sparkCoords.map((p) => `${p.x},${p.y}`).join(' ');
+const sparkAreaPath = [
+	`M ${sparkCoords[0].x},${sparkH - sparkPadBottom}`,
+	...sparkCoords.map((p) => `L ${p.x},${p.y}`),
+	`L ${sparkCoords[sparkCoords.length - 1].x},${sparkH - sparkPadBottom}`,
+	'Z',
+].join(' ');
+const sparkPico = sparkCoords.reduce((max, p) => (p.deudaPctPib > max.deudaPctPib ? p : max), sparkCoords[0]);
+const sparkInicio = sparkCoords[0];
+const sparkFin = sparkCoords[sparkCoords.length - 1];
 
 const accesosRapidos = [
 	{
@@ -122,8 +155,8 @@ const accesosRapidos = [
 						<span class="w-16 text-ink-subtle">Ingresos</span>
 						<div class="h-2 flex-1 overflow-hidden rounded-full bg-surface">
 							<div
-								class="h-full rounded-full bg-ok"
-								style={`width: ${((deficitFiscal.ingresosPctPib / deficitFiscal.gastosPctPib) * 100).toFixed(1)}%`}
+								class="anim-bar h-full rounded-full bg-ok"
+								style={`width: ${((deficitFiscal.ingresosPctPib / deficitFiscal.gastosPctPib) * 100).toFixed(1)}%; --bar-delay: 0ms;`}
 							></div>
 						</div>
 						<span class="num w-11 text-right font-medium text-ink">{formatPorcentaje(deficitFiscal.ingresosPctPib)}</span>
@@ -131,7 +164,7 @@ const accesosRapidos = [
 					<div class="flex items-center gap-2 text-xs">
 						<span class="w-16 text-ink-subtle">Gastos</span>
 						<div class="h-2 flex-1 overflow-hidden rounded-full bg-surface">
-							<div class="h-full rounded-full bg-alert" style="width: 100%"></div>
+							<div class="anim-bar h-full rounded-full bg-alert" style="width: 100%; --bar-delay: 60ms;"></div>
 						</div>
 						<span class="num w-11 text-right font-medium text-alert">{formatPorcentaje(deficitFiscal.gastosPctPib)}</span>
 					</div>
@@ -171,6 +204,83 @@ const accesosRapidos = [
 						<strong class="num font-semibold text-ink">{formatPorcentaje(deudaPublica.interesesPctPgn, { decimales: 0 })}</strong>{' '}
 						del <Glosario id="pgn" /> se va solo en pagar deuda e intereses.
 					</p>
+				</div>
+
+				<div class="rounded-xl border border-border bg-surface px-3 pt-2.5 pb-2">
+					<svg
+						viewBox={`0 0 ${sparkW} ${sparkH}`}
+						class="block h-16 w-full overflow-visible"
+						role="img"
+						aria-label={`Evolución de la deuda pública como porcentaje del PIB entre ${sparkInicio.anio} (${formatPorcentaje(sparkInicio.deudaPctPib)}) y ${sparkFin.anio} (${formatPorcentaje(sparkFin.deudaPctPib)}), con pico en ${sparkPico.anio} (${formatPorcentaje(sparkPico.deudaPctPib)}).`}
+					>
+						<title>Deuda pública % del PIB ({sparkInicio.anio}–{sparkFin.anio}): pico {sparkPico.anio} ({formatPorcentaje(sparkPico.deudaPctPib)}), cierre {sparkFin.anio} ({formatPorcentaje(sparkFin.deudaPctPib)})</title>
+						<line
+							x1={sparkPadX}
+							y1={sparkH - sparkPadBottom}
+							x2={sparkW - sparkPadX}
+							y2={sparkH - sparkPadBottom}
+							stroke="#E4E4E7"
+							stroke-width="1"
+						/>
+						<path d={sparkAreaPath} fill="#1D4ED8" fill-opacity="0.07" class="anim-fade-in" style="--fade-delay: 140ms;" />
+						<line
+							x1={sparkPico.x}
+							y1={sparkPico.y}
+							x2={sparkPico.x}
+							y2={sparkH - sparkPadBottom}
+							stroke="#B45309"
+							stroke-opacity="0.35"
+							stroke-width="1"
+							stroke-dasharray="2 2"
+						/>
+						<polyline
+							points={sparkLinePoints}
+							pathLength="1"
+							fill="none"
+							stroke="#475569"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							class="anim-line-draw"
+						/>
+						<circle
+							cx={sparkPico.x}
+							cy={sparkPico.y}
+							r="4.5"
+							fill="#B45309"
+							stroke="#FFFFFF"
+							stroke-width="1.5"
+							class="anim-dot-pop"
+							style="--dot-delay: 300ms;"
+						/>
+						<text
+							x={sparkPico.x}
+							y={sparkPico.y - 8}
+							text-anchor="middle"
+							font-size="9.5"
+							font-weight="600"
+							fill="#B45309"
+							class="anim-fade-in"
+							style="--fade-delay: 320ms;"
+						>
+							{formatPorcentaje(sparkPico.deudaPctPib)}
+						</text>
+						<circle
+							cx={sparkFin.x}
+							cy={sparkFin.y}
+							r="4.5"
+							fill="#1D4ED8"
+							stroke="#FFFFFF"
+							stroke-width="1.5"
+							class="anim-dot-pop"
+							style="--dot-delay: 380ms;"
+						/>
+					</svg>
+					<div class="num mt-0.5 flex items-center justify-between text-[10px] font-medium text-ink-subtle">
+						<span>{sparkInicio.anio}</span>
+						<span class="font-semibold text-warn">Pico {sparkPico.anio}</span>
+						<span class="font-semibold text-accent">{sparkFin.anio}</span>
+					</div>
 				</div>
 
 				<dl class="grid grid-cols-2 gap-3 rounded-xl border border-border bg-surface p-3 text-xs">
@@ -226,10 +336,10 @@ const accesosRapidos = [
 
 				<div class="space-y-2">
 					<div class="flex h-3 w-full overflow-hidden rounded-full bg-surface ring-1 ring-border">
-						<div class="h-full bg-ok" style={`width: ${ejecucionPGN.pagadoPct}%`}></div>
+						<div class="anim-bar h-full bg-ok" style={`width: ${ejecucionPGN.pagadoPct}%; --bar-delay: 60ms;`}></div>
 						<div
-							class="h-full bg-accent/70"
-							style={`width: ${(ejecucionPGN.comprometidoPct - ejecucionPGN.pagadoPct).toFixed(1)}%`}
+							class="anim-bar h-full bg-accent/70"
+							style={`width: ${(ejecucionPGN.comprometidoPct - ejecucionPGN.pagadoPct).toFixed(1)}%; --bar-delay: 140ms;`}
 						></div>
 					</div>
 					<div class="grid grid-cols-3 gap-2 text-[11px]">
@@ -287,7 +397,7 @@ const accesosRapidos = [
 						<span class="num font-semibold text-ink">{formatPorcentaje(recaudoDIAN.cumplimientoPct)}</span>
 					</div>
 					<div class="h-3 w-full overflow-hidden rounded-full bg-surface ring-1 ring-border">
-						<div class="h-full rounded-full bg-accent" style={`width: ${recaudoDIAN.cumplimientoPct}%`}></div>
+						<div class="anim-bar h-full rounded-full bg-accent" style={`width: ${recaudoDIAN.cumplimientoPct}%; --bar-delay: 120ms;`}></div>
 					</div>
 				</div>
 

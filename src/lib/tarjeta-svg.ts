@@ -1,4 +1,5 @@
 import type { TarjetaFormato, TarjetaPayload, TarjetaTema } from './schemas';
+import { formatCOP, formatPP } from './format';
 
 export interface DimensionesTarjeta {
 	width: number;
@@ -280,6 +281,150 @@ export function normalizarTema(raw: string | null | undefined): TarjetaTema {
 export function obtenerPresetTarjeta(id: string | null | undefined): TarjetaPreset {
 	if (!id) return TARJETAS_PRESET[0];
 	return TARJETAS_PRESET.find((item) => item.id === id) ?? TARJETAS_PRESET[0];
+}
+
+export const TARJETA_PERSONALIZADA_ID = 'dato-comprobado';
+export const TARJETA_FUENTE_PERSONALIZADA = 'Cálculo con fórmula Fisher · DANE IPC / MinHacienda';
+export const TARJETA_CORTE_PERSONALIZADA = 'Dic 2026';
+
+export interface OpcionesTarjetaPersonalizada {
+	dato?: string | null;
+	nominal?: string | null;
+	real?: string | null;
+	brecha?: string | null;
+	formato?: string | null;
+	tema?: string | null;
+	incluirCasa?: boolean;
+}
+
+export function esPresetTarjeta(id: string | null | undefined): boolean {
+	if (!id) return false;
+	return TARJETAS_PRESET.some((item) => item.id === id);
+}
+
+export function tieneParamsPersonalizados(opciones: {
+	dato?: string | null;
+	nominal?: string | null;
+	real?: string | null;
+	brecha?: string | null;
+}): boolean {
+	const nominal = opciones.nominal?.trim() ?? '';
+	const real = opciones.real?.trim() ?? '';
+	const brecha = opciones.brecha?.trim() ?? '';
+	const dato = opciones.dato?.trim() ?? '';
+
+	if (nominal.length > 0 || real.length > 0 || brecha.length > 0) {
+		return true;
+	}
+	return dato.length > 0 && !esPresetTarjeta(dato);
+}
+
+function limpiarTextoPersonalizado(raw: string | null | undefined, maxLen: number): string {
+	if (!raw) return '';
+	const limpio = raw
+		.replace(/[\u0000-\u001f\u007f]/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
+	if (limpio.length <= maxLen) return limpio;
+	return `${limpio.slice(0, Math.max(1, maxLen - 1)).trimEnd()}…`;
+}
+
+function parsearPorcentajeLibre(raw: string | null | undefined): number | null {
+	if (!raw) return null;
+	const normalizado = raw
+		.trim()
+		.replace(/\u2212/g, '-')
+		.replace(/%/g, '')
+		.replace(/\s+/g, '')
+		.replace(',', '.');
+	if (!/^[+-]?\d+(?:\.\d+)?$/.test(normalizado)) return null;
+	const num = Number(normalizado);
+	return Number.isFinite(num) ? num : null;
+}
+
+export function construirPayloadPersonalizado(
+	opciones: OpcionesTarjetaPersonalizada,
+): TarjetaSvgInput {
+	const formato = normalizarFormato(opciones.formato);
+	const tema = normalizarTema(opciones.tema);
+	const incluirCasa = opciones.incluirCasa !== false;
+
+	const datoLimpio = limpiarTextoPersonalizado(opciones.dato, 140);
+	const nominalLimpio = limpiarTextoPersonalizado(opciones.nominal, 28);
+	const realLimpio = limpiarTextoPersonalizado(opciones.real, 28);
+	const brechaInput = limpiarTextoPersonalizado(opciones.brecha, 100);
+
+	const nominalNum = parsearPorcentajeLibre(nominalLimpio);
+	const realNum = parsearPorcentajeLibre(realLimpio);
+
+	const titulo = datoLimpio || 'Dato comprobado a plata de hoy';
+	const cifraPrincipal = realLimpio || nominalLimpio || 'Sin cifra';
+	const cifraComparada = realLimpio && nominalLimpio ? nominalLimpio : undefined;
+
+	let brechaLabel: string | undefined = brechaInput || undefined;
+	if (!brechaLabel && nominalNum !== null && realNum !== null) {
+		brechaLabel = `${formatPP(realNum - nominalNum)} frente al dato nominal`;
+	}
+
+	let barras: TarjetaBarra[] | undefined;
+	if (nominalNum !== null && realNum !== null) {
+		const maxAbs = Math.max(Math.abs(nominalNum), Math.abs(realNum), 0.1);
+		const pctNominal = Math.max(4, Math.min(100, Math.round((Math.abs(nominalNum) / maxAbs) * 100)));
+		const pctReal = Math.max(4, Math.min(100, Math.round((Math.abs(realNum) / maxAbs) * 100)));
+		barras = [
+			{
+				etiqueta: 'Sin inflación (nominal)',
+				valorTexto: nominalLimpio,
+				porcentaje: pctNominal,
+				tono: 'muted',
+			},
+			{
+				etiqueta: 'A plata de hoy (real)',
+				valorTexto: realLimpio,
+				porcentaje: pctReal,
+				tono: realNum < 0 ? 'alert' : 'accent',
+			},
+		];
+	}
+
+	const contexto =
+		nominalLimpio && realLimpio
+			? `Sin inflación suena a ${nominalLimpio}, pero a plata de hoy queda en ${realLimpio} al descontar el IPC con la fórmula de Fisher.`
+			: 'Verificación generada en Colombobos con contexto de inflación y fuente oficial auditable.';
+
+	let modoCasaLabel: string | undefined;
+	if (incluirCasa) {
+		if (nominalNum !== null && realNum !== null) {
+			const montoNom = Math.round(4_000_000 * (Math.abs(nominalNum) / 100));
+			const montoReal = Math.round(4_000_000 * (Math.abs(realNum) / 100));
+			if (realNum < 0) {
+				modoCasaLabel = `En un hogar de $4.000.000/mes, representa una caída real de ${formatCOP(montoReal)} aunque en papel se vea como ${nominalLimpio}.`;
+			} else {
+				modoCasaLabel = `En un hogar de $4.000.000/mes, el cambio real equivale a ${formatCOP(montoReal)}, no a ${formatCOP(montoNom)}.`;
+			}
+		} else {
+			modoCasaLabel =
+				'En un hogar de $4.000.000/mes, cada 1% equivale a $40.000 antes de descontar inflación.';
+		}
+	}
+
+	return {
+		id: TARJETA_PERSONALIZADA_ID,
+		badge: 'OJO AL DATO',
+		tonoBadge: 'warn',
+		titulo,
+		cifraPrincipal,
+		cifraComparada,
+		brechaLabel,
+		contexto,
+		modoCasaLabel,
+		fuente: TARJETA_FUENTE_PERSONALIZADA,
+		fechaCorte: TARJETA_CORTE_PERSONALIZADA,
+		formato,
+		tema,
+		barras,
+		rutaCorta: 'colombobos.co/sin-cuento',
+	};
 }
 
 export function construirPayloadTarjeta(opciones: {

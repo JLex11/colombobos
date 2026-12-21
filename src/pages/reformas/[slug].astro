@@ -293,9 +293,18 @@ const pasoActualNombre = data.pasos[data.pasoActual - 1] ?? `Paso ${data.pasoAct
 								</div>
 
 								<div class="flex shrink-0 items-center justify-between gap-2.5 sm:justify-end">
-									<span class="num rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted">
-										{art.resumenCabecera}
-									</span>
+									{esArt14 ? (
+										<span
+											data-art-impacto-vivo
+											class="num rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted"
+										>
+											{art.resumenCabecera}
+										</span>
+									) : (
+										<span class="num rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted">
+											{art.resumenCabecera}
+										</span>
+									)}
 									<span
 										class:list={[
 											'hidden items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold sm:inline-flex',
@@ -584,6 +593,8 @@ const pasoActualNombre = data.pasos[data.pasoActual - 1] ?? `Paso ${data.pasoAct
 </BaseLayout>
 
 <script>
+	import { formatCOP } from '../../lib/format';
+
 	document.addEventListener('click', (event) => {
 		const target = event.target instanceof Element ? event.target : null;
 		if (!target) return;
@@ -603,6 +614,27 @@ const pasoActualNombre = data.pasos[data.pasoActual - 1] ?? `Paso ${data.pasoAct
 
 		if (target instanceof HTMLDialogElement && target.open) {
 			target.close();
+		}
+	});
+
+	window.addEventListener('cc:ingreso-reforma', (event) => {
+		const badge = document.querySelector<HTMLElement>('[data-art-impacto-vivo]');
+		if (!badge || !(event instanceof CustomEvent) || !event.detail) return;
+
+		const { bajoImpacto = 0, altoImpacto = 0 } = event.detail as {
+			bajoImpacto?: number;
+			altoImpacto?: number;
+		};
+
+		badge.classList.remove('text-ink-muted', 'text-ok', 'text-alert');
+		if (bajoImpacto === 0 && altoImpacto === 0) {
+			badge.textContent = '~$0/mes (bajo 95 UVT)';
+			badge.classList.add('text-ok');
+		} else {
+			const bajoTexto = formatCOP(bajoImpacto, { compacto: true, conSigno: true });
+			const altoTexto = formatCOP(altoImpacto, { compacto: true, conSigno: true });
+			badge.textContent = `~${bajoTexto} a ${altoTexto}/mes`;
+			badge.classList.add('text-alert');
 		}
 	});
 </script>

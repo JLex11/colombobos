@@ -5,6 +5,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import FuentePie from '../../components/ui/FuentePie.astro';
 import Glosario from '../../components/ui/Glosario.astro';
 import MapaObras from '../../components/islands/MapaObras.svelte';
+import ContratosFiltros from '../../components/islands/ContratosFiltros.svelte';
 import municipiosRaw from '../../data/municipios.json';
 import { NOTA_PAGOS_SECOP } from '../../lib/fuentes';
 import { getKvJson } from '../../lib/kv';
@@ -335,6 +336,8 @@ const pageDesc = municipio
 						</div>
 					)}
 
+					<ContratosFiltros client:visible totalInicial={contratos.length} />
+
 					<!-- Vista de tabla (escritorio) -->
 					<div class="hidden overflow-x-auto rounded-2xl border border-border bg-bg md:block">
 						<table class="w-full border-collapse text-left">
@@ -348,9 +351,16 @@ const pageDesc = municipio
 									<th scope="col" class="px-5 py-3.5 text-right">Verificación</th>
 								</tr>
 							</thead>
-							<tbody class="divide-y divide-border text-sm">
+							<tbody class="divide-y divide-border text-sm" data-contratos-lista>
 								{contratos.map((c) => (
-									<tr class="transition-colors hover:bg-surface/60">
+									<tr
+										class="transition-colors hover:bg-surface/60"
+										data-contrato-item
+										data-dias-adicionados={String(c.diasAdicionados)}
+										data-valor-pagado={String(c.valorPagado)}
+										data-valor-contrato={String(c.valorContrato)}
+										data-fecha-firma={c.fechaFirma}
+									>
 										<td class="max-w-xs px-5 py-4 font-medium text-ink">
 											<span class="line-clamp-2">{c.objeto}</span>
 											<span class="mt-0.5 block text-xs font-normal text-ink-subtle">
@@ -423,9 +433,16 @@ const pageDesc = municipio
 					</div>
 
 					<!-- Vista de tarjetas (móvil) -->
-					<div class="space-y-3 md:hidden">
+					<div class="space-y-3 md:hidden" data-contratos-lista>
 						{contratos.map((c) => (
-							<article class="space-y-3 rounded-2xl border border-border bg-bg p-4">
+							<article
+								class="space-y-3 rounded-2xl border border-border bg-bg p-4"
+								data-contrato-item
+								data-dias-adicionados={String(c.diasAdicionados)}
+								data-valor-pagado={String(c.valorPagado)}
+								data-valor-contrato={String(c.valorContrato)}
+								data-fecha-firma={c.fechaFirma}
+							>
 								<div class="flex flex-wrap items-center gap-1.5">
 									<span
 										class={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${claseBadgeEstado(c.estado)}`}
