@@ -62,6 +62,20 @@ const perfilLabels: Record<string, string> = {
 };
 
 const pasoActualNombre = data.pasos[data.pasoActual - 1] ?? `Paso ${data.pasoActual}`;
+const esAprobada = data.estadoLegislativo === 'aprobada';
+const esArchivada = data.estadoLegislativo === 'archivada';
+
+const badgeEstadoClases = esAprobada
+	? 'border-emerald-200 bg-emerald-50 text-ok'
+	: esArchivada
+		? 'border-rose-200 bg-rose-50 text-alert'
+		: 'border-blue-200 bg-blue-50 text-accent';
+
+const tituloHero = esAprobada
+	? '¿Qué cambió con esta ley?'
+	: esArchivada
+		? '¿Qué proponía y por qué no pasó?'
+		: '¿Qué cambia con esta ley?';
 ---
 
 <BaseLayout
@@ -78,11 +92,11 @@ const pasoActualNombre = data.pasos[data.pasoActual - 1] ?? `Paso ${data.pasoAct
 		</nav>
 
 		<div class="space-y-2.5">
-			<span class="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-accent">
+			<span class:list={['inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-wide', badgeEstadoClases]}>
 				{data.badgeEstado}
 			</span>
 			<h1 class="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-				¿Qué cambia con esta ley?
+				{tituloHero}
 			</h1>
 			<p class="text-base text-ink-muted sm:text-lg">
 				<strong class="font-semibold text-ink">{data.titulo}.</strong> {data.subtitulo}
@@ -127,9 +141,19 @@ const pasoActualNombre = data.pasos[data.pasoActual - 1] ?? `Paso ${data.pasoAct
 			{
 				data.pasos.map((paso, idx) => {
 					const numPaso = idx + 1;
-					const completado = numPaso < data.pasoActual;
-					const actual = numPaso === data.pasoActual;
-					const estadoTexto = completado ? 'Completado' : actual ? 'En curso' : 'Pendiente';
+					const completado = esAprobada ? numPaso <= data.pasoActual : numPaso < data.pasoActual;
+					const actual = !esAprobada && numPaso === data.pasoActual;
+					const detenida = esArchivada && actual;
+					const estadoTexto =
+						esAprobada && numPaso === data.pasos.length
+							? 'Aprobada'
+							: completado
+								? 'Completado'
+								: detenida
+									? 'Archivada'
+									: actual
+										? 'En curso'
+										: 'Pendiente';
 
 					return (
 						<li
@@ -144,7 +168,8 @@ const pasoActualNombre = data.pasos[data.pasoActual - 1] ?? `Paso ${data.pasoAct
 									class:list={[
 										'num flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
 										completado && 'border border-emerald-200 bg-emerald-50 text-ok',
-										actual && 'border-2 border-accent bg-blue-50 text-accent',
+										detenida && 'border-2 border-alert bg-rose-50 text-alert',
+										actual && !detenida && 'border-2 border-accent bg-blue-50 text-accent',
 										!completado && !actual && 'border border-border bg-surface text-ink-subtle',
 									]}
 								>
@@ -160,6 +185,20 @@ const pasoActualNombre = data.pasos[data.pasoActual - 1] ?? `Paso ${data.pasoAct
 											aria-hidden="true"
 										>
 											<path d="M20 6 9 17l-5-5"></path>
+										</svg>
+									) : detenida ? (
+										<svg
+											class="h-3.5 w-3.5"
+											viewBox="0 0 24 24"
+											fill="none"
+											stroke="currentColor"
+											stroke-width="2.5"
+											stroke-linecap="round"
+											stroke-linejoin="round"
+											aria-hidden="true"
+										>
+											<path d="M18 6 6 18"></path>
+											<path d="m6 6 12 12"></path>
 										</svg>
 									) : (
 										numPaso
@@ -179,7 +218,13 @@ const pasoActualNombre = data.pasos[data.pasoActual - 1] ?? `Paso ${data.pasoAct
 								<p
 									class:list={[
 										'font-display text-sm font-semibold leading-tight',
-										actual ? 'text-accent' : completado ? 'text-ink' : 'text-ink-muted',
+										detenida
+											? 'text-alert'
+											: actual
+												? 'text-accent'
+												: completado
+													? 'text-ink'
+													: 'text-ink-muted',
 									]}
 								>
 									<span class="num mr-1 text-ink-subtle sm:hidden">{numPaso}.</span>
@@ -188,7 +233,13 @@ const pasoActualNombre = data.pasos[data.pasoActual - 1] ?? `Paso ${data.pasoAct
 								<p
 									class:list={[
 										'text-[11px] font-medium',
-										completado ? 'text-ok' : actual ? 'text-accent' : 'text-ink-subtle',
+										completado
+											? 'text-ok'
+											: detenida
+												? 'text-alert'
+												: actual
+													? 'text-accent'
+													: 'text-ink-subtle',
 									]}
 								>
 									{estadoTexto}
@@ -201,11 +252,32 @@ const pasoActualNombre = data.pasos[data.pasoActual - 1] ?? `Paso ${data.pasoAct
 		</ol>
 
 		<div class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border pt-3 text-xs text-ink-muted">
-			<span class="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true"></span>
+			<span
+				class:list={[
+					'h-1.5 w-1.5 rounded-full',
+					esAprobada ? 'bg-ok' : esArchivada ? 'bg-alert' : 'bg-accent',
+				]}
+				aria-hidden="true"
+			></span>
 			<span>
-				Estado actual: <strong class="font-semibold text-ink">En {pasoActualNombre.toLowerCase()}</strong>
-				(paso <span class="num">{data.pasoActual}</span> de <span class="num">{data.pasos.length}</span>)
-				· Corte <span class="num">{corteLegible}</span>. Las cifras pueden cambiar antes de la votación final.
+				{esAprobada ? (
+					<>
+						Estado actual: <strong class="font-semibold text-ink">Aprobada en los {data.pasos.length} pasos</strong>
+						· Corte <span class="num">{corteLegible}</span>. Los cobros y alivios marcados en firme siguen vigentes salvo fallo judicial posterior.
+					</>
+				) : esArchivada ? (
+					<>
+						Estado actual: <strong class="font-semibold text-ink">Archivada en {pasoActualNombre.toLowerCase()}</strong>
+						(paso <span class="num">{data.pasoActual}</span> de <span class="num">{data.pasos.length}</span>)
+						· Corte <span class="num">{corteLegible}</span>. Ninguno de estos artículos entró en vigencia por esta ley.
+					</>
+				) : (
+					<>
+						Estado actual: <strong class="font-semibold text-ink">En {pasoActualNombre.toLowerCase()}</strong>
+						(paso <span class="num">{data.pasoActual}</span> de <span class="num">{data.pasos.length}</span>)
+						· Corte <span class="num">{corteLegible}</span>. Las cifras pueden cambiar antes de la votación final.
+					</>
+				)}
 			</span>
 		</div>
 	</section>

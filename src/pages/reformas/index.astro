@@ -9,10 +9,45 @@ const reformas = (await getCollection('reformas')).sort((a, b) =>
 	b.data.fechaCorte.localeCompare(a.data.fechaCorte),
 );
 
-const estadoBadgeClasses: Record<string, string> = {
-	'en-tramite': 'border-blue-200 bg-blue-50 text-accent',
-	aprobada: 'border-emerald-200 bg-emerald-50 text-ok',
-	archivada: 'border-border bg-surface text-ink-subtle',
+const conteoEstados = {
+	todas: reformas.length,
+	aprobada: reformas.filter((r) => r.data.estadoLegislativo === 'aprobada').length,
+	'en-tramite': reformas.filter((r) => r.data.estadoLegislativo === 'en-tramite').length,
+	archivada: reformas.filter((r) => r.data.estadoLegislativo === 'archivada').length,
+};
+
+const filtrosEstado = [
+	{ id: 'todas', label: 'Todas', count: conteoEstados.todas },
+	{ id: 'aprobada', label: 'Aprobadas', count: conteoEstados.aprobada },
+	{ id: 'en-tramite', label: 'En trámite', count: conteoEstados['en-tramite'] },
+	{ id: 'archivada', label: 'No aprobadas', count: conteoEstados.archivada },
+] as const;
+
+const estadoMeta: Record<
+	string,
+	{ badge: string; bar: string; text: string; labelPaso: string; cta: string }
+> = {
+	'en-tramite': {
+		badge: 'border-blue-200 bg-blue-50 text-accent',
+		bar: 'bg-accent',
+		text: 'text-accent',
+		labelPaso: 'Trámite',
+		cta: 'bg-accent text-bg',
+	},
+	aprobada: {
+		badge: 'border-emerald-200 bg-emerald-50 text-ok',
+		bar: 'bg-ok',
+		text: 'text-ok',
+		labelPaso: 'Estado',
+		cta: 'bg-ink text-bg',
+	},
+	archivada: {
+		badge: 'border-rose-200 bg-rose-50 text-alert',
+		bar: 'bg-ink-subtle',
+		text: 'text-ink-subtle',
+		labelPaso: 'Se detuvo en',
+		cta: 'bg-surface text-ink border border-border hover:border-ink-subtle',
+	},
 };
 ---
 
@@ -28,15 +63,48 @@ const estadoBadgeClasses: Record<string, string> = {
 			<span class="font-medium normal-case tracking-normal text-ink-subtle">Sin sesgo</span>
 		</p>
 		<h1 class="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-			¿Qué cambia con las leyes en trámite?
+			Leyes y reformas: qué pasó, qué se debate y qué se cayó
 		</h1>
 		<p class="text-base text-ink-muted sm:text-lg">
-			Cada reforma desmenuzada en español coloquial: qué te sube, qué te alivia, qué sigue en
-			debate, qué se cayó y acceso al texto oficial.
+			Cada ley o proyecto desmenuzado en español coloquial: reformas vigentes que ya impactan tu
+			bolsillo, debates en trámite y propuestas que no se aprobaron.
 		</p>
 	</section>
 
-	<section aria-label="Listado de reformas analizadas" class="mt-8 grid gap-5">
+	<!-- Filtros por estado legislativo (HTML + script liviano, 0 KB de framework) -->
+	<div
+		role="group"
+		aria-label="Filtrar reformas por estado legislativo"
+		class="mt-6 flex flex-wrap items-center gap-2"
+	>
+		{
+			filtrosEstado.map((filtro, idx) => (
+				<button
+					type="button"
+					data-filtro-estado={filtro.id}
+					aria-pressed={idx === 0 ? 'true' : 'false'}
+					class:list={[
+						'reforma-filtro-btn inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
+						idx === 0
+							? 'border-ink bg-ink text-bg'
+							: 'border-border bg-bg text-ink-muted hover:border-ink/40 hover:text-ink',
+					]}
+				>
+					<span>{filtro.label}</span>
+					<span
+						class:list={[
+							'reforma-filtro-count num rounded-full px-1.5 py-0.5 text-[10px] font-semibold',
+							idx === 0 ? 'bg-bg/20 text-bg' : 'bg-surface text-ink-subtle',
+						]}
+					>
+						{filtro.count}
+					</span>
+				</button>
+			))
+		}
+	</div>
+
+	<section aria-label="Listado de reformas analizadas" class="mt-5 grid gap-5">
 		{
 			reformas.length === 0 ? (
 				<div class="rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
@@ -57,17 +125,20 @@ const estadoBadgeClasses: Record<string, string> = {
 					const seCayo = data.articulos.filter((a) => a.impacto === 'se-cayo').length;
 					const pasoNombre = data.pasos[data.pasoActual - 1] ?? `Paso ${data.pasoActual}`;
 					const pctAvance = Math.round((data.pasoActual / data.pasos.length) * 100);
-					const badgeClass =
-						estadoBadgeClasses[data.estadoLegislativo] ?? estadoBadgeClasses['en-tramite'];
+					const meta = estadoMeta[data.estadoLegislativo] ?? estadoMeta['en-tramite'];
 
 					return (
-						<article class="flex flex-col gap-5 rounded-2xl border border-border bg-bg p-5 transition-colors hover:border-ink-subtle sm:p-6">
+						<article
+							data-reforma-card
+							data-estado={data.estadoLegislativo}
+							class="flex flex-col gap-5 rounded-2xl border border-border bg-bg p-5 transition-colors hover:border-ink-subtle sm:p-6"
+						>
 							<div class="flex flex-wrap items-start justify-between gap-3">
 								<div class="space-y-2">
 									<span
 										class:list={[
 											'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-wide',
-											badgeClass,
+											meta.badge,
 										]}
 									>
 										{data.badgeEstado}
@@ -87,15 +158,17 @@ const estadoBadgeClasses: Record<string, string> = {
 							<div class="space-y-2">
 								<div class="flex flex-wrap items-center justify-between gap-2 text-xs">
 									<span class="font-medium text-ink">
-										Trámite: <span class="text-accent">{pasoNombre}</span>
+										{meta.labelPaso}: <span class={meta.text}>{pasoNombre}</span>
 									</span>
 									<span class="num text-ink-subtle">
-										Paso {data.pasoActual} de {data.pasos.length}
+										{data.estadoLegislativo === 'aprobada'
+											? 'Trámite completado'
+											: `Paso ${data.pasoActual} de ${data.pasos.length}`}
 									</span>
 								</div>
 								<div class="h-1.5 w-full overflow-hidden rounded-full bg-surface ring-1 ring-border">
 									<div
-										class="h-full rounded-full bg-accent"
+										class:list={['h-full rounded-full', meta.bar]}
 										style={`width: ${pctAvance}%`}
 										aria-hidden="true"
 									></div>
@@ -135,7 +208,10 @@ const estadoBadgeClasses: Record<string, string> = {
 
 								<a
 									href={`/reformas/${reforma.id}`}
-									class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-bg transition-opacity hover:opacity-90"
+									class:list={[
+										'inline-flex shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-opacity hover:opacity-90',
+										meta.cta,
+									]}
 								>
 									<span>Leer análisis completo</span>
 									<svg
@@ -165,4 +241,38 @@ const estadoBadgeClasses: Record<string, string> = {
 			)
 		}
 	</section>
+
+	<script>
+		const botones = document.querySelectorAll<HTMLButtonElement>('[data-filtro-estado]');
+		const tarjetas = document.querySelectorAll<HTMLElement>('[data-reforma-card]');
+
+		const clasesActivo = ['border-ink', 'bg-ink', 'text-bg'];
+		const clasesInactivo = ['border-border', 'bg-bg', 'text-ink-muted', 'hover:border-ink/40', 'hover:text-ink'];
+
+		for (const boton of botones) {
+			boton.addEventListener('click', () => {
+				const estado = boton.dataset.filtroEstado ?? 'todas';
+
+				for (const b of botones) {
+					const activo = b === boton;
+					b.setAttribute('aria-pressed', activo ? 'true' : 'false');
+					for (const c of clasesActivo) b.classList.toggle(c, activo);
+					for (const c of clasesInactivo) b.classList.toggle(c, !activo);
+
+					const badge = b.querySelector('.reforma-filtro-count');
+					if (badge) {
+						badge.classList.toggle('bg-bg/20', activo);
+						badge.classList.toggle('text-bg', activo);
+						badge.classList.toggle('bg-surface', !activo);
+						badge.classList.toggle('text-ink-subtle', !activo);
+					}
+				}
+
+				for (const card of tarjetas) {
+					const visible = estado === 'todas' || card.dataset.estado === estado;
+					card.hidden = !visible;
+				}
+			});
+		}
+	</script>
 </BaseLayout>
