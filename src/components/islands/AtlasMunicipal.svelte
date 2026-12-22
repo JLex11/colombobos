@@ -5,7 +5,7 @@
 	import nacional from '../../data/colombia.json';
 	import { capa, encuadrar, proyectar, type Encuadre } from '../../lib/encuadreMunicipal';
 	import { departamentos, municipios as locales, agruparPorDepartamento, normalizar, indicadores,
-		indicador, mostrar, mediana, similares, type Indicador, type Zona } from '../../lib/territorios';
+		rutaFicha, indicador, mostrar, mediana, similares, type Indicador, type Zona } from '../../lib/territorios';
 	import { formatCOP, formatPP } from '../../lib/format';
 
 	const { cambios = [], codigo, con, indicadorInicial }: {
@@ -484,8 +484,8 @@
 				</p>
 			{/if}
 			<div class="flex flex-wrap items-center gap-x-6 text-sm font-semibold text-accent">
-				<a class="py-3" id={'ficha-' + activo.id} href={'/tu-ciudad/ficha/'+activo.id}>Ver ficha e historia de <span class="inline-block">{activo.nombre}</span> ↗</a>
-				{#if otra}<a id={'ficha-' + otra.id} href={'/tu-ciudad/ficha/'+otra.id}>Ficha de <span class="inline-block">{otra.nombre}</span> ↗</a>{/if}
+				<a class="py-3" id={'ficha-' + activo.id} href={rutaFicha(activo)}>Ver ficha e historia de <span class="inline-block">{activo.nombre}</span> ↗</a>
+				{#if otra}<a id={'ficha-' + otra.id} href={rutaFicha(otra)}>Ficha de <span class="inline-block">{otra.nombre}</span> ↗</a>{/if}
 				{#each [activo,otra] as m}
 					{const ciudad = $derived(capitales.find(c=>c.codigoDane===m?.id))}
 					{#if ciudad}<a id={'contratos-' + ciudad.codigoDane} href={'/tu-ciudad/'+ciudad.slug}>Contratos recientes de <span class="inline-block">{ciudad.nombre}</span> ↗</a>{/if}

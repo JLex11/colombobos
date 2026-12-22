@@ -6,7 +6,13 @@ La tarea municipal de [datos.yml](../.github/workflows/datos.yml) consulta el co
 
 El proceso contrasta los proyectos paginados con los totales municipales del DNP y valida la cobertura del directorio, la serie histórica y SECOP II. Publica el lote completo en `territorios:2025:v1` con una sola escritura sin vencimiento. Si falla, queda la versión anterior y se reintenta en el siguiente disparo. El registro de errores se consulta en Actions. La propagación entre ubicaciones de KV es eventual.
 
-El mapa, las fichas, el comparador y la API municipal leen el lote desde el servidor. Si KV no está disponible o el lote es inválido, usan la copia local. La última consulta indica cuándo se descargó la información y no cambia el año de referencia. La entrada en producción requiere publicar el Worker con KV y el flujo de Actions configurados. Comprueba después del primer ciclo que `/api/municipio/05001` devuelve `X-Colombobos-Source: kv`.
+El mapa, el comparador y la API municipal leen el lote desde el servidor. Si KV no está disponible o el lote es inválido, usan la copia local. La última consulta indica cuándo se descargó la información y no cambia el año de referencia. La entrada en producción requiere publicar el Worker con KV y el flujo de Actions configurados. Comprueba después del primer ciclo que `/api/municipio/05001` devuelve `X-Colombobos-Source: kv`.
+
+## Fichas estáticas y buscadores
+
+Tras validar y publicar el corte municipal, Actions compara los registros y detalles con el respaldo del repositorio. Si cambian, ejecuta las pruebas y publica únicamente el directorio, las series afectadas y las fechas de modificación en main. El build conectado de Cloudflare regenera las 1.104 fichas de 2025. Si el push falla, el siguiente ciclo vuelve a comparar el corte vigente de KV. Una nueva fecha de consulta por sí sola no activa el build.
+
+El sitemap incluye las fichas, las seis páginas de contratos recientes y las páginas generales. Las fichas usan la fecha de publicación inicial o la última modificación de sus datos en `src/data/fechas-fichas.json`. Cada URL anterior con código DANE redirige a su ficha por departamento y municipio. Las tarjetas PNG se generan bajo demanda desde el mismo respaldo que el HTML.
 
 ## Respaldo local y cambios de vigencia
 

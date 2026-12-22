@@ -1,6 +1,7 @@
 ---
 export const prerender = false;
 
+import { porCodigo, rutaFicha } from '../../lib/territorios';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import TransicionDetalle from '../../components/ui/TransicionDetalle.astro';
 import FuentePie from '../../components/ui/FuentePie.astro';
@@ -49,6 +50,9 @@ if (rawParam === 'buscar' && queryParam) {
 
 const terminoBusqueda = rawParam === 'buscar' ? queryParam : rawParam;
 const municipio = buscarLocal(terminoBusqueda) ?? null;
+if (municipio && municipio.slug !== rawParam) {
+	return Astro.redirect('/tu-ciudad/' + municipio.slug + '/' + Astro.url.search, 301);
+}
 const alternativas = municipios.filter(m => m.slug !== municipio?.slug);
 const comparada = alternativas.find(m => m.slug === Astro.url.searchParams.get('con')) ?? alternativas[0];
 const maximo = Math.max(1, municipio?.inversionPerCapitaCOP ?? 0, comparada?.inversionPerCapitaCOP ?? 0);
@@ -77,14 +81,14 @@ function claseBadgeEstado(estado: string): string {
 }
 
 const pageTitle = municipio
-	? `${municipio.nombre}, ${municipio.departamento} — ¿Y en mi municipio qué? · Colombobos`
+	? `Contratos recientes en ${municipio.nombre} · Colombobos`
 	: 'Municipio no encontrado — Colombobos';
 const pageDesc = municipio
 	? `Proyectos presupuestados en ${municipio.nombre} en 2025 y contratos recientes de entidades con sede en la ciudad.`
 	: 'Consulta los municipios disponibles en Colombobos.';
 ---
 
-<BaseLayout title={pageTitle} description={pageDesc} activePath="/tu-ciudad">
+<BaseLayout noindex={!municipio || Astro.url.searchParams.has('con')} title={pageTitle} description={pageDesc} activePath="/tu-ciudad">
 	<TransicionDetalle />
 	{
 		!municipio ? (
@@ -170,7 +174,7 @@ const pageDesc = municipio
 						<p>Presupuesto regionalizado de 2025 ÷ {formatPoblacionLarga(municipio.poblacion)} ≈ <strong>{formatCOP(municipio.inversionPerCapitaCOP)}</strong> por persona. Incluye obras y servicios compartidos. Nadie recibe ese monto directamente.</p>
 					</details>
 					<FuentePie fuente={municipio.fuente} fechaCorte={municipio.fechaCorte} urlOficial={municipio.urlOficial}/>
-					<p class="relato"><a class="vinculo" id={'ficha-' + municipio.codigoDane} href={'/tu-ciudad/ficha/'+municipio.codigoDane}>Ver proyectos con código BPIN e historia de <span class="inline-block">{municipio.nombre}</span> →</a></p>
+					<p class="relato"><a class="vinculo" id={'ficha-' + municipio.codigoDane} href={rutaFicha(porCodigo.get(municipio.codigoDane)!)}>Ver proyectos con código BPIN e historia de <span class="inline-block">{municipio.nombre}</span> →</a></p>
 				</section>
 				<section aria-labelledby="contratos-titulo" class="space-y-4">
 					<h2 id="contratos-titulo" class="section-title">Contratos recientes</h2>

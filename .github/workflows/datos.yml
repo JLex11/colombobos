@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   id-token: write
 
 concurrency:
@@ -29,6 +29,22 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile --ignore-scripts
-      - run: bun scripts/sincronizar.ts ${{ matrix.tarea }} --publicar
+      - run: bun scripts/sincronizar.ts ${{ matrix.tarea }} --publicar --fichas
         env:
           SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
+      - name: Validar y publicar solo cambios de las fichas
+        if: matrix.tarea == 'municipios'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add src/data/territorios.json src/data/territorios/serie-*.json src/data/fechas-fichas.json
+          if git diff --cached --quiet; then
+            echo 'Sin cambios en las fichas.'
+            exit 0
+          fi
+          bun test
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Actualizar datos de las fichas municipales'
+          gh auth setup-git
+          git push origin HEAD:main

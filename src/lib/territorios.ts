@@ -1,3 +1,4 @@
+import { rutaMunicipal } from './rutasMunicipales.mjs';
 import datos from '../data/territorios.json';
 import { formatCOP, formatPorcentaje } from './format';
 
@@ -20,6 +21,7 @@ export const municipios: Zona[] = datos.municipios.map(fila => {
 		fila as [string,string,...(number | null)[]];
 	return {id,nombre,depto:id.slice(0,2),habitantes,capital,propios,ingresos,inversion,pagos,contratos};
 });
+export const rutaFicha = (m: Zona) => rutaMunicipal(departamentos[m.depto], m.nombre);
 export const porCodigo = new Map(municipios.map(m => [m.id,m]));
 // BPIN 202500000002103. Conservar el dato original hasta contrastar el presupuesto reportado.
 export const enRevision = (m: Zona) => m.id === '86757' && (m.inversion ?? 0) > 28e12;

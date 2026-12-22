@@ -1,0 +1,114 @@
+---
+export const prerender = true;
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import TransicionDetalle from '../../../components/ui/TransicionDetalle.astro';
+import { departamentos, municipios, porDepartamento, rutaFicha, indicador, mostrar, indicadores, similares, enRevision, type Indicador } from '../../../lib/territorios';
+import { formatCOP } from '../../../lib/format';
+import type { Detalle } from '../../../lib/corteMunicipal';
+import { partesFicha } from '../../../lib/rutasMunicipales.mjs';
+import ciudades from '../../../data/municipios.json';
+
+export function getStaticPaths() {
+	const capas = import.meta.glob<Record<string, Detalle>>('../../../data/territorios/serie-*.json', { eager: true, import: 'default' });
+	const registros: Record<string, Detalle> = Object.assign({}, ...Object.values(capas));
+	return municipios.map(municipio => ({
+		params: partesFicha(departamentos[municipio.depto], municipio.nombre),
+		props: { municipio, detalle: registros[municipio.id] },
+	}));
+}
+
+const { municipio, detalle: { serie, proyectos } } = Astro.props;
+const depto = departamentos[municipio.depto];
+const ciudad = ciudades.find(m => m.codigoDane === municipio.id);
+const grupo = porDepartamento.find(d => d.id === municipio.depto)!.ciudades;
+const posicion = grupo.findIndex(m => m.id === municipio.id);
+const vecinas = [...new Set([grupo.at(posicion - 1)!, grupo[(posicion + 1) % grupo.length]])].filter(m => m.id !== municipio.id);
+const lugar = municipio.nombre === depto ? depto : municipio.nombre + ', ' + depto;
+const inversion = indicador([municipio], 'inversion').valor;
+const description = (inversion == null ? 'Inversión en revisión' : mostrar(inversion, 'inversion') + ' por habitante en proyectos de inversión') +
+	' en ' + lugar + ' en 2025. Consulta pagos, contratos y gasto de capital desde 2018.';
+const preview = {
+	url: new URL(rutaFicha(municipio), Astro.site),
+	imagen: new URL('/api/ficha/' + municipio.id + '.png', Astro.site),
+	alt: 'Inversión y pagos de proyectos en ' + lugar + ' en 2025',
+};
+const migas = [
+	{ name: 'Inicio', item: new URL('/', Astro.site) },
+	{ name: 'Tu ciudad', item: new URL('/tu-ciudad/', Astro.site) },
+	{ name: lugar, item: preview.url },
+];
+const datos = {
+	'@context': 'https://schema.org', '@type': 'BreadcrumbList',
+	itemListElement: migas.map((m, i) => ({ '@type': 'ListItem', position: i + 1, ...m })),
+};
+const max = Math.max(1,...Object.values(serie));
+const volver = '/tu-ciudad?municipio='+municipio.id;
+---
+<BaseLayout title={lugar + ' · Inversión y contratos 2025 — Colombobos'} {description} {preview}>
+	<script is:inline type="application/ld+json" set:html={JSON.stringify(datos).replace(/</g, '\\u003c')} />
+	<TransicionDetalle codigo={municipio.id} />
+	<nav aria-label="Ruta de navegación" class="mb-3 text-sm text-ink-muted">
+		<a href="/">Inicio</a> / <a href="/tu-ciudad/">Tu ciudad</a> / <span aria-current="page">{lugar}</span>
+	</nav>
+	<a class="vinculo" href={volver + '#municipio-' + municipio.id}>← Volver al mapa</a>
+	<header class="intro">
+		<h1 tabindex="-1"><span class="inline-block" id={'municipio-' + municipio.id}>{municipio.nombre}</span></h1>
+		<p class="entrada">{departamentos[municipio.depto]} · DANE {municipio.id} · Cierre de 2025</p>
+	</header>
+	<dl class="grid gap-5 sm:grid-cols-2">
+		{Object.entries(indicadores).map(([k,nombre]) => (
+			<div>
+				<dt class="text-ink-muted">{nombre}</dt>
+				<dd class="num font-display text-3xl font-semibold">{mostrar(indicador([municipio],k as Indicador).valor,k as Indicador)}</dd>
+			</div>
+		))}
+	</dl>
+	{enRevision(municipio) && <p class="relato mt-5">El presupuesto del proyecto 202500000002103 está <strong class="hallazgo">en revisión</strong>. Excluimos este municipio del ranking de inversión y pagos.</p>}
+	{municipio.pagos !== null && municipio.inversion !== null && municipio.pagos > municipio.inversion &&
+		<p class="relato mt-5">Los pagos reportados superan el presupuesto vigente. El porcentaje queda fuera de la comparación.</p>}
+	<p class="mt-5 text-sm text-ink-muted">Inversión vigente de proyectos regionalizados y pagos sobre esa inversión según <a class="underline" href="https://www.datos.gov.co/d/u3qu-swda">MapaInversiones</a>. Población proyectada del <a class="underline" href="https://www.dane.gov.co/index.php/estadisticas-por-tema/demografia-y-poblacion/proyecciones-de-poblacion">DANE</a>. Ingresos tributarios y no tributarios sobre ingresos totales según <a class="underline" href="https://ciffit.dnp.gov.co/ciffit/OEC">CIFFIT</a>.</p>
+	<section class="mt-section">
+		<h2 class="section-title">Gasto de capital por habitante</h2>
+		<p class="relato mt-3">Esta serie muestra las cuentas de la entidad territorial, incluidas las regalías. El mapa muestra el presupuesto de proyectos ubicados en el municipio.</p>
+		<ol class="num my-5 space-y-3">
+			{Array.from({length:8},(_,i)=>2018+i).map(y=>(
+				<li class="flex items-center gap-3">
+					<span>{y}</span>
+					<div class="track grow"><span class="bg-accent" style={{width:(serie[y]??0)*100/max+'%'}}></span></div>
+					<strong>{serie[y] == null ? 'Sin dato' : formatCOP(serie[y])}</strong>
+				</li>
+			))}
+		</ol>
+		<p class="text-sm text-ink-muted">Pesos corrientes de cada año, sin descontar inflación. <a class="underline" href="https://ciffit.dnp.gov.co/ciffit/OEC">DNP · OEC con SGR</a> y población DANE, 2018–2025.</p>
+	</section>
+	<section class="mt-section">
+		<h2 class="section-title">Proyectos con mayor presupuesto</h2>
+		{proyectos.map(([id,nombre,vigente,pago])=>(
+			<article class="space-y-2 border-b border-border py-5">
+				<h3 class="font-semibold">{nombre}</h3>
+				<p class="num">Presupuesto {formatCOP(vigente)} · Pagos {formatCOP(pago)}</p>
+				<p class="text-sm text-ink-muted">BPIN {id}</p>
+			</article>
+		))}
+		<p class="mt-3 text-sm text-ink-muted">Hasta tres proyectos de inversión, incluidas obras y servicios. <a class="underline" href="https://www.datos.gov.co/d/u3qu-swda">DNP · MapaInversiones, 2025 ↗</a></p>
+		<h2 class="section-title mt-8">Contratos</h2>
+		<p class="relato mt-3">{municipio.contratos == null ? 'Sin coincidencia verificable en el corte de 2025.' : municipio.contratos.toLocaleString('es-CO')+' contratos firmados en 2025 por entidades ubicadas aquí.'} La ubicación de la entidad puede ser distinta del lugar de ejecución. <a class="vinculo" href="https://www.datos.gov.co/d/jbjy-vk9h">SECOP II ↗</a></p>
+		{ciudad && <a class="vinculo mt-3 inline-block" href={'/tu-ciudad/' + ciudad.slug + '/'}>Ver contratos recientes de {municipio.nombre} →</a>}
+	</section>
+	<section class="mt-section">
+		<h2 class="section-title">Compara con municipios de población similar</h2>
+		{similares(municipio).slice(0,4).map(m=><a class="block py-3 text-accent" href={volver+'&con='+m.id}>{m.nombre} · {departamentos[m.depto]} ↗</a>)}
+	</section>
+	{vecinas.length > 0 && <nav class="mt-6 border-t border-border pt-5" aria-label="Más fichas">
+		<strong>Más fichas de {depto}</strong>
+		<div class="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+			{vecinas.map(m => <a class="vinculo" href={rutaFicha(m)}>{m.nombre} →</a>)}
+		</div>
+		{posicion === 0 && grupo.length > 3 && <details class="mt-4">
+			<summary class="vinculo">Todas las fichas de {depto}</summary>
+			<ul class="mt-3 grid gap-3 text-sm sm:grid-cols-3">
+				{grupo.slice(1).map(m => <li><a href={rutaFicha(m)}>{m.nombre}</a></li>)}
+			</ul>
+		</details>}
+	</nav>}
+</BaseLayout>

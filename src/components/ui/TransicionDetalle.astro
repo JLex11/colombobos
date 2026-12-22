@@ -1,18 +1,23 @@
 ---
 import capitales from '../../data/municipios.json';
 
+const { codigo = null } = Astro.props;
 const ciudades = Astro.url.pathname.startsWith('/tu-ciudad')
 	? Object.fromEntries(capitales.map(m => [m.slug, m.codigoDane]))
 	: {};
 ---
 <!-- La selección debe estar lista antes de la captura, incluso al volver desde caché. -->
-<script define:vars={{ ciudades }}>
+<script define:vars={{ ciudades, codigo }}>
 	const ruta = url => url.pathname.replace(/\/$/, '');
 	function municipios(url) {
 		const path = ruta(url);
 		if (path === '/tu-ciudad') return [url.searchParams.get('municipio'), url.searchParams.get('con')];
-		const ficha = path.match(/^\/tu-ciudad\/ficha\/(\d{5})$/);
-		return [ficha?.[1] ?? ciudades[path.split('/')[2]]];
+		if (path.split('/').length === 4) {
+			if (path === ruta(location)) return [codigo];
+			const enlace = Array.from(document.querySelectorAll('a[id^="ficha-"]')).find(a => ruta(a) === path);
+			return [enlace?.id.slice(6)];
+		}
+		return [ciudades[path.split('/')[2]]];
 	}
 
 	function detalle(desde, hacia) {
@@ -53,7 +58,7 @@ const ciudades = Astro.url.pathname.startsWith('/tu-ciudad')
 		if (!id) return;
 		const encabezado = document.getElementById(id);
 		const otraRuta = ruta(entrada ? desde : hacia);
-		const prefijo = otraRuta.startsWith('/tu-ciudad/ficha/') ? 'ficha-' : 'contratos-';
+		const prefijo = otraRuta.split('/').length === 4 ? 'ficha-' : 'contratos-';
 		const enlace = id.startsWith('municipio-') && document.getElementById(prefijo + id.slice('municipio-'.length));
 		let titulo = encabezado;
 		if (!visible(titulo)) {

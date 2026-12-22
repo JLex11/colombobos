@@ -2,7 +2,7 @@ import { SITE_HOST } from '../consts';
 import nacional from '../data/colombia.json';
 import { capa, encuadrar, proyectar, type Encuadre } from './encuadreMunicipal';
 import type { ComparacionMunicipal } from './comparacionMunicipal';
-import { departamentos, indicadores } from './territorios';
+import { departamentos, indicadores, indicador, mostrar, type Zona } from './territorios';
 import { escaparXml } from './tarjeta-svg';
 
 export type Limites = Record<string,[string,number,number]>;
@@ -66,5 +66,25 @@ export function imagenComparacion(par:ComparacionMunicipal, primera:Limites, seg
 		}).join('')}
 		<text x="48" y="557" font-size="18" fill="${azul}">${escaparXml(SITE_HOST)}/tu-ciudad</text>
 		<text x="48" y="590" font-size="19" fill="#526480">2025 · ${fuente} · Mapa DANE vía OCHA</text>
+	</svg>`;
+}
+
+export function imagenFicha(m: Zona) {
+	const pago = indicador([m], 'pago').valor;
+	const inversion = indicador([m], 'inversion').valor;
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" font-family="Geist" font-weight="700" fill="#0f172a">
+		<rect width="1200" height="630" fill="white"/>
+		<text x="60" y="80" font-size="32" fill="${azul}">Colombobos</text>
+		<text x="1140" y="80" font-size="30" text-anchor="end">${escaparXml(departamentos[m.depto])} · 2025</text>
+		<text x="60" y="200" font-size="${Math.min(86, Math.floor(1370 / m.nombre.length))}">${escaparXml(m.nombre)}</text>
+		<path d="M60 225 Q212 210 348 223" stroke="${azul}" fill="none" stroke-width="7"/>
+		<text x="60" y="320" font-size="32">Inversión por habitante</text>
+		<text x="740" y="320" font-size="32">Porcentaje pagado</text>
+		<text x="60" y="410" font-size="72" fill="${azul}">${inversion === null ? 'En revisión' : mostrar(inversion, 'inversion')}</text>
+		<text x="740" y="410" font-size="72">${mostrar(pago, 'pago')}</text>
+		${pago === null ? '' : `<rect x="60" y="464" width="1080" height="22" fill="#dbeafe"/>
+		<rect x="60" y="464" width="${10.8 * pago}" height="22" fill="${azul}"/>`}
+		<text x="60" y="570" font-size="24" fill="#526480">DNP · MapaInversiones y DANE</text>
+		<text x="1140" y="570" font-size="24" text-anchor="end" fill="${azul}">${escaparXml(SITE_HOST)}</text>
 	</svg>`;
 }

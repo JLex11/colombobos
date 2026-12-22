@@ -4,7 +4,7 @@ export const prerender = false;
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import TransicionDetalle from '../../components/ui/TransicionDetalle.astro';
 import AtlasMunicipal from '../../components/islands/AtlasMunicipal.svelte';
-import { municipios as directorio } from '../../lib/territorios';
+import { municipios as directorio, porDepartamento, rutaFicha } from '../../lib/territorios';
 import { leerCorteMunicipal } from '../../lib/corteMunicipal';
 import { comparacionMunicipal, indicadorCompartido } from '../../lib/comparacionMunicipal';
 
@@ -18,7 +18,7 @@ const preview = par && {
 const cambios = corte?.zonas.filter((m,i) => JSON.stringify(m) !== JSON.stringify(directorio[i]));
 ---
 
-<BaseLayout title={par?.titulo ?? 'Tu ciudad — Colombobos'} description={par?.descripcion} preview={preview}>
+<BaseLayout noindex={['municipio', 'con', 'indicador'].some(k => Astro.url.searchParams.has(k))} title={par?.titulo ?? 'Tu ciudad — Colombobos'} description={par?.descripcion} preview={preview}>
 	<TransicionDetalle />
 	<header class="intro">
 		<h1>¿Cómo va tu <span class="subrayado">municipio</span>?</h1>
@@ -38,5 +38,13 @@ const cambios = corte?.zonas.filter((m,i) => JSON.stringify(m) !== JSON.stringif
 			<p><a class="underline" href="https://ciffit.dnp.gov.co/ciffit/OEC">DNP · Operaciones efectivas de caja con regalías</a> · Ingresos propios calculados como ingresos tributarios y no tributarios sobre los ingresos totales. Población proyectada por el <a class="underline" href="https://www.dane.gov.co/index.php/estadisticas-por-tema/demografia-y-poblacion/proyecciones-de-poblacion">DANE</a>. Corte anual de 2025.</p>
 			<p><a class="underline" href="https://www.datos.gov.co/d/gdxc-w37w">DIVIPOLA</a> y límites simplificados del <a class="underline" href="https://data.humdata.org/dataset/cod-ab-col">DANE vía OCHA Colombia · CC BY-IGO</a>. La cartografía de 2019 puede diferir de los límites actuales.</p>
 		</div>
+	</details>
+	<details class="mt-6 text-sm">
+		<summary class="vinculo py-3">Explorar fichas por departamento</summary>
+		<ul class="grid gap-3 sm:grid-cols-2">
+			{porDepartamento.map(({ nombre, ciudades }) => <li>
+				<a href={rutaFicha(ciudades[0])}>{nombre} · <span class="vinculo">{ciudades[0].nombre}</span></a>
+			</li>)}
+		</ul>
 	</details>
 </BaseLayout>

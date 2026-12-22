@@ -9,10 +9,31 @@ import cloudflare from '@astrojs/cloudflare';
 import tailwindcss from '@tailwindcss/vite';
 import svelte from '@astrojs/svelte';
 
-// https://astro.build/config
+import ciudades from './src/data/municipios.json' with { type: 'json' };
+import territorios from './src/data/territorios.json' with { type: 'json' };
+import fechas from './src/data/fechas-fichas.json' with { type: 'json' };
+import { rutaMunicipal } from './src/lib/rutasMunicipales.mjs';
+
+const site = origenPublico(process.env.PUBLIC_SITE_URL);
+/** @type {Record<string, string>} */
+const cambios = fechas.cambios;
+const modificacion = new Map(territorios.municipios.map(([codigo, nombre]) => {
+	const id = String(codigo);
+	const depto = Reflect.get(territorios.departamentos, id.slice(0, 2));
+	return [site + rutaMunicipal(depto, String(nombre)), cambios[id] ?? fechas.inicial];
+}));
+if (modificacion.size !== territorios.municipios.length) throw Error('Hay rutas municipales duplicadas');
+
 export default defineConfig({
-	site: origenPublico(process.env.PUBLIC_SITE_URL),
-	integrations: [mdx(), sitemap(), svelte()],
+	site,
+	integrations: [mdx(), sitemap({
+		customPages: ciudades.map(m => site + '/tu-ciudad/' + m.slug + '/'),
+		serialize(item) {
+			const fecha = modificacion.get(item.url);
+			if (fecha) item.lastmod = fecha;
+			return item;
+		},
+	}), svelte()],
 
 	fonts: [
 		{

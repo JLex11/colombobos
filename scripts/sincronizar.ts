@@ -1,6 +1,7 @@
 import { ejecutarSincronizacionCron } from '../src/lib/cron';
 import { sincronizarMunicipios } from '../src/lib/sincronizarMunicipios';
-import { claveMunicipal } from '../src/lib/corteMunicipal';
+import { archivosFichas } from './fichas';
+import { claveMunicipal, type CorteMunicipal } from '../src/lib/corteMunicipal';
 import { validarDatos, type Datos } from '../src/lib/cifras';
 import type { KvStoreLike } from '../src/lib/kv';
 
@@ -64,3 +65,11 @@ for (const [clave, valor] of lotes) {
 	}
 }
 if (errores.length) throw Error(errores.join('\n'));
+
+// También reintenta el commit si KV se publicó pero el push anterior falló.
+if (publicar && tarea === 'municipios' && process.argv.includes('--fichas')) {
+	const corte = await kv.get(claveMunicipal, 'json') as CorteMunicipal;
+	const archivos = await archivosFichas(corte);
+	for (const [ruta, contenido] of archivos) await Bun.write(ruta, contenido);
+	console.log('Archivos municipales con cambios:', archivos.size);
+}
