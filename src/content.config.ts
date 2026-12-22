@@ -10,10 +10,7 @@ const articuloReformaSchema = z.object({
 	perfil: z.array(z.enum(['empleado', 'independiente', 'familia', 'pyme', 'comprador-online'])),
 	resumenCabecera: z.string(),
 	explicacion: z.string(),
-	textoOficial: z.string(),
-	efectoBaseMensual: z.number(),
-	tasaDesdeUvt: z.number().optional(),
-	tasaPct: z.number().optional(),
+	detalle: z.string(),
 });
 
 const reformas = defineCollection({

@@ -33,6 +33,10 @@
 		perfilActivo = 'todos';
 		impactoActivo = 'todos';
 	}
+	$effect(() => {
+		document.addEventListener('revelar-articulo', limpiarFiltros);
+		return () => document.removeEventListener('revelar-articulo', limpiarFiltros);
+	});
 
 	$effect(() => {
 		if (typeof document === 'undefined') return;
@@ -58,9 +62,9 @@
 
 <section
 	aria-label="Filtrar artículos de la reforma"
-	class="space-y-3 rounded-2xl border border-border bg-bg p-4 sm:p-5"
+	class="space-y-3"
 >
-	<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por perfil">
+	<div class="segments items-center" role="group" aria-label="Filtrar por perfil">
 		<span class="mr-1 text-xs font-medium text-ink-subtle">Por perfil:</span>
 		{#each perfiles as p (p.valor)}
 			{@const activo = perfilActivo === p.valor}
@@ -68,18 +72,13 @@
 				type="button"
 				aria-pressed={activo}
 				onclick={() => (perfilActivo = p.valor)}
-				class={`cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-					activo
-						? 'border-accent bg-accent text-bg'
-						: 'border-border bg-bg text-ink-muted hover:border-ink-subtle hover:text-ink'
-				}`}
 			>
 				{p.etiqueta}
 			</button>
 		{/each}
 	</div>
 
-	<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por impacto">
+	<div class="segments items-center" role="group" aria-label="Filtrar por impacto">
 		<span class="mr-1 text-xs font-medium text-ink-subtle">Por impacto:</span>
 		{#each impactos as imp (imp.valor)}
 			{@const activo = impactoActivo === imp.valor}
@@ -87,11 +86,7 @@
 				type="button"
 				aria-pressed={activo}
 				onclick={() => (impactoActivo = imp.valor)}
-				class={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-					activo
-						? 'border-accent bg-surface text-accent'
-						: 'border-border bg-bg text-ink-muted hover:border-ink-subtle hover:text-ink'
-				}`}
+				class="gap-1.5"
 			>
 				{#if imp.punto}
 					<span class={`h-2 w-2 rounded-full ${imp.punto}`} aria-hidden="true"></span>
@@ -119,7 +114,7 @@
 	</div>
 
 	{#if visibles === 0}
-		<div class="rounded-xl border border-dashed border-border bg-surface px-4 py-3 text-xs text-ink-muted">
+		<div class="py-3 text-sm text-ink-muted">
 			No hay artículos que combinen ese perfil con ese tipo de impacto.
 			<button
 				type="button"

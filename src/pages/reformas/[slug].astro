@@ -1,13 +1,30 @@
 ---
 export const prerender = true;
+const debates: Record<string, [string, number, string, number, string][]> = {
+
+	'reforma-tributaria-2022-ley-2277': [
+		['Impuestos saludables', 0, 'Desincentivar el consumo excesivo de azúcar y ultraprocesados.', 0, 'El alza de precios pesa más en hogares de bajos ingresos.'],
+		['Deducciones', 1, 'Concentrar el recaudo en los ingresos más altos.', 1, 'Reducir incentivos para ahorrar.'],
+		['Comercio y consumo', 2, 'Premiar las compras con factura electrónica.', 2, 'El impuesto a los empaques podría trasladarse al comprador.'],
+	],
+	'reforma-pensional-ley-2381': [
+		['Solidaridad', 0, 'Dar una renta a mayores en pobreza extrema.', 0, 'Algunos trabajadores aportarían más de su ingreso.'],
+		['Aportes y sostenibilidad', 1, 'Reducir los subsidios a las pensiones altas.', 1, 'El envejecimiento podría aumentar la presión fiscal.'],
+		['Beneficios y aplicación', 2, 'Reconocer semanas por el trabajo de cuidado.', 2, 'Hay dudas jurídicas sobre el trámite y la reglamentación.'],
+	],
+
+};
+
 
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Glosario from '../../components/ui/Glosario.astro';
 import FuentePie from '../../components/ui/FuentePie.astro';
+import Bebidas from '../../components/islands/Bebidas.svelte';
 import IngresoSliderReforma from '../../components/islands/IngresoSliderReforma.svelte';
+import GastosCotidianos from '../../components/islands/GastosCotidianos.svelte';
 import ReformaFiltros from '../../components/islands/ReformaFiltros.svelte';
-import { UVT_2026_COP } from '../../lib/calculo';
+import { UVT_2026_COP, SALARIO_MINIMO_2026 } from '../../lib/calculo';
 import { formatCOP, formatFechaCorte } from '../../lib/format';
 
 export async function getStaticPaths() {
@@ -22,9 +39,20 @@ const { reforma } = Astro.props;
 const { data } = reforma;
 const { Content } = await render(reforma);
 
-const uvtRef = data.uvtReferencia ?? UVT_2026_COP;
+const uvtRef = UVT_2026_COP;
 const ingresoEjemplo = data.ingresoEjemploMensual ?? 5_500_000;
 const corteLegible = formatFechaCorte(data.fechaCorte);
+const etapas = [
+	'El proyecto se presenta formalmente ante el Congreso.',
+	'Las comisiones estudian el texto, proponen cambios y votan.',
+	'La Cámara en pleno debate y vota el proyecto.',
+	'El Senado en pleno debate y vota el proyecto.',
+	'La Presidencia revisa el texto aprobado y puede sancionarlo u objetarlo.',
+];
+const referencias: Record<string, (number | null)[][]> = {
+	'reforma-tributaria-2022-ley-2277': [[54, 7, 7], [54, 7, 51]],
+	'reforma-pensional-ley-2381': [[null, 19, 36], [20, 19, null]],
+};
 
 const impactoMeta = {
 	'te-sube': {
@@ -61,21 +89,18 @@ const perfilLabels: Record<string, string> = {
 	'comprador-online': 'Comprador online',
 };
 
-const pasoActualNombre = data.pasos[data.pasoActual - 1] ?? `Paso ${data.pasoActual}`;
-const esAprobada = data.estadoLegislativo === 'aprobada';
-const esArchivada = data.estadoLegislativo === 'archivada';
-
-const badgeEstadoClases = esAprobada
-	? 'border-emerald-200 bg-emerald-50 text-ok'
-	: esArchivada
-		? 'border-rose-200 bg-rose-50 text-alert'
-		: 'border-blue-200 bg-blue-50 text-accent';
-
-const tituloHero = esAprobada
-	? '¿Qué cambió con esta ley?'
-	: esArchivada
-		? '¿Qué proponía y por qué no pasó?'
-		: '¿Qué cambia con esta ley?';
+const simulaRetencion = reforma.id === 'reforma-tributaria-2026';
+const equivalencias: Record<string, Record<string, string>> = {
+	'reforma-pensional-ley-2381': {
+		'art-19': '≈ ' + formatCOP(SALARIO_MINIMO_2026 * 23 / 10) + ' al mes · 2,3 salarios mínimos',
+		'art-20': 'Desde ' + formatCOP(4 * SALARIO_MINIMO_2026) + ' al mes · 4 salarios mínimos',
+	},
+	'reforma-tributaria-2022-ley-2277': {
+		'art-7': formatCOP(1340 * uvtRef) + ' al año · 1.340 UVT',
+		'art-51': '≈ ' + formatCOP(0.00005 * uvtRef * 10) + ' por 10 g · 0,00005 UVT/g',
+		'art-7-factura': 'Hasta ' + formatCOP(240 * uvtRef) + ' al año · 240 UVT',
+	},
+};
 ---
 
 <BaseLayout
@@ -83,208 +108,50 @@ const tituloHero = esAprobada
 	description={data.subtitulo}
 	activePath="/reformas"
 >
-	<!-- Breadcrumb & Header editorial -->
-	<section class="max-w-3xl space-y-4">
-		<nav aria-label="Ruta de navegación" class="flex flex-wrap items-center gap-2 text-xs font-medium text-ink-subtle">
-			<a href="/reformas" class="transition-colors hover:text-accent">Reformas</a>
-			<span aria-hidden="true">/</span>
-			<span class="text-ink-muted">{data.titulo}</span>
-		</nav>
-
-		<div class="space-y-2.5">
-			<span class:list={['inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-wide', badgeEstadoClases]}>
-				{data.badgeEstado}
-			</span>
-			<h1 class="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-				{tituloHero}
-			</h1>
-			<p class="text-base text-ink-muted sm:text-lg">
-				<strong class="font-semibold text-ink">{data.titulo}.</strong> {data.subtitulo}
+	<header class="intro">
+		<h1>{data.titulo}</h1>
+		<p class="entrada">{data.subtitulo}</p>
+		<p class="mt-5 text-sm text-ink-muted"><a href="/reformas" class="font-semibold text-accent hover:underline">Reformas</a> · {data.badgeEstado}</p>
+	</header>
+	<p class="relato mb-5">Al corte de {corteLegible}, {data.estadoLegislativo === 'archivada' ? 'la propuesta quedó archivada.' : data.estadoLegislativo === 'aprobada' ? 'la guía registra una ley aprobada. Consulta el contexto para conocer su aplicación.' : <>el proyecto estaba en <strong class="dato">{data.pasos[data.pasoActual - 1].toLowerCase()}</strong>. Su contenido aún podía cambiar.</>}</p>
+	<ol aria-label="Trámite legislativo" class="mb-6 grid gap-1 sm:gap-3 sm:grid-cols-5">
+		{data.pasos.map((paso, i) => (
+			<li class:list={['border-l-2 py-1 pl-3 text-sm font-semibold sm:border-t-4 sm:border-l-0 sm:pt-2 sm:pl-0 sm:text-base', i < data.pasoActual ? 'border-accent' : 'border-border text-ink-muted',
+				i + 1 === data.pasoActual && 'text-accent']} aria-current={i + 1 === data.pasoActual ? 'step' : undefined}>
+				<details>
+					<summary class="vinculo py-2">{i + 1}. {paso}</summary>
+					<p class="mt-2 text-sm font-normal text-ink">{etapas[i]}</p>
+				</details>
+			</li>
+		))}
+	</ol>
+	<p class="mb-2 text-sm text-ink-muted">Etapas resumidas · <a class="vinculo" href="https://www.camara.gov.co/como-se-tramita-una-ley/" target="_blank" rel="noreferrer">Cómo se tramita una ley ↗</a></p>
+	<a href={data.urlOficial} class="text-sm text-ink-muted underline underline-offset-4" target="_blank" rel="noreferrer">
+		{data.fuente} · {corteLegible} ↗
+	</a>
+	{simulaRetencion && (
+	<div class="mt-section">
+		<IngresoSliderReforma
+			client:visible
+			ingresoInicial={ingresoEjemplo}
+		/>
+	</div>
+	)}
+	{reforma.id === 'reforma-tributaria-2022-ley-2277' && (
+		<><Bebidas client:visible />
+		<section id="dia-a-dia" class="mt-section scroll-mt-24" aria-labelledby="titulo-gastos">
+			<h2 id="titulo-gastos" class="section-title">¿Y en tu día a día?</h2>
+			<p class="relato mt-3 max-w-2xl"><strong class="hallazgo">Escenario hipotético.</strong> Prueba qué pasaría si cambiaran los precios que pagas. Las cifras son ejemplos editables. La ley no fija estos aumentos.</p>
+			<GastosCotidianos client:visible />
+			<p class="mt-4 text-sm text-ink-muted">Fuentes de contexto · {corteLegible} ·
+				<a class="underline" href="https://normograma.dian.gov.co/dian/compilacion/docs/ley_2277_2022.htm" target="_blank" rel="noreferrer">DIAN, Ley 2277, arts. 47, 48 y 54 ↗</a> ·
+				<a class="underline" href="https://gestornormativo.creg.gov.co/gestor/entorno/docs/concepto_creg_0003617_2020.htm" target="_blank" rel="noreferrer">CREG, componentes de la tarifa eléctrica ↗</a>
 			</p>
-		</div>
-
-		<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-subtle">
-			<span class="num">Actualizado {corteLegible}</span>
-			<span aria-hidden="true">·</span>
-			<span>{data.fuente}</span>
-			<span aria-hidden="true">·</span>
-			<a
-				href={data.urlOficial}
-				target="_blank"
-				rel="noopener noreferrer"
-				class="inline-flex items-center gap-1 font-medium text-accent hover:underline"
-			>
-				<span>Enlace oficial al Congreso</span>
-				<svg
-					class="h-3 w-3"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-				>
-					<path d="M7 17 17 7"></path>
-					<path d="M8 7h9v9"></path>
-				</svg>
-			</a>
-		</p>
-	</section>
-
-	<!-- Stepper legislativo horizontal/responsive en HTML+CSS (0 KB JS) -->
-	<section
-		aria-label="Estado legislativo del proyecto"
-		class="mt-8 rounded-2xl border border-border bg-bg p-5"
-	>
-		<ol class="grid grid-cols-1 gap-3 sm:grid-cols-5 sm:gap-2">
-			{
-				data.pasos.map((paso, idx) => {
-					const numPaso = idx + 1;
-					const completado = esAprobada ? numPaso <= data.pasoActual : numPaso < data.pasoActual;
-					const actual = !esAprobada && numPaso === data.pasoActual;
-					const detenida = esArchivada && actual;
-					const estadoTexto =
-						esAprobada && numPaso === data.pasos.length
-							? 'Aprobada'
-							: completado
-								? 'Completado'
-								: detenida
-									? 'Archivada'
-									: actual
-										? 'En curso'
-										: 'Pendiente';
-
-					return (
-						<li
-							aria-current={actual ? 'step' : undefined}
-							class:list={[
-								'relative flex items-center gap-3 sm:flex-col sm:items-start sm:gap-2',
-								!completado && !actual && 'opacity-60',
-							]}
-						>
-							<div class="flex w-full items-center gap-2">
-								<span
-									class:list={[
-										'num flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-										completado && 'border border-emerald-200 bg-emerald-50 text-ok',
-										detenida && 'border-2 border-alert bg-rose-50 text-alert',
-										actual && !detenida && 'border-2 border-accent bg-blue-50 text-accent',
-										!completado && !actual && 'border border-border bg-surface text-ink-subtle',
-									]}
-								>
-									{completado ? (
-										<svg
-											class="h-3.5 w-3.5"
-											viewBox="0 0 24 24"
-											fill="none"
-											stroke="currentColor"
-											stroke-width="2.5"
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											aria-hidden="true"
-										>
-											<path d="M20 6 9 17l-5-5"></path>
-										</svg>
-									) : detenida ? (
-										<svg
-											class="h-3.5 w-3.5"
-											viewBox="0 0 24 24"
-											fill="none"
-											stroke="currentColor"
-											stroke-width="2.5"
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											aria-hidden="true"
-										>
-											<path d="M18 6 6 18"></path>
-											<path d="m6 6 12 12"></path>
-										</svg>
-									) : (
-										numPaso
-									)}
-								</span>
-								{idx < data.pasos.length - 1 && (
-									<span
-										aria-hidden="true"
-										class:list={[
-											'hidden h-px flex-1 sm:block',
-											completado ? 'bg-ok/50' : 'bg-border',
-										]}
-									></span>
-								)}
-							</div>
-							<div class="min-w-0">
-								<p
-									class:list={[
-										'font-display text-sm font-semibold leading-tight',
-										detenida
-											? 'text-alert'
-											: actual
-												? 'text-accent'
-												: completado
-													? 'text-ink'
-													: 'text-ink-muted',
-									]}
-								>
-									<span class="num mr-1 text-ink-subtle sm:hidden">{numPaso}.</span>
-									{paso}
-								</p>
-								<p
-									class:list={[
-										'text-[11px] font-medium',
-										completado
-											? 'text-ok'
-											: detenida
-												? 'text-alert'
-												: actual
-													? 'text-accent'
-													: 'text-ink-subtle',
-									]}
-								>
-									{estadoTexto}
-								</p>
-							</div>
-						</li>
-					);
-				})
-			}
-		</ol>
-
-		<div class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border pt-3 text-xs text-ink-muted">
-			<span
-				class:list={[
-					'h-1.5 w-1.5 rounded-full',
-					esAprobada ? 'bg-ok' : esArchivada ? 'bg-alert' : 'bg-accent',
-				]}
-				aria-hidden="true"
-			></span>
-			<span>
-				{esAprobada ? (
-					<>
-						Estado actual: <strong class="font-semibold text-ink">Aprobada en los {data.pasos.length} pasos</strong>
-						· Corte <span class="num">{corteLegible}</span>. Los cobros y alivios marcados en firme siguen vigentes salvo fallo judicial posterior.
-					</>
-				) : esArchivada ? (
-					<>
-						Estado actual: <strong class="font-semibold text-ink">Archivada en {pasoActualNombre.toLowerCase()}</strong>
-						(paso <span class="num">{data.pasoActual}</span> de <span class="num">{data.pasos.length}</span>)
-						· Corte <span class="num">{corteLegible}</span>. Ninguno de estos artículos entró en vigencia por esta ley.
-					</>
-				) : (
-					<>
-						Estado actual: <strong class="font-semibold text-ink">En {pasoActualNombre.toLowerCase()}</strong>
-						(paso <span class="num">{data.pasoActual}</span> de <span class="num">{data.pasos.length}</span>)
-						· Corte <span class="num">{corteLegible}</span>. Las cifras pueden cambiar antes de la votación final.
-					</>
-				)}
-			</span>
-		</div>
-	</section>
-
-	<!-- Contexto MDX + Glosario inline -->
-	<section class="mt-6 rounded-2xl border border-border bg-surface p-5 sm:p-6">
-		<div class="max-w-3xl text-sm leading-relaxed text-ink-muted [&_strong]:font-semibold [&_strong]:text-ink">
+		</section></>
+	)}
+	<details class="mt-10">
+		<summary class="py-2 font-semibold text-accent">Contexto y glosario</summary>
+		<div class="mt-3 max-w-3xl space-y-4 leading-relaxed">
 			<Content />
 		</div>
 		<div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3 text-xs text-ink-subtle">
@@ -293,51 +160,83 @@ const tituloHero = esAprobada
 			<Glosario id="base-gravable" class="text-ink" />
 			<Glosario id="regimen-simple" class="text-ink" />
 		</div>
+	</details>
+	<section class="my-section space-y-6">
+		<h2 class="section-title">Los dos lados del debate</h2>
+		{debates[reforma.id]?.map(([tema, a, pro, b, contra]) => (
+			<details class="group border-t border-border pt-3">
+				<summary class="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+					<span class="flex items-center justify-between gap-3 font-display text-lg font-semibold">
+						{tema}
+						<span class="shrink-0 text-sm text-accent group-open:hidden">Ver detalle ↓</span>
+						<span class="hidden text-sm text-accent group-open:inline">Cerrar ↑</span>
+					</span>
+					<span class="mt-3 grid gap-3 sm:grid-cols-2 sm:gap-10">
+						{[pro, contra].map((frase, lado) => (
+							<span><strong class="block text-sm text-ink-muted">
+								{lado ? 'Lo que critican' : 'Lo que defienden'}
+								{referencias[reforma.id]?.[lado]?.[lado ? b : a] && ' · Art. ' + referencias[reforma.id][lado][lado ? b : a]}
+							</strong>{frase}</span>
+						))}
+					</span>
+				</summary>
+				<div class="mt-4 grid gap-4 leading-relaxed sm:grid-cols-2 sm:gap-10">
+					{[a, b].map((i, lado) => {
+						const numero = referencias[reforma.id]?.[lado]?.[i];
+						const art = data.articulos.find(art => art.id === 'art-' + numero);
+						return <p><strong class="block text-sm">{lado ? 'Lo que critican' : 'Lo que defienden'}</strong>
+							{(lado ? data.loQueCritican : data.loQueDefienden)[i]}
+							{art && <a class="vinculo ml-2" data-referencia href={'#' + art.id}>{art.numero} ↓</a>}
+						</p>;
+					})}
+				</div>
+			</details>
+		)) ?? (
+			<div class="grid gap-6 sm:grid-cols-2">
+				{[data.loQueDefienden, data.loQueCritican].map((puntos, lado) => (
+					<div><h3 class="font-semibold">{lado ? 'Lo que critican' : 'Lo que defienden'}</h3>
+						{puntos.map(punto => <p class="mt-2">{punto}</p>)}
+					</div>
+				))}
+			</div>
+		)}
 	</section>
-
-	<!-- Simulador de ingreso mensual (Isla Svelte 5) -->
-	<div class="mt-8">
-		<IngresoSliderReforma
-			client:visible
-			uvtReferencia={uvtRef}
-			umbralUvt={95}
-			ingresoInicial={ingresoEjemplo}
-		/>
-	</div>
-
-	<!-- Filtros combinados por perfil e impacto (Isla Svelte 5) -->
-	<div class="mt-6">
-		<ReformaFiltros client:visible totalInicial={data.articulos.length} />
-	</div>
-
 	<!-- Artículos punto por punto: acordeones nativos <details>/<summary> -->
 	<section aria-labelledby="articulos-titulo" class="mt-6 space-y-3">
 		<div class="flex flex-wrap items-baseline justify-between gap-2">
-			<h2 id="articulos-titulo" class="font-display text-xl font-semibold text-ink">
-				Artículos clave, punto por punto
+			<h2 id="articulos-titulo" class="section-title">
+				Puntos clave
 			</h2>
 			<span class="text-xs text-ink-subtle">
-				Toca cualquier artículo para abrirlo o leer su texto oficial
+				Abre cada punto para ver su alcance y su fuente
 			</span>
 		</div>
+		{data.estadoLegislativo !== 'archivada' && (
+			<p class="text-sm text-ink-muted">Equivalencias en pesos de 2026 ·
+				{reforma.id === 'reforma-pensional-ley-2381'
+					? <a class="underline" href="https://dapre.presidencia.gov.co/normativa/normativa/DECRETO%20No.%200159%20DEL%2019%20DE%20FEBRERO%20DE%202026.pdf#page=17">Salario mínimo transitorio {formatCOP(SALARIO_MINIMO_2026)} · Decreto 0159 de febrero ↗</a>
+					: <a class="underline" href="https://normograma.dian.gov.co/dian/compilacion/docs/resolucion_dian_0238_2025.htm">UVT {formatCOP(uvtRef)} · DIAN, Resolución 238 de diciembre de 2025 ↗</a>}
+			</p>
+		)}
+		<ReformaFiltros client:visible totalInicial={data.articulos.length} />
 
 		<div class="space-y-3">
 			{
-				data.articulos.map((art, index) => {
+				data.articulos.map((art) => {
 					const meta = impactoMeta[art.impacto];
 					const perfilesTexto = art.perfil.map((p) => perfilLabels[p] ?? p).join(' · ');
 					const dialogId = `dialog-${art.id}`;
-					const esArt14 = art.id === 'art-14';
 
 					return (
 						<details
+							name="articulos-reforma"
+							id={art.id}
 							data-articulo
 							data-impacto={art.impacto}
 							data-perfiles={art.perfil.join(' ')}
-							open={index === 0}
-							class="group rounded-2xl border border-border bg-bg transition-colors open:border-ink-subtle/70"
+							class="group border-t border-border"
 						>
-							<summary class="flex cursor-pointer list-none flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between [&::-webkit-details-marker]:hidden">
+							<summary class="flex cursor-pointer list-none flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between [&::-webkit-details-marker]:hidden">
 								<div class="min-w-0 space-y-1.5">
 									<div class="flex flex-wrap items-center gap-2">
 										<span class="num text-xs font-semibold uppercase tracking-wide text-ink-subtle">
@@ -351,7 +250,7 @@ const tituloHero = esAprobada
 											]}
 										>
 											<span class:list={['h-1.5 w-1.5 rounded-full', meta.dotClass]} aria-hidden="true"></span>
-											{meta.label}
+											{reforma.id === 'reforma-pensional-ley-2381' ? 'Consultar vigencia' : meta.label}
 										</span>
 									</div>
 									<h3
@@ -364,19 +263,8 @@ const tituloHero = esAprobada
 									</h3>
 								</div>
 
-								<div class="flex shrink-0 items-center justify-between gap-2.5 sm:justify-end">
-									{esArt14 ? (
-										<span
-											data-art-impacto-vivo
-											class="num rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted"
-										>
-											{art.resumenCabecera}
-										</span>
-									) : (
-										<span class="num rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted">
-											{art.resumenCabecera}
-										</span>
-									)}
+								<div class="flex sm:max-w-[52%] items-center justify-between gap-2.5 sm:justify-end">
+									<span class="num text-xs font-medium text-ink-muted">{equivalencias[reforma.id]?.[art.id] ?? art.resumenCabecera}</span>
 									<span
 										class:list={[
 											'hidden items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold sm:inline-flex',
@@ -385,7 +273,7 @@ const tituloHero = esAprobada
 										]}
 									>
 										<span class:list={['h-1.5 w-1.5 rounded-full', meta.dotClass]} aria-hidden="true"></span>
-										{meta.label}
+										{reforma.id === 'reforma-pensional-ley-2381' ? 'Consultar vigencia' : meta.label}
 									</span>
 									<svg
 										class="h-4 w-4 shrink-0 text-ink-subtle transition-transform duration-150 group-open:rotate-180"
@@ -402,59 +290,15 @@ const tituloHero = esAprobada
 								</div>
 							</summary>
 
-							<div class="space-y-4 border-t border-border px-5 pb-5 pt-4">
-								<p class="text-xs font-medium text-ink-subtle">
-									Aplica a: <span class="text-ink-muted">{perfilesTexto}</span>
-								</p>
+							<div class="space-y-4 max-w-3xl pb-8">
+								<p class="relato"><strong>Qué dice. </strong>{art.explicacion}</p>
+								<p class="relato"><strong>A quién afecta. </strong>{perfilesTexto}</p>
 
-								<p class="max-w-3xl text-sm leading-relaxed text-ink-muted sm:text-[15px]">
-									{art.explicacion}
-								</p>
-
-								<div class="rounded-xl border border-border bg-surface p-4 text-sm">
-									{esArt14 ? (
-										<p class="text-ink">
-											<strong class="font-semibold">Ejemplo concreto:</strong> Si te entran{' '}
-											<span class="num font-semibold">{formatCOP(ingresoEjemplo)}/mes</span>
-											(por encima de <span class="num font-medium">95 UVT ≈ $4,9M/mes</span>),
-											el impacto estimado sería entre{' '}
-											<span class="num font-semibold text-alert">+$42.000</span> y{' '}
-											<span class="num font-semibold text-alert">+$68.000/mes</span>.
-											Mueve el control de arriba para ver tu rango.
-										</p>
-									) : art.efectoBaseMensual !== 0 ? (
-										<p class="text-ink">
-											<strong class="font-semibold">Impacto de referencia:</strong>{' '}
-											<span
-												class:list={[
-													'num font-semibold',
-													art.efectoBaseMensual < 0 ? 'text-ok' : 'text-warn',
-												]}
-											>
-												{formatCOP(art.efectoBaseMensual, { conSigno: true, sufijo: '/mes' })}
-											</span>
-											{art.tasaPct !== undefined && (
-												<span class="text-ink-muted">
-													{' '}
-													(tasa de referencia: <span class="num font-medium">{art.tasaPct}%</span>)
-												</span>
-											)}
-											.
-										</p>
-									) : (
-										<p class="text-ink-muted">
-											<strong class="font-semibold text-ink">Sin efecto vigente:</strong>{' '}
-											este artículo fue retirado durante el trámite en comisiones y hoy no
-											genera cobro adicional.
-										</p>
-									)}
-								</div>
-
-								<div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+							<div class="flex flex-wrap items-center justify-between gap-3 pt-1">
 									<button
 										type="button"
 										data-open-dialog={dialogId}
-										class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-bg px-3 py-1.5 text-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+										class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-accent hover:underline"
 									>
 										<svg
 											class="h-3.5 w-3.5"
@@ -471,7 +315,7 @@ const tituloHero = esAprobada
 											<path d="M16 13H8"></path>
 											<path d="M16 17H8"></path>
 										</svg>
-										<span>Leer texto oficial completo</span>
+										<span>Ver condiciones y fuente</span>
 									</button>
 
 									<span class="text-[11px] text-ink-subtle">
@@ -486,7 +330,7 @@ const tituloHero = esAprobada
 		</div>
 	</section>
 
-	<!-- <dialog> nativos con el texto oficial completo de cada artículo -->
+	<!-- <dialog> nativos con el Detalle editorial completo de cada artículo -->
 	{
 		data.articulos.map((art) => {
 			const meta = impactoMeta[art.impacto];
@@ -503,7 +347,7 @@ const tituloHero = esAprobada
 						<div class="space-y-1.5">
 							<div class="flex flex-wrap items-center gap-2">
 								<span class="num text-xs font-semibold uppercase tracking-wide text-ink-subtle">
-									{art.numero} · Texto oficial
+									{art.numero} · Detalle editorial
 								</span>
 								<span
 									class:list={[
@@ -513,7 +357,7 @@ const tituloHero = esAprobada
 									]}
 								>
 									<span class:list={['h-1.5 w-1.5 rounded-full', meta.dotClass]} aria-hidden="true"></span>
-									{meta.label}
+									{reforma.id === 'reforma-pensional-ley-2381' ? 'Consultar vigencia' : meta.label}
 								</span>
 							</div>
 							<h3 id={headingId} class="font-display text-lg font-semibold leading-snug text-ink">
@@ -523,7 +367,7 @@ const tituloHero = esAprobada
 						<button
 							type="button"
 							data-close-dialog
-							aria-label="Cerrar texto oficial"
+							aria-label="Cerrar Detalle editorial"
 							class="shrink-0 cursor-pointer rounded-lg border border-border bg-bg p-1.5 text-ink-subtle transition-colors hover:bg-surface hover:text-ink"
 						>
 							<svg
@@ -551,9 +395,9 @@ const tituloHero = esAprobada
 						</div>
 						<div>
 							<p class="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">
-								Redacción del proyecto radicado / ponencia
+								Alcance y condiciones · resumen editorial
 							</p>
-							<p class="mt-2 text-sm leading-relaxed text-ink">{art.textoOficial}</p>
+							<p class="mt-2 text-sm leading-relaxed text-ink">{art.detalle}</p>
 						</div>
 					</div>
 
@@ -579,56 +423,8 @@ const tituloHero = esAprobada
 		})
 	}
 
-	<!-- Bloque simétrico: ¿Qué dice cada lado? -->
-	<section aria-labelledby="debate-titulo" class="mt-12 space-y-5">
-		<div class="space-y-1">
-			<h2 id="debate-titulo" class="font-display text-2xl font-semibold text-ink">
-				¿Qué dice cada lado?
-			</h2>
-			<p class="text-sm text-ink-muted">
-				Síntesis equilibrada de las posturas técnicas y gremiales registradas durante el trámite.
-			</p>
-		</div>
-
-		<div class="grid grid-cols-1 gap-5 md:grid-cols-2">
-			<div class="flex flex-col rounded-2xl border border-border border-l-4 border-l-ok bg-bg p-6">
-				<h3 class="mb-4 flex items-center gap-2 font-display text-lg font-semibold text-ink">
-					<span class="h-2 w-2 rounded-full bg-ok" aria-hidden="true"></span>
-					<span>Lo que defienden</span>
-				</h3>
-				<ul class="space-y-3.5 text-sm leading-relaxed text-ink-muted">
-					{
-						data.loQueDefienden.map((punto) => (
-							<li class="flex items-start gap-2.5">
-								<span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-ok/70" aria-hidden="true"></span>
-								<span>{punto}</span>
-							</li>
-						))
-					}
-				</ul>
-			</div>
-
-			<div class="flex flex-col rounded-2xl border border-border border-l-4 border-l-alert bg-bg p-6">
-				<h3 class="mb-4 flex items-center gap-2 font-display text-lg font-semibold text-ink">
-					<span class="h-2 w-2 rounded-full bg-alert" aria-hidden="true"></span>
-					<span>Lo que critican</span>
-				</h3>
-				<ul class="space-y-3.5 text-sm leading-relaxed text-ink-muted">
-					{
-						data.loQueCritican.map((punto) => (
-							<li class="flex items-start gap-2.5">
-								<span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-alert/70" aria-hidden="true"></span>
-								<span>{punto}</span>
-							</li>
-						))
-					}
-				</ul>
-			</div>
-		</div>
-	</section>
-
 	<!-- CTA de cierre editorial -->
-	<section class="mt-10 flex flex-col items-start justify-between gap-4 rounded-2xl border border-border bg-surface p-5 sm:p-6 md:flex-row md:items-center">
+	<section class="mt-section flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
 		<div class="space-y-1">
 			<h2 class="font-display text-lg font-semibold text-ink">
 				¿Quieres explicar un punto en un grupo o red social?
@@ -659,14 +455,26 @@ const tituloHero = esAprobada
 			fuente={data.fuente}
 			urlOficial={data.urlOficial}
 			fechaCorte={data.fechaCorte}
-			nota={`UVT de referencia 2026: ${formatCOP(uvtRef)}. El análisis separa hechos del texto radicado y posturas en debate.`}
+			nota="El análisis separa el contenido de la medida y las posturas en debate."
 		/>
 	</div>
 </BaseLayout>
 
 <script>
 	import { formatCOP } from '../../lib/format';
-
+	function abrirArticulo(hash: string) {
+		const articulo = document.getElementById(hash.slice(1));
+		if (!(articulo instanceof HTMLDetailsElement) || !articulo.hasAttribute('data-articulo')) return;
+		if (articulo.hidden) articulo.dispatchEvent(new CustomEvent('revelar-articulo', { bubbles: true }));
+		articulo.hidden = false;
+		articulo.open = true;
+		articulo.querySelector('summary')?.focus({preventScroll:true});
+	}
+	abrirArticulo(location.hash);
+	window.addEventListener('hashchange', () => abrirArticulo(location.hash));
+	for (const enlace of document.querySelectorAll<HTMLAnchorElement>('[data-referencia]')) {
+		enlace.onclick = () => abrirArticulo(enlace.hash);
+	}
 	document.addEventListener('click', (event) => {
 		const target = event.target instanceof Element ? event.target : null;
 		if (!target) return;
@@ -689,24 +497,4 @@ const tituloHero = esAprobada
 		}
 	});
 
-	window.addEventListener('cc:ingreso-reforma', (event) => {
-		const badge = document.querySelector<HTMLElement>('[data-art-impacto-vivo]');
-		if (!badge || !(event instanceof CustomEvent) || !event.detail) return;
-
-		const { bajoImpacto = 0, altoImpacto = 0 } = event.detail as {
-			bajoImpacto?: number;
-			altoImpacto?: number;
-		};
-
-		badge.classList.remove('text-ink-muted', 'text-ok', 'text-alert');
-		if (bajoImpacto === 0 && altoImpacto === 0) {
-			badge.textContent = '~$0/mes (bajo 95 UVT)';
-			badge.classList.add('text-ok');
-		} else {
-			const bajoTexto = formatCOP(bajoImpacto, { compacto: true, conSigno: true });
-			const altoTexto = formatCOP(altoImpacto, { compacto: true, conSigno: true });
-			badge.textContent = `~${bajoTexto} a ${altoTexto}/mes`;
-			badge.classList.add('text-alert');
-		}
-	});
 </script>
