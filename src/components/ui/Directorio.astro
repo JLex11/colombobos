@@ -1,0 +1,55 @@
+---
+import { indicador, mostrar, rutaFicha, type Zona } from '../../lib/territorios';
+interface Props { ciudades: Zona[] }
+const filas = Astro.props.ciudades.map(m => ({
+	m, inversion: indicador([m], 'inversion').valor, pago: indicador([m], 'pago').valor,
+})).sort((a,b) => a.m.nombre.localeCompare(b.m.nombre, 'es'));
+---
+<section class="mt-section" id="directorio">
+	<h2 class="section-title">Explora los {filas.length} municipios</h2>
+	<input type="search" class="mt-4 min-h-12 w-full border-b border-border" aria-label="Filtrar municipios" placeholder="Buscar por nombre o código DANE" />
+	<div class="max-h-[32rem] overflow-auto">
+		<table class="num w-full text-right text-sm">
+			<thead class="sticky top-0 bg-white"><tr>
+				{['Municipio','Inversión por habitante','Pagado'].map((nombre,i) => <th class={i ? 'pl-2' : 'text-left'} aria-sort={i ? 'none' : 'ascending'}>
+					<button class="min-h-12 text-inherit" type="button">{nombre} <span aria-hidden="true">{i ? '↕' : '↑'}</span></button>
+				</th>)}
+			</tr></thead>
+			<tbody>
+				{filas.map(({m,inversion,pago}) => <tr class="border-t border-border" data-id={m.id}>
+					<th scope="row" class="py-3 text-left font-medium"><a class="vinculo" href={rutaFicha(m)}>{m.nombre}</a></th>
+					<td data-valor={inversion} class="pl-2">{mostrar(inversion,'inversion')}</td>
+					<td data-valor={pago} class="pl-2">{mostrar(pago,'pago')}</td>
+				</tr>)}
+			</tbody>
+		</table>
+	</div>
+	<p role="status" class="mt-2 text-sm text-ink-muted"></p>
+</section>
+<script>
+	const raiz = document.getElementById('directorio')!;
+	const cuerpo = raiz.querySelector('tbody')!;
+	const filas = Array.from(cuerpo.rows);
+	const campo = raiz.querySelector('input')!;
+	const clave = (s: string) => s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+	campo.addEventListener('input', () => {
+		const q = clave(campo.value);
+		for (const f of filas) f.hidden = !clave(f.cells[0].textContent + ' ' + f.dataset.id).includes(q);
+		raiz.querySelector('[role=status]')!.textContent = q ? filas.filter(f => !f.hidden).length + ' resultados' : '';
+	});
+	const botones = raiz.querySelectorAll('button');
+	botones.forEach((b,i) => b.addEventListener('click', () => {
+		const asc = b.parentElement!.ariaSort === 'descending';
+		botones.forEach(btn => {
+			btn.parentElement!.ariaSort = btn !== b ? 'none' : asc ? 'ascending' : 'descending';
+			btn.querySelector('span')!.textContent = btn !== b ? '↕' : asc ? '↑' : '↓';
+		});
+		filas.sort((a,b) => {
+			const x = a.cells[i], y = b.cells[i];
+			if (!i) return x.textContent!.localeCompare(y.textContent!, 'es') * (asc ? 1 : -1);
+			if (!x.dataset.valor || !y.dataset.valor) return Number(!x.dataset.valor) - Number(!y.dataset.valor);
+			return (Number(x.dataset.valor) - Number(y.dataset.valor)) * (asc ? 1 : -1);
+		});
+		cuerpo.append(...filas);
+	}));
+</script>

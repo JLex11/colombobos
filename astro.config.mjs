@@ -12,7 +12,7 @@ import svelte from '@astrojs/svelte';
 import ciudades from './src/data/municipios.json' with { type: 'json' };
 import territorios from './src/data/territorios.json' with { type: 'json' };
 import fechas from './src/data/fechas-fichas.json' with { type: 'json' };
-import { rutaMunicipal } from './src/lib/rutasMunicipales.mjs';
+import { rutaDepartamento, rutaMunicipal } from './src/lib/rutasMunicipales.mjs';
 
 const site = origenPublico(process.env.PUBLIC_SITE_URL);
 /** @type {Record<string, string>} */
@@ -23,6 +23,14 @@ const modificacion = new Map(territorios.municipios.map(([codigo, nombre]) => {
 	return [site + rutaMunicipal(depto, String(nombre)), cambios[id] ?? fechas.inicial];
 }));
 if (modificacion.size !== territorios.municipios.length) throw Error('Hay rutas municipales duplicadas');
+
+for (const [codigo] of territorios.municipios) {
+	const id = String(codigo);
+	if (id.startsWith('11')) continue;
+	const ruta = site + rutaDepartamento(Reflect.get(territorios.departamentos, id.slice(0, 2)));
+	const fecha = cambios[id] ?? fechas.inicial;
+	if (fecha > (modificacion.get(ruta) ?? '')) modificacion.set(ruta, fecha);
+}
 
 export default defineConfig({
 	site,

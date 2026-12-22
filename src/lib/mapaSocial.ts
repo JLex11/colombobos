@@ -72,11 +72,15 @@ export function imagenComparacion(par:ComparacionMunicipal, primera:Limites, seg
 export function imagenFicha(m: Zona) {
 	const pago = indicador([m], 'pago').valor;
 	const inversion = indicador([m], 'inversion').valor;
+	return imagenTerritorial(m.nombre, departamentos[m.depto], inversion, pago);
+}
+
+export function imagenTerritorial(nombre: string, region: string, inversion: number | null, pago: number | null) {
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" font-family="Geist" font-weight="700" fill="#0f172a">
 		<rect width="1200" height="630" fill="white"/>
 		<text x="60" y="80" font-size="32" fill="${azul}">Colombobos</text>
-		<text x="1140" y="80" font-size="30" text-anchor="end">${escaparXml(departamentos[m.depto])} · 2025</text>
-		<text x="60" y="200" font-size="${Math.min(86, Math.floor(1370 / m.nombre.length))}">${escaparXml(m.nombre)}</text>
+		<text x="1140" y="80" font-size="30" text-anchor="end">${escaparXml(region)} · 2025</text>
+		<text x="60" y="200" font-size="${Math.min(86, Math.floor(1370 / nombre.length))}">${escaparXml(nombre)}</text>
 		<path d="M60 225 Q212 210 348 223" stroke="${azul}" fill="none" stroke-width="7"/>
 		<text x="60" y="320" font-size="32">Inversión por habitante</text>
 		<text x="740" y="320" font-size="32">Porcentaje pagado</text>

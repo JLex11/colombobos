@@ -2,6 +2,8 @@
 export const prerender = false;
 
 import { porCodigo, rutaFicha } from '../../lib/territorios';
+import { rutaDepartamento } from '../../lib/rutasMunicipales.mjs';
+import { regiones } from '../../lib/departamentos';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import TransicionDetalle from '../../components/ui/TransicionDetalle.astro';
 import FuentePie from '../../components/ui/FuentePie.astro';
@@ -42,6 +44,8 @@ const queryParam = Astro.url.searchParams.get('q')?.trim() ?? '';
 
 // Soporte para redirección desde <form method="GET" action="/tu-ciudad/buscar?q=...">
 if (rawParam === 'buscar' && queryParam) {
+	const departamento = regiones.find(d => normalizarClave(d.nombre) === normalizarClave(queryParam));
+	if (departamento) return Astro.redirect(rutaDepartamento(departamento.nombre), 302);
 	const match = buscarLocal(queryParam);
 	if (match) {
 		return Astro.redirect(`/tu-ciudad/${match.slug}`, 302);
@@ -129,6 +133,7 @@ const pageDesc = municipio
 		) : (
 			<div class="space-y-section">
 				<header>
+					{municipio.codigoDane !== '11001' && <a class="vinculo text-sm" href={rutaDepartamento(municipio.departamento)}>Explorar {municipio.departamento} →</a>}
 					<h1 tabindex="-1"><span class="inline-block" id={'municipio-' + municipio.codigoDane}>{municipio.nombre}</span>, {municipio.departamento}</h1>
 					<p class="entrada">¿Cuánto se invierte por persona? Compara con otro municipio y revisa los pagos de 2025 y contratos recientes.</p>
 					<p class="mt-5 text-sm text-ink-muted"><a href={'/tu-ciudad?municipio=' + municipio.codigoDane + '#municipio-' + municipio.codigoDane} class="font-semibold text-accent hover:underline">Tu ciudad</a> · Código DANE {municipio.codigoDane}</p>

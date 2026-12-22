@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { rutaDepartamento } from '../../lib/rutasMunicipales.mjs';
 	import { SITE_ORIGIN } from '../../consts';
 	import { onMount, tick, untrack } from 'svelte';
 	import capitales from '../../data/municipios.json';
@@ -63,7 +64,7 @@
 	let token = 0;
 	const paleta = ['#dbeafe','#afccff','#739ff3','#3864d9','#173580'];
 	const opciones = $derived([...porDepartamento,...municipios].map(m => ({
-		id:m.id, nombre:m.nombre, region:m.id.length === 5 ? departamentos[m.id.slice(0,2)] : 'Departamento',
+		id:m.id, nombre:m.nombre, region:m.id === '11' ? 'Distrito Capital' : m.id.length === 5 ? departamentos[m.id.slice(0,2)] : 'Departamento',
 		clave:normalizar(m.nombre + ' ' + m.id)
 	})));
 	const resultados = $derived.by(()=>{
@@ -420,6 +421,9 @@
 			{#each Object.entries(indicadores) as [id,nombre]}<option value={id}>{nombre}</option>{/each}
 		</select>
 	</div>
+	{#if grupo && !otra}
+		<a class="vinculo inline-block py-2" href={grupo.id === '11' ? rutaFicha(grupo.ciudades[0]) : rutaDepartamento(grupo.nombre)}>Ver ficha de {grupo.nombre} →</a>
+	{/if}
 	<div class="mt-3 grid items-start gap-6 md:grid-cols-2 lg:gap-12">
 		<div class="min-w-0 scroll-mt-20 md:col-start-1" bind:this={panel}>
 			{@render dibujo()}

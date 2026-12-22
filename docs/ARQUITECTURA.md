@@ -43,6 +43,7 @@ No existe routing condicional en cliente ni vistas tipo SPA. Cada sección del p
 | `/tarjeta` | **Arma tu tarjeta para WhatsApp** — Estudio de previsualización (1:1, 9:16, 16:9, Claro/Oscuro) y descarga | `prerender = false` | Lee el último corte validado desde KV con respaldo local. |
 | `/api/tarjeta.png` | Endpoint generador de imagen PNG verificable con `astro-og-canvas` + `sharp` | `prerender = false` (SSR) | Permite compartir imágenes con fuente oficial y fecha de corte no recortables. |
 | `/tu-ciudad` | **¿Y en mi municipio qué?** — Buscador por departamento/municipio y accesos a capitales principales | `prerender = false` | Lee el último corte validado desde KV con respaldo local. |
+| `/tu-ciudad/[departamento]/` | 32 fichas con mapa, distribución municipal, indicadores comparables e histórico | `prerender = true` | Agregados del directorio. Bogotá D.C. conserva su ficha distrital. |
 | `/tu-ciudad/[departamento]/[municipio]/` | 1.104 fichas anuales con proyectos, pagos, contratos históricos y serie de gasto de capital | `prerender = true` | HTML estático generado con el corte municipal versionado. Las rutas anteriores `/tu-ciudad/ficha/[codigo]` responden con 301. |
 | `/tu-ciudad/[municipio]/` | Contratos recientes de seis ciudades | `prerender = false` (SSR + KV) | SECOP II actualizado desde GitHub Actions. |
 | `/api/macro` | Endpoint JSON ligero de indicadores macro unificados | `prerender = false` (SSR + KV) | Sirve snapshots refrescados por Cron sin golpear APIs oficiales por usuario. |

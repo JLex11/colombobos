@@ -3,9 +3,9 @@ export const prerender = true;
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import TransicionDetalle from '../../../components/ui/TransicionDetalle.astro';
 import { departamentos, municipios, porDepartamento, rutaFicha, indicador, mostrar, indicadores, similares, enRevision, type Indicador } from '../../../lib/territorios';
-import { formatCOP } from '../../../lib/format';
+import { formatCOP, formatPorcentaje } from '../../../lib/format';
 import type { Detalle } from '../../../lib/corteMunicipal';
-import { partesFicha } from '../../../lib/rutasMunicipales.mjs';
+import { partesFicha, rutaDepartamento } from '../../../lib/rutasMunicipales.mjs';
 import ciudades from '../../../data/municipios.json';
 
 export function getStaticPaths() {
@@ -25,6 +25,9 @@ const posicion = grupo.findIndex(m => m.id === municipio.id);
 const vecinas = [...new Set([grupo.at(posicion - 1)!, grupo[(posicion + 1) % grupo.length]])].filter(m => m.id !== municipio.id);
 const lugar = municipio.nombre === depto ? depto : municipio.nombre + ', ' + depto;
 const inversion = indicador([municipio], 'inversion').valor;
+const regional = municipio.depto !== '11' ? rutaDepartamento(depto) : null;
+const promedio = indicador(grupo, 'inversion').valor;
+const diferencia = inversion !== null && promedio ? 100 * (inversion / promedio - 1) : null;
 const description = (inversion == null ? 'Inversión en revisión' : mostrar(inversion, 'inversion') + ' por habitante en proyectos de inversión') +
 	' en ' + lugar + ' en 2025. Consulta pagos, contratos y gasto de capital desde 2018.';
 const preview = {
@@ -35,7 +38,8 @@ const preview = {
 const migas = [
 	{ name: 'Inicio', item: new URL('/', Astro.site) },
 	{ name: 'Tu ciudad', item: new URL('/tu-ciudad/', Astro.site) },
-	{ name: lugar, item: preview.url },
+	...(regional ? [{ name: depto, item: new URL(regional, Astro.site) }] : []),
+	{ name: municipio.nombre, item: preview.url },
 ];
 const datos = {
 	'@context': 'https://schema.org', '@type': 'BreadcrumbList',
@@ -48,7 +52,7 @@ const volver = '/tu-ciudad?municipio='+municipio.id;
 	<script is:inline type="application/ld+json" set:html={JSON.stringify(datos).replace(/</g, '\\u003c')} />
 	<TransicionDetalle codigo={municipio.id} />
 	<nav aria-label="Ruta de navegación" class="mb-3 text-sm text-ink-muted">
-		<a href="/">Inicio</a> / <a href="/tu-ciudad/">Tu ciudad</a> / <span aria-current="page">{lugar}</span>
+		<a href="/">Inicio</a> / <a href="/tu-ciudad/">Tu ciudad</a> / {regional && <><a href={regional}>{depto}</a> / </>}<span aria-current="page">{municipio.nombre}</span>
 	</nav>
 	<a class="vinculo" href={volver + '#municipio-' + municipio.id}>← Volver al mapa</a>
 	<header class="intro">
@@ -81,6 +85,17 @@ const volver = '/tu-ciudad?municipio='+municipio.id;
 		</ol>
 		<p class="text-sm text-ink-muted">Pesos corrientes de cada año, sin descontar inflación. <a class="underline" href="https://ciffit.dnp.gov.co/ciffit/OEC">DNP · OEC con SGR</a> y población DANE, 2018–2025.</p>
 	</section>
+	{regional && <section class="mt-section">
+		<h2 class="section-title">¿Cómo está {municipio.nombre} frente a {depto}?</h2>
+		{diferencia !== null && promedio !== null && inversion !== null && <>
+			<p class="relato mt-3">La inversión presupuestada por habitante está <strong class="hallazgo">{Math.abs(diferencia) < 0.05 ? 'al nivel del promedio' : formatPorcentaje(Math.abs(diferencia)) + (diferencia > 0 ? ' por encima' : ' por debajo') + ' del promedio'}</strong> de los municipios con datos comparables.</p>
+			{[{ nombre: municipio.nombre, valor: inversion }, { nombre: depto, valor: promedio }].map(({nombre,valor}, i) => <div class="my-4">
+				<div class="mb-1 flex flex-wrap justify-between gap-x-3 text-sm"><span>{nombre}</span><strong class="num">{formatCOP(valor)}</strong></div>
+				<div class="track"><span class={i ? 'bg-night' : 'bg-accent'} style={{width: valor * 100 / Math.max(promedio, inversion) + '%'}}></span></div>
+			</div>)}
+		</>}
+		<a class="vinculo mt-3 inline-block" href={regional + '#municipio-' + municipio.id}>Explorar los {grupo.length} municipios de {depto} →</a>
+	</section>}
 	<section class="mt-section">
 		<h2 class="section-title">Proyectos con mayor presupuesto</h2>
 		{proyectos.map(([id,nombre,vigente,pago])=>(
@@ -104,11 +119,5 @@ const volver = '/tu-ciudad?municipio='+municipio.id;
 		<div class="mt-2 flex flex-wrap gap-x-6 gap-y-2">
 			{vecinas.map(m => <a class="vinculo" href={rutaFicha(m)}>{m.nombre} →</a>)}
 		</div>
-		{posicion === 0 && grupo.length > 3 && <details class="mt-4">
-			<summary class="vinculo">Todas las fichas de {depto}</summary>
-			<ul class="mt-3 grid gap-3 text-sm sm:grid-cols-3">
-				{grupo.slice(1).map(m => <li><a href={rutaFicha(m)}>{m.nombre}</a></li>)}
-			</ul>
-		</details>}
 	</nav>}
 </BaseLayout>

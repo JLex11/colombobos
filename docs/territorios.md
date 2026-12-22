@@ -12,6 +12,8 @@ El mapa, el comparador y la API municipal leen el lote desde el servidor. Si KV 
 
 Tras validar y publicar el corte municipal, Actions compara los registros y detalles con el respaldo del repositorio. Si cambian, ejecuta las pruebas y publica únicamente el directorio, las series afectadas y las fechas de modificación en main. El build conectado de Cloudflare regenera las 1.104 fichas de 2025. Si el push falla, el siguiente ciclo vuelve a comparar el corte vigente de KV. Una nueva fecha de consulta por sí sola no activa el build.
 
+Las 32 fichas departamentales se generan en el mismo build. Su fecha es la última modificación de sus municipios. Se agregan los presupuestos regionalizados y las cuentas municipales con los mismos criterios de cobertura del atlas. Cada mediana anual usa los valores municipales disponibles. Se excluyen las áreas no municipalizadas. Bogotá D.C. conserva su página distrital. En Cundinamarca se selecciona inicialmente el municipio más poblado del directorio.
+
 El sitemap incluye las fichas, las seis páginas de contratos recientes y las páginas generales. Las fichas usan la fecha de publicación inicial o la última modificación de sus datos en `src/data/fechas-fichas.json`. Cada URL anterior con código DANE redirige a su ficha por departamento y municipio. Las tarjetas PNG se generan bajo demanda desde el mismo respaldo que el HTML.
 
 ## Respaldo local y cambios de vigencia
@@ -31,4 +33,4 @@ Sin `--descargar`, se reutilizan los archivos de la carpeta indicada. Las herram
 - [MapaInversiones del DNP](https://www.datos.gov.co/d/u3qu-swda). Suma de presupuestos vigentes y pagos por municipio, proyecto y vigencia. Se excluyen asignaciones sin municipio identificable. La ficha muestra los tres proyectos con mayor presupuesto. Los gastos de capital históricos se calculan por separado sobre [OEC con regalías](https://ciffit.dnp.gov.co/ciffit/OEC) y se convierten de millones de pesos a pesos por habitante.
 - [SECOP II](https://www.datos.gov.co/d/jbjy-vk9h). Conteo de contratos firmados en 2025 por departamento y ciudad de la entidad contratante, con coincidencia normalizada de ambos nombres. Sin coincidencia no se infiere cero.
 
-La portada del directorio carga la tabla nacional y los límites departamentales. Las geometrías municipales se solicitan por departamento en `/territorios/{código}.json`. La ruta SSR de ficha carga el detalle de su departamento. El ejemplo de seis ciudades usa otra fuente y no participa en estos agregados.
+La portada del directorio carga la tabla nacional y los límites departamentales. Las geometrías municipales se solicitan por departamento en `/territorios/{código}.json`. Cada ficha departamental enlaza todas sus fichas municipales en el HTML. El mapa solicita únicamente los límites del departamento seleccionado.

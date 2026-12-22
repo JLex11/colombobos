@@ -1,6 +1,7 @@
 ---
 export const prerender = false;
 
+import { rutaDepartamento } from '../../lib/rutasMunicipales.mjs';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import TransicionDetalle from '../../components/ui/TransicionDetalle.astro';
 import AtlasMunicipal from '../../components/islands/AtlasMunicipal.svelte';
@@ -39,12 +40,13 @@ const cambios = corte?.zonas.filter((m,i) => JSON.stringify(m) !== JSON.stringif
 			<p><a class="underline" href="https://www.datos.gov.co/d/gdxc-w37w">DIVIPOLA</a> y límites simplificados del <a class="underline" href="https://data.humdata.org/dataset/cod-ab-col">DANE vía OCHA Colombia · CC BY-IGO</a>. La cartografía de 2019 puede diferir de los límites actuales.</p>
 		</div>
 	</details>
-	<details class="mt-6 text-sm">
-		<summary class="vinculo py-3">Explorar fichas por departamento</summary>
+	<section class="mt-section">
+		<h2 class="section-title mb-5">Departamentos y Distrito Capital</h2>
 		<ul class="grid gap-3 sm:grid-cols-2">
-			{porDepartamento.map(({ nombre, ciudades }) => <li>
-				<a href={rutaFicha(ciudades[0])}>{nombre} · <span class="vinculo">{ciudades[0].nombre}</span></a>
+			{porDepartamento.map(({ id, nombre, ciudades }) => <li>
+				<a class="vinculo" href={id === '11' ? rutaFicha(ciudades[0]) : rutaDepartamento(nombre)}>{nombre}</a>
+				{id !== '11' && <small class="ml-2 text-ink-muted">{ciudades.length} municipios</small>}
 			</li>)}
 		</ul>
-	</details>
+	</section>
 </BaseLayout>
