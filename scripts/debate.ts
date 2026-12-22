@@ -31,7 +31,8 @@ if (noticias.length && process.argv.includes('--proponer')) {
 		console.log('Clasificación:', JSON.stringify(campos));
 	}
 	const { indice } = await leerRespaldo();
-	const nuevas = prepararDebate(noticias, seleccion, indice);
+	const nuevas = prepararDebate(noticias, seleccion, indice,
+		(fila, motivo) => console.log('Resultado de clasificación', fila, motivo));
 	console.log('Propuestas pendientes de revisión:', nuevas.length);
 	if (nuevas.length) {
 		const registros = debate.parse([...nuevas, ...anteriores].slice(0,30));

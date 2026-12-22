@@ -133,6 +133,8 @@ Antes de integrar el PR, abrir cada medio, confirmar fecha, cifra, unidad y peri
 
 Se excluyen rangos ambiguos, titulares con varios porcentajes y menciones de puntos porcentuales. Se conserva el signo literal incluso si va separado del número. El enlace automático exige coincidencia del año mencionado o, en su ausencia, del año de publicación. El flujo consulta hasta 20 PR cerrados de la rama editorial para excluir títulos descartados al cerrar sin integrar en los últimos 14 días. La página omite registros inválidos de forma individual.
 
+La clasificación de prensa admite índices numéricos o escritos como dígitos. Para comparar el porcentaje se ignora únicamente el espacio antes de `%` y se guarda el texto original del RSS. Las etiquetas «IVA», «salud» y «aportes a salud» solo se interpretan como tarifas si el titular aporta contexto tributario o de cotización. Estas preguntas quedan sin enlace a un indicador oficial. Actions registra el resultado por fila, incluido el límite de tres propuestas.
+
 ### Recaudo por impuesto y seccional
 
 La página `/recaudo` y `/api/macro` usan el mismo corte de la DIAN. En `dian.detalle`, cada posición de `seccionales[].porImpuesto` corresponde al mismo índice de `impuestos`. Los nombres siguen el catálogo de [columnas de la DIAN](../src/lib/dian.ts). Conservamos por separado aduanas, impuestos y Grandes Contribuyentes. La seccional identifica el registro del pago, no su origen económico.

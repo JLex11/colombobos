@@ -72,6 +72,30 @@ test('la IA no puede inventar medios, porcentajes ni referencias ni repetir una 
 	await expect(clasificar(noticias,{ async run(){ return 'sin JSON'; } })).rejects.toThrow();
 });
 
+test('las categorías de prensa solo se convierten en tarifas con contexto y se conserva el porcentaje original', () => {
+	const lote = [
+		'Las nóminas cambian con salud al 6,5%',
+		'La reforma elevaría al 6,5 % los aportes a salud',
+		'Estos equipos pagarán IVA del 19%',
+		'Reforma tributaria con IVA del 19% para paneles',
+	].map((titulo,i) => ({ ...noticias[0], titulo, enlace: noticias[0].enlace + i }));
+	const filas = ['salud','aportes a salud','IVA','IVA'].map((indicador,i) => ({
+		indicador, indice: String(i+1), porcentaje: i < 2 ? '6,5%' : '19%',
+	}));
+	const base = portada.parse(indice);
+	const resultados: string[] = [];
+	const propuestas = prepararDebate(lote,filas,base,(_,estado) => resultados.push(estado));
+	expect(propuestas.map(p => p.porcentaje)).toEqual(['6,5%','6,5 %','19%']);
+	expect(propuestas.every(p => p.hallazgo === null)).toBeTrue();
+	expect(propuestas[1].lectura).toContain('aporte a salud');
+	expect(propuestas[2].lectura).toContain('IVA');
+	expect(resultados[3]).toContain('Cupo');
+	expect(prepararDebate(lote,[filas[3]],base)[0].titulo).toBe(lote[3].titulo);
+	for (const titulo of ['El presupuesto de salud crece 6,5%', 'Las nóminas cambian con salud al −6,5%', 'Los aportes a salud suben al 7%'])
+		expect(prepararDebate([{...lote[0],titulo}],[filas[0]],base)).toEqual([]);
+	expect(prepararDebate([{...lote[0],titulo:'El recaudo de IVA crece 19%'}],[{...filas[2],indice:1}],base)).toEqual([]);
+});
+
 test('cada enlace editorial corresponde a una publicación archivada', async () => {
 	const { cortes } = await leerRespaldo();
 	for (const n of debate.parse(revisadas)) {
