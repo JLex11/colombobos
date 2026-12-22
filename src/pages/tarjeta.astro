@@ -1,6 +1,7 @@
 ---
 import TarjetaStudio from '../components/islands/TarjetaStudio.svelte';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import TransicionDetalle from '../components/ui/TransicionDetalle.astro';
 import { SITE_TITLE } from '../consts';
 
 export const prerender = false;
@@ -13,12 +14,13 @@ const datos = await leerCifras(Astro.locals);
 	description="Genera tarjetas listas para WhatsApp, historias de Instagram o X con cifras oficiales verificables, fuente y fecha de corte integradas."
 	activePath="/tarjeta"
 >
+	<TransicionDetalle />
 	<header class="intro">
 		<h1>¿Qué quieres <span class="subrayado">contar</span>?</h1>
 		<p class="entrada">Elige la cifra que quieres compartir y el formato que te sirve. La fuente y la fecha de corte van siempre con el dato.</p>
 	</header>
 	<!-- El dato del enlace determina la vista previa y los controles desde la primera pantalla. -->
-	<TarjetaStudio {datos} client:load temaInicial="oscuro" />
+	<TarjetaStudio {datos} client:load consulta={Astro.url.search} />
 	<section
 		aria-label="Notas sobre las tarjetas compartibles"
 		class="mt-section grid gap-10 sm:grid-cols-3"

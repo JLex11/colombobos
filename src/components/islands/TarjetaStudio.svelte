@@ -18,52 +18,38 @@
 
 	interface Props {
 		datos: import('../../lib/cifras').Datos;
-		datoInicial?: string;
-		nominalInicial?: string;
-		realInicial?: string;
-		brechaInicial?: string;
-		formatoInicial?: TarjetaFormato;
-		temaInicial?: TarjetaTema;
-		incluirCasaInicial?: boolean;
+		consulta: string;
 	}
 
-	const {
-		datos,
-		datoInicial = TARJETAS_PRESET[0].id,
-		nominalInicial = '',
-		realInicial = '',
-		brechaInicial = '',
-		formatoInicial = '1:1',
-		temaInicial = 'claro',
-		incluirCasaInicial = true,
-	}: Props = $props();
+	const { datos, consulta }: Props = $props();
+	// El HTML inicial y la isla deben presentar la misma tarjeta desde el primer cuadro.
+	const inicial = untrack(() => new URLSearchParams(consulta));
+	const dato = inicial.get('dato') ?? '';
+	const nominal = inicial.get('nominal') ?? '';
+	const real = inicial.get('real') ?? '';
+	const brecha = inicial.get('brecha') ?? '';
+	const iniciaPersonalizado = tieneParamsPersonalizados({ dato, nominal, real, brecha });
+	const anio = (clave: string) => serieTarjeta.puntos.find(p =>
+		String(p.anio) === inicial.get(clave))?.anio.toString() ?? '';
 
-	const iniciaPersonalizado = untrack(() => tieneParamsPersonalizados({
-		dato: datoInicial,
-		nominal: nominalInicial,
-		real: realInicial,
-		brecha: brechaInicial,
-	}));
-
-	let datoId = $state(untrack(() => iniciaPersonalizado ? TARJETAS_PRESET[0].id : obtenerPresetTarjeta(datoInicial).id));
+	let datoId = $state(iniciaPersonalizado ? TARJETAS_PRESET[0].id : obtenerPresetTarjeta(dato).id);
 	let modoPersonalizado = $state(iniciaPersonalizado);
-	let datoCustom = $state(untrack(() => iniciaPersonalizado ? datoInicial : ''));
-	let nominalCustom = $state(untrack(() => nominalInicial));
-	let realCustom = $state(untrack(() => realInicial));
-	let ipcCustom = $state('');
-	let brechaCustom = $state(untrack(() => brechaInicial));
-	let formato = $state<TarjetaFormato>(untrack(() => normalizarFormato(formatoInicial)));
-	let tema = $state<TarjetaTema>(untrack(() => normalizarTema(temaInicial)));
-	let incluirCasa = $state(untrack(() => incluirCasaInicial));
-	let ingreso = $state(4_000_000);
-	let deuda = $state('');
-	let comparar = $state('');
+	let datoCustom = $state(iniciaPersonalizado ? dato : '');
+	let nominalCustom = $state(nominal);
+	let realCustom = $state(real);
+	let ipcCustom = $state(iniciaPersonalizado ? inicial.get('ipc') ?? '' : '');
+	let brechaCustom = $state(brecha);
+	let formato = $state<TarjetaFormato>(normalizarFormato(inicial.get('formato')));
+	let tema = $state<TarjetaTema>(normalizarTema(inicial.get('tema') || 'oscuro'));
+	let incluirCasa = $state(!['0', 'false'].includes(inicial.get('casa') ?? ''));
+	let ingreso = $state(ingresoTarjeta(inicial.get('ingreso')));
+	let deuda = $state(anio('deuda'));
+	let comparar = $state(anio('comparar'));
 	const historica = $derived(!modoPersonalizado && datoId === 'deuda-publica' && !!deuda && !!comparar && deuda !== comparar);
 	let textoCopiado = $state('');
 	let descargandoPng = $state(false);
 	let copiaManual = $state(false);
 	let aviso = $state<{ texto: string; tipo: 'ok' | 'error' } | null>(null);
-	let urlSincronizada = $state(false);
 	let avisoTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const formatos: readonly {
@@ -163,47 +149,6 @@
 		formato === '9:16' ? '9 / 16' : formato === '16:9' ? '1200 / 630' : '1 / 1',
 	);
 
-	// Lee parámetros iniciales de la URL solo una vez al montar en cliente.
-	$effect(() => {
-		if (typeof window === 'undefined' || urlSincronizada) return;
-		const params = new URLSearchParams(window.location.search);
-		const datoParam = params.get('dato');
-		const nominalParam = params.get('nominal');
-		const realParam = params.get('real');
-		const brechaParam = params.get('brecha');
-		const formatoParam = params.get('formato');
-		const temaParam = params.get('tema');
-		const casaParam = params.get('casa');
-		ingreso = ingresoTarjeta(params.get('ingreso'));
-		const valido = (key: string) => serieTarjeta.puntos.find(p => String(p.anio) === params.get(key))?.anio.toString() ?? '';
-		deuda = valido('deuda');
-		comparar = valido('comparar');
-
-		if (
-			tieneParamsPersonalizados({
-				dato: datoParam,
-				nominal: nominalParam,
-				real: realParam,
-				brecha: brechaParam,
-			})
-		) {
-			modoPersonalizado = true;
-			datoCustom = datoParam ?? '';
-			nominalCustom = nominalParam ?? '';
-			realCustom = realParam ?? '';
-			ipcCustom = params.get('ipc') ?? '';
-			brechaCustom = brechaParam ?? '';
-		} else if (datoParam) {
-			modoPersonalizado = false;
-			datoId = obtenerPresetTarjeta(datoParam).id;
-		}
-		if (formatoParam) formato = normalizarFormato(formatoParam);
-		if (temaParam) tema = normalizarTema(temaParam);
-		if (casaParam === '0' || casaParam === 'false') incluirCasa = false;
-		if (casaParam === '1' || casaParam === 'true') incluirCasa = true;
-
-		urlSincronizada = true;
-	});
 
 	function seleccionarPreset(id: string) {
 		modoPersonalizado = false;
@@ -226,10 +171,9 @@
 
 	// Mantiene la barra de direcciones actualizada para que compartir la URL conserve el estado.
 	$effect(() => {
-		if (typeof window === 'undefined' || !urlSincronizada) return;
 		const nuevaUrl = `${window.location.pathname}?${queryParams}`;
 		if (`${window.location.pathname}${window.location.search}` !== nuevaUrl) {
-			window.history.replaceState(null, '', nuevaUrl);
+			window.history.replaceState(history.state, '', nuevaUrl + location.hash);
 		}
 	});
 

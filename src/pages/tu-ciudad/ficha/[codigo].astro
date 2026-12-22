@@ -1,6 +1,7 @@
 ---
 export const prerender = false;
 import BaseLayout from '../../../layouts/BaseLayout.astro';
+import TransicionDetalle from '../../../components/ui/TransicionDetalle.astro';
 import { departamentos, porCodigo, indicador, mostrar, indicadores, similares, enRevision, type Indicador } from '../../../lib/territorios';
 import { formatCOP } from '../../../lib/format';
 import { leerCorteMunicipal, type Detalle } from '../../../lib/corteMunicipal';
@@ -16,9 +17,10 @@ const max = Math.max(1,...Object.values(serie));
 const volver = '/tu-ciudad?municipio='+municipio.id;
 ---
 <BaseLayout title={municipio.nombre+' · '+departamentos[municipio.depto]+' — Colombobos'}>
-	<a class="vinculo" href={volver}>← Volver al mapa</a>
+	<TransicionDetalle />
+	<a class="vinculo" href={volver + '#municipio-' + municipio.id}>← Volver al mapa</a>
 	<header class="intro">
-		<h1>{municipio.nombre}</h1>
+		<h1 tabindex="-1"><span class="inline-block" id={'municipio-' + municipio.id}>{municipio.nombre}</span></h1>
 		<p class="entrada">{departamentos[municipio.depto]} · DANE {municipio.id} · Cierre de 2025</p>
 		{corte && <p class="text-sm text-ink-muted">Última consulta a las fuentes · {corte.consulta.slice(0,10)}</p>}
 	</header>

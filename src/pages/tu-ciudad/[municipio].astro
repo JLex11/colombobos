@@ -2,6 +2,7 @@
 export const prerender = false;
 
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import TransicionDetalle from '../../components/ui/TransicionDetalle.astro';
 import FuentePie from '../../components/ui/FuentePie.astro';
 import Glosario from '../../components/ui/Glosario.astro';
 import ContratosFiltros from '../../components/islands/ContratosFiltros.svelte';
@@ -84,6 +85,7 @@ const pageDesc = municipio
 ---
 
 <BaseLayout title={pageTitle} description={pageDesc} activePath="/tu-ciudad">
+	<TransicionDetalle />
 	{
 		!municipio ? (
 			<section class="max-w-2xl space-y-6">
@@ -123,9 +125,9 @@ const pageDesc = municipio
 		) : (
 			<div class="space-y-section">
 				<header>
-					<h1>{municipio.nombre}, {municipio.departamento}</h1>
+					<h1 tabindex="-1"><span class="inline-block" id={'municipio-' + municipio.codigoDane}>{municipio.nombre}</span>, {municipio.departamento}</h1>
 					<p class="entrada">¿Cuánto se invierte por persona? Compara con otro municipio y revisa los pagos de 2025 y contratos recientes.</p>
-					<p class="mt-5 text-sm text-ink-muted"><a href="/tu-ciudad" class="font-semibold text-accent hover:underline">Tu ciudad</a> · Código DANE {municipio.codigoDane}</p>
+					<p class="mt-5 text-sm text-ink-muted"><a href={'/tu-ciudad?municipio=' + municipio.codigoDane + '#municipio-' + municipio.codigoDane} class="font-semibold text-accent hover:underline">Tu ciudad</a> · Código DANE {municipio.codigoDane}</p>
 					<p class="text-sm text-ink-muted">{formatPoblacionLarga(municipio.proyeccion2026)} proyectados en 2026 · <a href="/tu-ciudad" class="text-accent underline">Cambiar municipio</a></p>
 				</header>
 				<section class="space-y-6" id="inversion">
@@ -168,7 +170,7 @@ const pageDesc = municipio
 						<p>Presupuesto regionalizado de 2025 ÷ {formatPoblacionLarga(municipio.poblacion)} ≈ <strong>{formatCOP(municipio.inversionPerCapitaCOP)}</strong> por persona. Incluye obras y servicios compartidos. Nadie recibe ese monto directamente.</p>
 					</details>
 					<FuentePie fuente={municipio.fuente} fechaCorte={municipio.fechaCorte} urlOficial={municipio.urlOficial}/>
-					<p class="relato"><a class="vinculo" href={'/tu-ciudad/ficha/'+municipio.codigoDane}>Ver proyectos con código BPIN e historia municipal →</a></p>
+					<p class="relato"><a class="vinculo" id={'ficha-' + municipio.codigoDane} href={'/tu-ciudad/ficha/'+municipio.codigoDane}>Ver proyectos con código BPIN e historia de <span class="inline-block">{municipio.nombre}</span> →</a></p>
 				</section>
 				<section aria-labelledby="contratos-titulo" class="space-y-4">
 					<h2 id="contratos-titulo" class="section-title">Contratos recientes</h2>

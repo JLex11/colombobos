@@ -3,6 +3,7 @@ export const prerender = true;
 
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import TransicionDetalle from '../../components/ui/TransicionDetalle.astro';
 import { formatFechaCorte } from '../../lib/format';
 
 const reformas = (await getCollection('reformas')).sort((a, b) =>
@@ -30,6 +31,7 @@ const perfiles = [
 ---
 
 <BaseLayout title="Reformas — Colombobos">
+	<TransicionDetalle />
 	<header class="intro">
 		<h1>¿En qué van las <span class="subrayado">reformas</span>?</h1>
 		<p class="entrada">Mira qué cambia para ti, en qué paso va cada proyecto y qué argumentos hay a favor y en contra.</p>
@@ -58,7 +60,7 @@ const perfiles = [
 					<p class="text-sm font-medium text-accent">
 						{activa ? 'En trámite / ' + data.pasos[data.pasoActual - 1] : data.estadoLegislativo}
 					</p>
-					<h2 class="section-title mt-2">
+					<h2 class="section-title mt-2 w-fit" id={'guia-' + id}>
 						<a class="hover:underline" href={'/reformas/' + id}>{data.titulo}</a>
 					</h2>
 					<p class="my-4 text-lg leading-relaxed">{data.subtitulo}</p>

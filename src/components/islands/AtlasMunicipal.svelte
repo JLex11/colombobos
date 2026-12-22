@@ -1,14 +1,15 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import capitales from '../../data/municipios.json';
 	import nacional from '../../data/colombia.json';
-	import { indicadorCompartido } from '../../lib/comparacionMunicipal';
 	import { capa, encuadrar, proyectar, type Encuadre } from '../../lib/encuadreMunicipal';
 	import { departamentos, municipios as locales, agruparPorDepartamento, normalizar, indicadores,
 		indicador, mostrar, mediana, similares, type Indicador, type Zona } from '../../lib/territorios';
 	import { formatCOP, formatPP } from '../../lib/format';
 
-	const { cambios = [] }: { cambios?: Zona[] } = $props();
+	const { cambios = [], codigo, con, indicadorInicial }: {
+		cambios?: Zona[]; codigo: string; con?: string; indicadorInicial: Indicador;
+	} = $props();
 	const municipios = $derived.by(() => {
 		const porId = new Map(cambios.map(z => [z.id,z]));
 		return locales.map(m => porId.get(m.id) ?? m);
@@ -17,18 +18,19 @@
 	const porCodigo = $derived(new Map(municipios.map(m=>[m.id,m])));
 
 	type Mapa = Record<string,[string,number,number]>;
-	let mapa = $state.raw<Mapa | null>(nacional as Mapa);
+	const inicial = untrack(() => porCodigo.get(codigo));
+	let mapa = $state.raw<Mapa | null>(inicial ? null : nacional as Mapa);
 	let anterior = $state.raw<{ region:string; encuadre:Encuadre; trazos:{ id:string; d:string; tono:string }[] }>();
 	let error = $state(false);
-	let depto = $state('');
-	let activo = $state<Zona>();
-	let otra = $state<Zona>();
+	let depto = $state(inicial?.depto ?? '');
+	let activo = $state<Zona | undefined>(inicial);
+	let otra = $state(untrack(() => porCodigo.get(con ?? '')));
 	let comparando = $state(false);
-	let tipo = $state<Indicador>('inversion');
+	let tipo = $state<Indicador>(untrack(() => indicadorInicial));
 	let copiado = $state('');
 	let manual = $state('');
 	const enlace = $derived.by(() => {
-		if (!activo || !otra) return '';
+		if (!activo || !otra || typeof location === 'undefined') return '';
 		const url = new URL(location.pathname, location.origin);
 		url.search = new URLSearchParams({ municipio:activo.id, con:otra.id, indicador:tipo }).toString();
 		url.hash = 'atlas';
@@ -206,7 +208,7 @@
 			if (turno === token) { anterior = undefined; error = true; }
 		}
 	}
-	function elegir(id:string, animar = true) {
+	function elegir(id:string) {
 		foco = consulta = '';
 		const ciudad = porCodigo.get(id);
 		if (comparando && ciudad && activo) {
@@ -216,7 +218,7 @@
 		const region = id.slice(0,2);
 		if (ciudad && dialogo.open) dialogo.close();
 		if (region !== depto) {
-			anterior = animar && mapa && (!region || !depto) && matchMedia('(prefers-reduced-motion: no-preference)').matches
+			anterior = mapa && (!region || !depto) && matchMedia('(prefers-reduced-motion: no-preference)').matches
 				? { region:region || depto, encuadre, trazos:Object.entries(mapa).map(([id,[d]]) => ({id,d,tono:color(id)})) }
 				: undefined;
 			depto = region;
@@ -242,14 +244,18 @@
 		if (panel.getBoundingClientRect().top < 60) panel.scrollIntoView({block:'start'});
 	}
 	onMount(() => {
-		const p = new URLSearchParams(location.search);
-		const codigo = p.get('municipio') ?? '';
-		if (porCodigo.has(codigo)) {
-			tipo = indicadorCompartido(p);
-			elegir(codigo, false);
-			const con = porCodigo.get(p.get('con') ?? '');
-			if (con && con.id !== codigo) cambiarPar(con);
+		if (inicial) cargar(inicial.depto);
+	});
+	// Atrás debe reconstruir la selección antes de pintar, incluso sin caché de navegación.
+	$effect(() => {
+		const url = new URL(location.href);
+		if (url.hash.startsWith('#municipio-') && url.hash !== '#municipio-' + activo?.id) url.hash = '';
+		const valores = { municipio: activo?.id, con: otra?.id, indicador: tipo === 'inversion' ? undefined : tipo };
+		for (const [clave, valor] of Object.entries(valores)) {
+			if (valor) url.searchParams.set(clave, valor);
+			else url.searchParams.delete(clave);
 		}
+		if (url.href !== location.href) history.replaceState(history.state, '', url);
 	});
 </script>
 
@@ -332,7 +338,7 @@
 			</svg>
 			{#if !mapa}<span class="absolute inset-x-0 bottom-0 text-sm" role="status">Cargando límites…</span>{/if}
 		{:else}
-			<div class="grid aspect-[48/43] place-items-center text-sm" role="status">
+			<div class="reserva-mapa grid aspect-[48/43] place-items-center text-sm" role="status">
 				{#if error}<button class="vinculo" onclick={()=>cargar(depto)}>No cargó el mapa. Reintentar</button>{:else}Cargando límites…{/if}
 			</div>
 		{/if}
@@ -361,10 +367,10 @@
 					<p class="text-xs text-ink-muted">Toca un nombre para acercarte.</p>
 				{/if}
 				<button class="vinculo min-h-11 text-sm" onclick={copiarComparacion} aria-live="polite">
-					{copiado === enlace ? 'Enlace copiado' : 'Copiar enlace'}
+					{copiado && copiado === enlace ? 'Enlace copiado' : 'Copiar enlace'}
 				</button>
 			</div>
-			{#if manual === enlace}
+			{#if manual && manual === enlace}
 				<label class="block text-sm">Selecciona y copia el enlace de la comparación
 					<input class="w-full border-b border-border py-2" readonly value={enlace} onfocus={e=>e.currentTarget.select()} onclick={e=>e.currentTarget.select()}/>
 				</label>
@@ -449,7 +455,7 @@
 		</div>
 	{#if activo}
 		<div class="row-start-2 space-y-3 border-t border-border pt-4" aria-live="polite">
-			<h2 class="section-title">{activo.nombre} <span class="text-sm text-ink-muted">{departamentos[depto]} · {activo.id}</span></h2>
+			<h2 class="section-title"><span class="inline-block" id={'municipio-' + activo.id}>{activo.nombre}</span> <span class="text-sm text-ink-muted">{departamentos[depto]} · {activo.id}</span></h2>
 			<p class="relato">{indicadores[tipo]} · <strong class="dato">{mostrar(base,tipo)}</strong>
 				{#if base !== null} · Puesto {1+valores.filter(n=>n!==null && n>base!).length} entre {valores.filter(n=>n!==null).length} con datos en Colombia.{/if}
 			</p>
@@ -472,16 +478,16 @@
 					{/each}
 				</div>
 				<p class="text-xs text-ink-muted">Contratos por sede de la entidad · <a class="underline" href="https://www.datos.gov.co/d/jbjy-vk9h">SECOP II, 2025 ↗</a></p>
-				<p class="relato">{otra.nombre}, {departamentos[otra.depto]} · <strong class="hallazgo">{mostrar(par,tipo)}</strong>.
+				<p class="relato"><span class="inline-block" id={'municipio-' + otra.id}>{otra.nombre}</span>, {departamentos[otra.depto]} · <strong class="hallazgo">{mostrar(par,tipo)}</strong>.
 					{#if par !== null && base !== null}{activo.nombre} {base===par ? 'registra el mismo valor' : 'registra '+diferencia(base-par)+(base>par?' más':' menos')}.{/if}
 				</p>
 			{/if}
 			<div class="flex flex-wrap items-center gap-x-6 text-sm font-semibold text-accent">
-				<a class="py-3" href={'/tu-ciudad/ficha/'+activo.id}>Ver ficha e historia ↗</a>
-				{#if otra}<a href={'/tu-ciudad/ficha/'+otra.id}>Ficha de {otra.nombre} ↗</a>{/if}
+				<a class="py-3" id={'ficha-' + activo.id} href={'/tu-ciudad/ficha/'+activo.id}>Ver ficha e historia de <span class="inline-block">{activo.nombre}</span> ↗</a>
+				{#if otra}<a id={'ficha-' + otra.id} href={'/tu-ciudad/ficha/'+otra.id}>Ficha de <span class="inline-block">{otra.nombre}</span> ↗</a>{/if}
 				{#each [activo,otra] as m}
 					{const ciudad = $derived(capitales.find(c=>c.codigoDane===m?.id))}
-					{#if ciudad}<a href={'/tu-ciudad/'+ciudad.slug}>Contratos recientes de {ciudad.nombre} ↗</a>{/if}
+					{#if ciudad}<a id={'contratos-' + ciudad.codigoDane} href={'/tu-ciudad/'+ciudad.slug}>Contratos recientes de <span class="inline-block">{ciudad.nombre}</span> ↗</a>{/if}
 				{/each}
 				<button class="min-h-11" onclick={comparar}>Comparar con…</button>
 				{#if cerca[0]}<button class="min-h-11" onclick={()=>{cambiarPar(cerca[0]);panel.scrollIntoView({block:'start'})}}>Población similar · {cerca[0].nombre}</button>{/if}
@@ -500,8 +506,8 @@
 </section>
 
 <style>
-	svg { max-height: 420px; }
-	dialog svg { max-height: 72dvh; }
+	svg, .reserva-mapa { max-height: 420px; }
+	dialog svg, dialog .reserva-mapa { max-height: 72dvh; }
 	@media (prefers-reduced-motion: no-preference) {
 		.municipal, .marca { transition: transform var(--duration-medium) var(--ease-smooth-out); }
 		.marca { animation: aparecer var(--duration-quick) var(--duration-fast) backwards; }
@@ -530,5 +536,5 @@
 	}
 	path.seleccion { fill: var(--color-accent); }
 	path.par { fill: var(--color-warn); }
-	@media (width < 48rem) { section > div svg { max-height: 302px; } }
+	@media (width < 48rem) { section > div :is(svg, .reserva-mapa) { max-height: 302px; } }
 </style>

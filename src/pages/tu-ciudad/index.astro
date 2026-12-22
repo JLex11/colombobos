@@ -2,10 +2,11 @@
 export const prerender = false;
 
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import TransicionDetalle from '../../components/ui/TransicionDetalle.astro';
 import AtlasMunicipal from '../../components/islands/AtlasMunicipal.svelte';
 import { municipios as directorio } from '../../lib/territorios';
 import { leerCorteMunicipal } from '../../lib/corteMunicipal';
-import { comparacionMunicipal } from '../../lib/comparacionMunicipal';
+import { comparacionMunicipal, indicadorCompartido } from '../../lib/comparacionMunicipal';
 
 const corte = await leerCorteMunicipal(Astro.locals);
 const par = comparacionMunicipal(Astro.url.searchParams,corte?.zonas ?? directorio);
@@ -18,12 +19,15 @@ const cambios = corte?.zonas.filter((m,i) => JSON.stringify(m) !== JSON.stringif
 ---
 
 <BaseLayout title={par?.titulo ?? 'Tu ciudad — Colombobos'} description={par?.descripcion} preview={preview}>
+	<TransicionDetalle />
 	<header class="intro">
 		<h1>¿Cómo va tu <span class="subrayado">municipio</span>?</h1>
 		<p class="entrada">Explora {directorio.length.toLocaleString('es-CO')} territorios y compara cuánto se presupuestó y cuánto se pagó en proyectos de inversión durante <strong class="dato">2025</strong>.</p>
 	</header>
 	<noscript><form method="get" action="/tu-ciudad/buscar"><input required name="q" type="search" aria-label="Buscar ciudad" placeholder="Nombre de ciudad" /><button class="action">Buscar ciudad</button></form></noscript>
-	<AtlasMunicipal client:visible cambios={cambios} />
+	<AtlasMunicipal client:visible cambios={cambios}
+		codigo={Astro.url.searchParams.get('municipio') ?? ''}
+		con={par?.segundo.id} indicadorInicial={indicadorCompartido(Astro.url.searchParams)} />
 	{corte && <p class="mt-4 text-sm text-ink-muted">Última consulta a las fuentes · {corte.consulta.slice(0,10)}</p>}
 	<details class="mt-6 text-sm text-ink-muted">
 		<summary class="vinculo py-3">Cómo leer el mapa y consultar las fuentes</summary>

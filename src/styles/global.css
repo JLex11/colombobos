@@ -70,6 +70,61 @@
 	font: 700 clamp(1.2rem, 4vw, 1.5625rem)/1.1 var(--font-display);
 	letter-spacing: -.05em;
 }
+.nav-trazo {
+	position: absolute;
+	inset-inline: 0;
+	top: calc(50% + .505em);
+	height: .29em;
+	background: var(--curva) center / 100% 100% no-repeat;
+}
+@media (forced-colors: active) {
+	body > header [aria-current] { text-decoration: underline; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	@view-transition { navigation: auto; }
+
+	/* El fondo se funde sin interpolar el alto ni el scroll de dos artículos distintos. */
+	::view-transition-group(root) { animation-duration: var(--duration-quick); }
+	body > header { view-transition-name: cabecera; }
+	body > nav { view-transition-name: barra-movil; }
+	.nav-trazo { view-transition-name: trazo; }
+
+	::view-transition-group(cabecera),
+	::view-transition-group(barra-movil),
+	::view-transition-new(cabecera),
+	::view-transition-new(barra-movil) { animation: none; }
+	::view-transition-old(cabecera),
+	::view-transition-old(barra-movil) { display: none; }
+
+	::view-transition-group(cabecera),
+	::view-transition-group(barra-movil) { z-index: 1; }
+	::view-transition-group(trazo) { z-index: 2; }
+	::view-transition-group(trazo),
+	::view-transition-group(titulo-detalle) {
+		animation-duration: var(--duration-fast);
+		animation-timing-function: var(--ease-smooth-out);
+	}
+
+	/* El título puede cambiar de renglón. Evitar dos textos legibles a la vez. */
+	::view-transition-old(titulo-detalle) { animation: salir 65ms ease-in both; }
+	::view-transition-new(titulo-detalle) { animation: entrar 75ms ease-out 50ms both; }
+	:root:active-view-transition-type(avanzar) { --recorrido: 14px; }
+	:root:active-view-transition-type(volver) { --recorrido: -14px; }
+	:root:active-view-transition-type(avanzar, volver)::view-transition-old(root) {
+		animation: retirar 75ms ease-in both;
+	}
+	:root:active-view-transition-type(avanzar, volver)::view-transition-new(root) {
+		animation: presentar 125ms ease-out 115ms both;
+	}
+	:root:active-view-transition-type(tarjeta)::view-transition-group(root) { animation-duration: 180ms; }
+	:root:active-view-transition-type(lenta)::view-transition-group(root) { animation-duration: 160ms; }
+	:root:active-view-transition-type(lenta)::view-transition-old(titulo-detalle) { display: none; }
+	@keyframes retirar { to { opacity: 0; translate: calc(-1 * var(--recorrido)); } }
+	@keyframes presentar { from { opacity: 0; translate: var(--recorrido); } }
+	@keyframes salir { to { opacity: 0; } }
+	@keyframes entrar { from { opacity: 0; } }
+}
 .eyebrow {
 	font-size: .75rem;
 	font-weight: 700;
@@ -131,6 +186,7 @@ main h1 {
 	background: var(--curva) center calc(50% + .76em) / 100% .36em no-repeat;
 }
 :focus-visible { outline: 3px solid #5286ff; outline-offset: 3px; }
+h1[tabindex="-1"]:focus { outline: none; }
 button:enabled, summary { cursor: pointer; }
 .track {
 	height: .625rem;

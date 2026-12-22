@@ -1,0 +1,78 @@
+---
+import capitales from '../../data/municipios.json';
+
+const ciudades = Astro.url.pathname.startsWith('/tu-ciudad')
+	? Object.fromEntries(capitales.map(m => [m.slug, m.codigoDane]))
+	: {};
+---
+<!-- La selección debe estar lista antes de la captura, incluso al volver desde caché. -->
+<script define:vars={{ ciudades }}>
+	const ruta = url => url.pathname.replace(/\/$/, '');
+	function municipios(url) {
+		const path = ruta(url);
+		if (path === '/tu-ciudad') return [url.searchParams.get('municipio'), url.searchParams.get('con')];
+		const ficha = path.match(/^\/tu-ciudad\/ficha\/(\d{5})$/);
+		return [ficha?.[1] ?? ciudades[path.split('/')[2]]];
+	}
+
+	function detalle(desde, hacia) {
+		const rutas = [ruta(desde), ruta(hacia)];
+		if (rutas.includes('/reformas')) {
+			const slug = rutas.find(path => /^\/reformas\/[^/]+$/.test(path));
+			if (slug && !desde.hash && !hacia.hash) return 'guia-' + slug.split('/')[2];
+		}
+		if (!rutas.every(path => path === '/tu-ciudad' || path.startsWith('/tu-ciudad/'))) return;
+		const destino = municipios(hacia);
+		const codigo = municipios(desde).find(id => id && destino.includes(id));
+		if (!codigo || rutas[0] === rutas[1]) return;
+		const id = 'municipio-' + codigo;
+		if ([desde, hacia].every(url => !url.hash || url.hash === '#atlas' || url.hash === '#' + id)) return id;
+	}
+
+	function visible(elemento) {
+		const caja = elemento?.getBoundingClientRect();
+		return caja?.height && caja.bottom > 0 && caja.top < innerHeight;
+	}
+
+	let restaurada = false;
+	addEventListener('pageshow', e => restaurada = e.persisted);
+	function conectar(evento, navegacion) {
+		if (!navegacion?.from?.url || !navegacion.entry?.url) return;
+		const desde = new URL(navegacion.from.url);
+		const hacia = new URL(navegacion.entry.url);
+		const entrada = evento.type === 'pagereveal';
+		const transicion = evento.viewTransition;
+		// En una restauración el reloj del documento conserva la antigüedad de la visita original.
+		const lenta = entrada && !restaurada && performance.now() > 1000;
+		if (lenta) transicion?.types?.add('lenta');
+		if (ruta(hacia) === '/tarjeta' && hacia.searchParams.has('dato')) {
+			if (!lenta) transicion?.types?.add('tarjeta');
+			return;
+		}
+		const id = detalle(desde, hacia);
+		if (!id) return;
+		const encabezado = document.getElementById(id);
+		const otraRuta = ruta(entrada ? desde : hacia);
+		const prefijo = otraRuta.startsWith('/tu-ciudad/ficha/') ? 'ficha-' : 'contratos-';
+		const enlace = id.startsWith('municipio-') && document.getElementById(prefijo + id.slice('municipio-'.length));
+		let titulo = encabezado;
+		if (!visible(titulo)) {
+			titulo = enlace && enlace.querySelector('span');
+			if (!titulo || !visible(titulo)) return;
+		}
+
+		if (entrada && document.activeElement === document.body) {
+			const foco = enlace && visible(enlace) ? enlace : titulo.querySelector('a') ?? titulo.closest('h1');
+			foco?.focus({ preventScroll: true });
+		}
+		if (!transicion || lenta) return;
+		const volver = navegacion.navigationType === 'traverse'
+			? navegacion.entry.index < navegacion.from.index
+			: ruta(hacia).split('/').length < ruta(desde).split('/').length;
+		transicion.types?.add(volver ? 'volver' : 'avanzar');
+		titulo.style.viewTransitionName = 'titulo-detalle';
+		transicion.finished.finally(() => titulo.style.removeProperty('view-transition-name'));
+	}
+	addEventListener('pageswap', e => conectar(e, e.activation));
+	addEventListener('pagereveal', e => conectar(e, window.navigation?.activation));
+</script>
