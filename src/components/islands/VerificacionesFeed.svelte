@@ -28,6 +28,7 @@
 	];
 
 	let temaActivo = $state<FiltroTema>('todos');
+	let todas = $state(false);
 	let items = $state<VerificacionCalculada[]>(verificaciones);
 	let origenDatos = $state<'snapshot' | 'kv'>('snapshot');
 
@@ -82,9 +83,9 @@
 	}
 
 	function clasesEtiqueta(tipo: TipoCalculoVerificacion): string {
-		if (tipo === 'ejecucion') return 'border-emerald-200 bg-emerald-50 text-ok';
-		if (tipo === 'pib') return 'border-slate-300 bg-slate-100 text-ink';
-		return 'border-amber-200 bg-amber-50 text-warn';
+		if (tipo === 'ejecucion') return 'text-ok';
+		if (tipo === 'pib') return 'text-ink';
+		return 'text-warn';
 	}
 
 	function posicionEscalaPib(valor: number, min: number, max: number): number {
@@ -106,17 +107,10 @@
 		(window as Window & { __ccUltimaVerificacion?: PayloadCargarVerificacion }).__ccUltimaVerificacion =
 			detail;
 
-		const detalles = document.getElementById('comprobador-detalles');
-		if (detalles instanceof HTMLDetailsElement) {
-			detalles.open = true;
-		}
-
 		window.dispatchEvent(new CustomEvent('cc:cargar-verificacion', { detail }));
-
 		const seccion = document.getElementById('comprobador-libre');
-		if (seccion) {
-			seccion.scrollIntoView({ behavior: 'smooth', block: 'start' });
-		}
+		seccion?.focus({ preventScroll: true });
+		seccion?.scrollIntoView({ block: 'start' });
 	}
 </script>
 
@@ -124,7 +118,7 @@
 	<div
 		role="group"
 		aria-label="Filtrar verificaciones por tema"
-		class="flex flex-wrap items-center gap-2"
+		class="segments items-center"
 	>
 		{#each filtros as filtro (filtro.id)}
 			{@const cantidad = conteoPorTema[filtro.id]}
@@ -132,20 +126,11 @@
 				{@const activo = temaActivo === filtro.id}
 				<button
 					type="button"
-					onclick={() => (temaActivo = filtro.id)}
+					onclick={() => { temaActivo = filtro.id; todas = false; }}
 					aria-pressed={activo}
-					class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors {activo
-						? 'border-ink bg-ink text-bg'
-						: 'border-border bg-bg text-ink-muted hover:border-ink/40 hover:text-ink'}"
+					class="gap-1.5"
 				>
-					<span>{filtro.etiqueta}</span>
-					<span
-						class="num rounded-full px-1.5 py-0.5 text-[10px] font-semibold {activo
-							? 'bg-bg/20 text-bg'
-							: 'bg-surface text-ink-subtle'}"
-					>
-						{cantidad}
-					</span>
+					{filtro.etiqueta} · {cantidad}
 				</button>
 			{/if}
 		{/each}
@@ -160,37 +145,32 @@
 		{/if}
 	</div>
 
-	<div class="grid gap-4 md:grid-cols-2">
-		{#each verificacionesFiltradas as card (card.id)}
+	<div class="grid items-start gap-x-10 gap-y-9 pt-3 md:grid-cols-2 xl:grid-cols-3">
+		{#each verificacionesFiltradas.slice(0, todas ? undefined : 3) as card (card.id)}
 			<article
-				class="anim-fade-in flex flex-col justify-between gap-4 rounded-2xl border border-border bg-bg p-5 transition-colors hover:border-ink/25"
+				class="anim-fade-in flex min-w-0 flex-col justify-between gap-5"
 			>
 				<div class="space-y-4">
 					<div class="flex flex-wrap items-center justify-between gap-2">
 						<div class="flex flex-wrap items-center gap-2">
 							<span
-								class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide {clasesEtiqueta(
+								class="text-sm font-semibold {clasesEtiqueta(
 									card.tipoCalculo,
 								)}"
 							>
 								{card.etiquetaOjo}
 							</span>
-							<span
-								class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-semibold {card.origen ===
-								'oficial'
-									? 'border-emerald-200 bg-emerald-50 text-ok'
-									: 'border-blue-200 bg-blue-50 text-accent'}"
-							>
-								{card.origen === 'oficial' ? 'Radar oficial' : 'Debate reciente'}
+							<span class="text-sm text-ink-muted">·
+								{card.origen === 'oficial' ? 'Dato oficial analizado' : 'Debate reciente'}
 							</span>
 						</div>
 						<span class="num text-[11px] font-medium text-ink-subtle">
-							{formatearFechaDiaMes(card.fechaPublicacion)}
+							{formatearFechaDiaMes(card.fechaCorte)}
 						</span>
 					</div>
 
 					<div class="space-y-1">
-						<h3 class="font-display text-lg font-semibold leading-snug text-ink">
+						<h3 class="font-display text-2xl font-semibold leading-snug text-ink">
 							{card.origen === 'noticia' ? `«${card.titular}»` : card.titular}
 						</h3>
 						<p class="text-xs text-ink-subtle">{card.dondeSono}</p>
@@ -198,7 +178,7 @@
 
 					{#if card.tipoCalculo === 'inflacion'}
 						<!-- Variante 1: Efecto inflación (titular → plata de hoy + barra dividida) -->
-						<div class="space-y-3 rounded-xl border border-border bg-surface p-3.5">
+						<div class="space-y-3">
 							<div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
 								<p class="text-xs text-ink-subtle">
 									En titulares
@@ -257,7 +237,7 @@
 						{@const pagado = Math.min(100, Math.max(0, card.pagadoPct ?? 0))}
 						{@const comprometido = Math.min(100, Math.max(pagado, card.comprometidoPct ?? pagado))}
 						{@const mostrarMarcaContratado = comprometido < 100 && comprometido > pagado}
-						<div class="space-y-3 rounded-xl border border-border bg-surface p-3.5">
+						<div class="space-y-3">
 							<div class="flex flex-wrap items-baseline justify-between gap-2">
 								<p class="num text-lg font-bold tracking-tight text-ink">
 									{card.cifraContextoLabel}
@@ -304,17 +284,17 @@
 						{@const antes = card.pibAntesPct ?? 0}
 						{@const antesAnio = card.pibAntesAnio ?? 2022}
 						{@const actual = card.pibActualPct ?? 0}
-						{@const pico = card.pibPicoPct ?? 61.4}
-						{@const picoAnio = card.pibPicoAnio ?? 2020}
+						{@const pico = card.pibPicoPct ?? Math.max(antes, actual)}
+						{@const picoAnio = card.pibPicoAnio ?? Number(card.fechaCorte.slice(0,4))}
 						{@const minEscala = Math.min(antes, actual, pico) - 1.2}
 						{@const maxEscala = Math.max(antes, actual, pico) + 1.2}
 						{@const posAntes = posicionEscalaPib(antes, minEscala, maxEscala)}
 						{@const posActual = posicionEscalaPib(actual, minEscala, maxEscala)}
 						{@const posPico = posicionEscalaPib(pico, minEscala, maxEscala)}
-						<div class="space-y-3 rounded-xl border border-border bg-surface p-3.5">
+						<div class="space-y-3">
 							<div class="flex flex-wrap items-baseline justify-between gap-2">
 								<p class="num text-lg font-bold tracking-tight text-ink">
-									Hoy: {card.cifraDiceLabel}
+									{card.fechaCorte.slice(0,4)}: {card.cifraDiceLabel}
 								</p>
 								<span
 									class="num inline-flex items-center rounded-full border border-slate-300 bg-bg px-2 py-0.5 text-[11px] font-semibold text-ink"
@@ -352,7 +332,7 @@
 										<p class="num font-semibold text-ink-muted">{formatPorcentaje(antes)}</p>
 									</div>
 									<div class="text-center">
-										<p class="text-accent">Hoy</p>
+										<p class="text-accent">{card.fechaCorte.slice(0,4)}</p>
 										<p class="num font-bold text-ink">{formatPorcentaje(actual)}</p>
 									</div>
 									<div class="text-right">
@@ -364,16 +344,17 @@
 						</div>
 					{/if}
 
-					<p class="text-sm leading-relaxed text-ink-muted">
-						{card.loQueNoTeCuentan}
-					</p>
+					<details>
+						<summary class="vinculo py-2 text-sm">¿Qué falta por contar?</summary>
+						<p class="relato">{card.loQueNoTeCuentan}</p>
+					</details>
 				</div>
 
 				<div class="space-y-3 border-t border-border pt-3.5">
 					<div class="flex flex-wrap items-center justify-between gap-2">
 						<a
 							href={card.enlaceTarjeta}
-							class="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-bg transition-colors hover:bg-ink/90"
+						class="inline-flex items-center gap-1.5 min-h-11 text-sm font-semibold text-accent hover:underline"
 						>
 							<svg
 								class="h-3.5 w-3.5"
@@ -396,9 +377,9 @@
 							<button
 								type="button"
 								onclick={() => ajustarEnComprobador(card)}
-								class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-ink/40 hover:bg-bg"
+								class="inline-flex cursor-pointer items-center gap-1 min-h-11 text-sm font-medium text-accent hover:underline"
 							>
-								<span>Ajustar en calculadora</span>
+								<span>Comprobar con mis cifras</span>
 								<svg
 									class="h-3.5 w-3.5 text-ink-subtle"
 									viewBox="0 0 24 24"
@@ -416,15 +397,15 @@
 						{:else if card.tipoCalculo === 'pib'}
 							<a
 								href="#serie-historica"
-								class="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-ink/40 hover:bg-bg"
+								class="inline-flex items-center gap-1 min-h-11 text-sm font-medium text-accent hover:underline"
 							>
-								<span>Ver serie 2010–2026</span>
+								<span>Ver serie anual</span>
 								<span aria-hidden="true" class="text-ink-subtle">↓</span>
 							</a>
 						{:else}
 							<a
 								href="/"
-								class="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-ink/40 hover:bg-bg"
+								class="inline-flex items-center gap-1 min-h-11 text-sm font-medium text-accent hover:underline"
 							>
 								<span>Ver en inicio</span>
 								<span aria-hidden="true" class="text-ink-subtle">→</span>
@@ -447,4 +428,9 @@
 			</article>
 		{/each}
 	</div>
+	{#if verificacionesFiltradas.length > 3}
+		<button class="vinculo min-h-11" aria-expanded={todas} onclick={() => todas = !todas}>
+			{todas ? 'Mostrar solo tres' : 'Ver ' + (verificacionesFiltradas.length - 3) + ' más ↓'}
+		</button>
+	{/if}
 </div>

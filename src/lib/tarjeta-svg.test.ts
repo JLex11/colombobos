@@ -1,4 +1,9 @@
 import { describe, expect, test } from 'bun:test';
+import { parseVerificaciones } from './schemas';
+import { calcularVerificacionCard } from './verificaciones';
+import { respaldo, verificacionesPara } from './cifras';
+import { formatFechaCorte } from './format';
+const verificaciones=verificacionesPara(respaldo);
 import {
 	construirPayloadPersonalizado,
 	construirPayloadTarjeta,
@@ -13,6 +18,42 @@ import {
 	TARJETAS_PRESET,
 	tieneParamsPersonalizados,
 } from './tarjeta-svg';
+
+test('conserva la fuente de cada verificación y descarta la atribución al modificar el enlace', () => {
+	for (const v of parseVerificaciones(verificaciones)) {
+		const enlace = new URL(calcularVerificacionCard(v).enlaceTarjeta, 'https://colombobos.co');
+		const params = Object.fromEntries(enlace.searchParams);
+		const tarjeta = construirPayloadPersonalizado(params);
+		expect(tarjeta.fuente).toBe(v.fuente);
+		expect(tarjeta.fechaCorte).toBe(formatFechaCorte(v.fechaCorte));
+		if (v.tipoCalculo !== 'inflacion') expect(tarjeta.contexto).not.toContain('cambio real');
+		expect(construirPayloadPersonalizado({ ...params, real: '99%' }).fuente).toBe(TARJETA_FUENTE_PERSONALIZADA);
+	}
+});
+
+test('compara los dos años oficiales sin inferir una equivalencia doméstica', () => {
+	const dato = 'deuda-publica';
+	const resultado = construirPayloadTarjeta({dato, deuda: '2025', comparar: '2020', ingreso: 8000000});
+	expect(resultado.titulo).toContain('2025');
+	expect(resultado.cifraComparada).toContain('60,5%');
+	expect(resultado.brechaLabel).toContain('2,4 pp');
+	expect(resultado.modoCasaLabel).toBeUndefined();
+	for (const comparar of ['2026','1999','', '2010.5']) {
+		expect(construirPayloadTarjeta({dato, deuda: '2026', comparar})).toEqual(construirPayloadTarjeta({dato}));
+	}
+});
+
+test('solo usa ingresos explícitos válidos en tarjetas', () => {
+	const dato = 'deficit-fiscal';
+	expect(construirPayloadTarjeta({dato, ingreso: '8000000'}).modoCasaLabel).toContain('$3.115.593');
+	expect(construirPayloadTarjeta({dato: 'inflacion-presupuesto'}).modoCasaLabel).toContain('−$130.701');
+	expect(construirPayloadPersonalizado({nominal:'8,4%', real:'1,2%', ipc:'7.11'}).modoCasaLabel).toContain('$48.175');
+	expect(construirPayloadPersonalizado({nominal:'8,4%', real:'1,2%', ipc:'-100'}).modoCasaLabel).toContain('$48.000');
+	expect(construirPayloadTarjeta({dato, ingreso: 8000000, incluirCasa: false}).modoCasaLabel).toBeUndefined();
+	for (const ingreso of ['Infinity','-1','500001','20500000']) {
+		expect(construirPayloadTarjeta({dato, ingreso})).toEqual(construirPayloadTarjeta({dato}));
+	}
+});
 
 describe('construirTarjetaSvg — dimensiones', () => {
 	test('genera 1080x1080 para formato 1:1', () => {
@@ -58,8 +99,8 @@ describe('construirTarjetaSvg — temas', () => {
 		const svg = construirTarjetaSvg(
 			construirPayloadTarjeta({ dato: 'ejecucion-pgn', formato: '1:1', tema: 'oscuro' }),
 		);
-		expect(svg).toContain('fill="#0F172A"');
-		expect(svg).toContain('fill="#1E293B"');
+		expect(svg).toContain('fill="#102052"');
+		expect(svg).toContain('fill="#1B3069"');
 		expect(svg).toContain('fill="#FFFFFF"');
 		expect(svg).toContain('stroke="#334155"');
 	});
@@ -87,11 +128,11 @@ describe('construirTarjetaSvg — integridad auditable obligatoria', () => {
 		const sinCasa = construirTarjetaSvg(
 			construirPayloadTarjeta({ dato: 'deficit-fiscal', incluirCasa: false }),
 		);
-		expect(conCasa).toContain('MODO CASA');
-		expect(sinCasa).not.toContain('MODO CASA');
+		expect(conCasa).toContain('EJEMPLO CON UN INGRESO MENSUAL');
+		expect(sinCasa).not.toContain('EJEMPLO CON UN INGRESO MENSUAL');
 		expect(sinCasa).toContain('Colombobos');
 		expect(sinCasa).toContain('Fuente:');
-		expect(sinCasa).toContain('Corte: Dic 2026');
+		expect(sinCasa).toContain('Corte: Dic 2025');
 	});
 });
 
@@ -131,7 +172,7 @@ describe('escapado XML y seguridad', () => {
 	});
 });
 
-describe('TARJETAS_PRESET — catálogo unificado Dic 2026', () => {
+describe('TARJETAS_PRESET — cortes por indicador', () => {
 	test('contiene los 5 presets con las cifras base unificadas', () => {
 		const ids = TARJETAS_PRESET.map((p) => p.id);
 		expect(ids).toEqual([
@@ -143,13 +184,13 @@ describe('TARJETAS_PRESET — catálogo unificado Dic 2026', () => {
 		]);
 
 		const byId = Object.fromEntries(TARJETAS_PRESET.map((p) => [p.id, p]));
-		expect(byId['inflacion-presupuesto'].cifraPrincipal).toBe('+8,4%');
-		expect(byId['inflacion-presupuesto'].cifraComparada).toBe('+1,2%');
-		expect(byId['inflacion-presupuesto'].brechaLabel).toContain('−7,2 pp');
-		expect(byId['deficit-fiscal'].cifraPrincipal).toBe('−5,1% del PIB');
-		expect(byId['deuda-publica'].cifraPrincipal).toBe('58,4% del PIB');
-		expect(byId['ejecucion-pgn'].cifraPrincipal).toBe('68,2% ya pagado');
-		expect(byId['recaudo-dian'].cifraPrincipal).toBe('$264,5 billones');
+		expect(byId['inflacion-presupuesto'].cifraPrincipal).toBe('+3,14%');
+		expect(byId['inflacion-presupuesto'].cifraComparada).toBe('−3,27%');
+		expect(byId['inflacion-presupuesto'].brechaLabel).toContain('−6,4 pp');
+		expect(byId['deficit-fiscal'].cifraPrincipal).toBe('−6,4% del PIB');
+		expect(byId['deuda-publica'].cifraPrincipal).toBe('62,9% del PIB');
+		expect(byId['ejecucion-pgn'].cifraPrincipal).toBe('78,3% ya pagado');
+		expect(byId['recaudo-dian'].cifraPrincipal).toBe('$261,8 billones');
 	});
 
 	test('envolverTexto respeta maxLineas y corta palabras largas', () => {
@@ -181,7 +222,7 @@ describe('construirPayloadPersonalizado — loop /sin-cuento → /tarjeta', () =
 		});
 
 		expect(payload.id).toBe(TARJETA_PERSONALIZADA_ID);
-		expect(payload.badge).toBe('OJO AL DATO');
+		expect(payload.badge).toBe('SIMULACIÓN');
 		expect(payload.tonoBadge).toBe('warn');
 		expect(payload.titulo).toBe('Presupuesto educación 2026');
 		expect(payload.cifraPrincipal).toBe('+1,2%');
@@ -210,7 +251,9 @@ describe('construirPayloadPersonalizado — loop /sin-cuento → /tarjeta', () =
 		expect(payload.modoCasaLabel).toBeUndefined();
 	});
 
-	test('siempre mantiene Colombobos, fuente oficial Fisher y corte Dic 2026 en los tres formatos', () => {
+	test('identifica las simulaciones sin atribuir cifras personales a entidades oficiales', () => {
+		expect(TARJETA_FUENTE_PERSONALIZADA).toContain('Simulación');
+		expect(TARJETA_CORTE_PERSONALIZADA).toBe('Sin corte oficial');
 		for (const formato of ['1:1', '9:16', '16:9'] as const) {
 			const svg = construirTarjetaSvg(
 				construirPayloadPersonalizado({

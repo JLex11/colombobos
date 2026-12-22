@@ -2,116 +2,42 @@
 	import { variacionRealPct } from '../../lib/calculo';
 	import { formatCOP, formatPorcentaje, formatPP } from '../../lib/format';
 	import { crearNumeroAnimado } from '../../lib/tween.svelte';
+	import IngresoHogar from './IngresoHogar.svelte';
+	import BarraAjustable from './BarraAjustable.svelte';
 
-	type LenteId = 'nominal' | 'real' | 'pib' | 'percapita' | 'pagado';
+	type LenteId = 'nominal' | 'real' | 'percapita' | 'pagado';
 
-	interface Afirmacion {
-		id: string;
-		etiqueta: string;
-		nominalPct: number;
-		inflacionPct: number;
-		montoRefLabel: string;
-		pibAntesPct: number;
-		pibActualPct: number;
-		pibDeltaPP: number;
-		perCapitaLabel: string;
-		perCapitaVariacionPct: number;
-		apropiadoPct: number;
-		comprometidoPct: number;
-		pagadoPct: number;
-		fuenteLabel: string;
-	}
-
-	const INFLACION_BASE_2026 = 7.11;
-	const POBLACION_2026_MILLONES = 53.1;
-
-	const afirmaciones: Afirmacion[] = [
-		{
-			id: 'presupuesto',
-			etiqueta: 'El presupuesto subió +8,4% este año',
-			nominalPct: 8.4,
-			inflacionPct: INFLACION_BASE_2026,
-			montoRefLabel: '$543,2 billones',
-			pibAntesPct: 28.9,
-			pibActualPct: 28.5,
-			pibDeltaPP: -0.4,
-			perCapitaLabel: '$10.230.000/hab.',
-			perCapitaVariacionPct: 0.3,
-			apropiadoPct: 100.0,
-			comprometidoPct: 81.0,
-			pagadoPct: 68.2,
-			fuenteLabel: 'MinHacienda PGN · DANE IPC · BanRep',
-		},
-		{
-			id: 'educacion',
-			etiqueta: 'Destinamos $78,8 billones a educación',
-			nominalPct: 11.2,
-			inflacionPct: INFLACION_BASE_2026,
-			montoRefLabel: '$78,8 billones',
-			pibAntesPct: 4.0,
-			pibActualPct: 4.1,
-			pibDeltaPP: 0.1,
-			perCapitaLabel: '$1.484.000/hab.',
-			perCapitaVariacionPct: 2.9,
-			apropiadoPct: 100.0,
-			comprometidoPct: 84.5,
-			pagadoPct: 72.4,
-			fuenteLabel: 'MinHacienda PGN (5phs-yqfw) · PTE',
-		},
-		{
-			id: 'deuda',
-			etiqueta: 'Recibimos la deuda más alta jamás vista',
-			nominalPct: 7.7,
-			inflacionPct: INFLACION_BASE_2026,
-			montoRefLabel: '58,4% del PIB',
-			pibAntesPct: 54.2,
-			pibActualPct: 58.4,
-			pibDeltaPP: 4.2,
-			perCapitaLabel: '$18.800.000/hab.',
-			perCapitaVariacionPct: -0.3,
-			apropiadoPct: 100.0,
-			comprometidoPct: 96.4,
-			pagadoPct: 94.1,
-			fuenteLabel: 'BanRep SUAMECA · Crédito Público',
-		},
-		{
-			id: 'region',
-			etiqueta: 'Invertimos $2,4 billones en infraestructura regional',
-			nominalPct: 6.5,
-			inflacionPct: INFLACION_BASE_2026,
-			montoRefLabel: '$2,4 billones',
-			pibAntesPct: 0.22,
-			pibActualPct: 0.13,
-			pibDeltaPP: -0.1,
-			perCapitaLabel: '$304.000/hab.',
-			perCapitaVariacionPct: -1.4,
-			apropiadoPct: 100.0,
-			comprometidoPct: 74.8,
-			pagadoPct: 59.3,
-			fuenteLabel: 'DNP TerriData · DANE Proyecciones',
-		},
-	];
+	import { calcularVerificacionCard } from '../../lib/verificaciones';
+	import { comparaciones, verificacionesPara, urlPGN, type Datos } from '../../lib/cifras';
+	import { formatFechaCorte } from '../../lib/format';
+	const {datos}: {datos:Datos} = $props();
+	const afirmaciones = $derived(comparaciones(datos).map(c=>({...c,perCapitaLabel:formatCOP(c.monto/datos.referencia.poblacion)})));
+	const corte = $derived(formatFechaCorte(datos.comparable.fecha));
 
 	const lentes: { id: LenteId; etiqueta: string; oficial: string }[] = [
-		{ id: 'nominal', etiqueta: 'Sin inflación', oficial: 'Nominal' },
-		{ id: 'real', etiqueta: 'A plata de hoy', oficial: 'Real (IPC)' },
-		{ id: 'pib', etiqueta: '% del PIB', oficial: 'Tamaño economía' },
+		{ id: 'nominal', etiqueta: 'Anunciado', oficial: 'Nominal' },
+		{ id: 'real', etiqueta: 'Inflación', oficial: 'Real (IPC)' },
 		{ id: 'percapita', etiqueta: 'Por persona', oficial: 'Per cápita' },
-		{ id: 'pagado', etiqueta: 'En papel vs. Ya pagado', oficial: 'Ejecución caja' },
+		{ id: 'pagado', etiqueta: 'Ejecución', oficial: 'Pagos' },
 	];
+	const preguntas = {
+		nominal: '¿Qué dijeron?', real: '¿Cuánto más puedes comprar?', pib: '¿Qué tanto pesa en la economía?',
+		percapita: '¿Cuánto toca por persona?', pagado: '¿Cuánto se ha pagado?',
+	};
+	const esVariacion = $derived(lenteActiva === 'nominal' || lenteActiva === 'real');
 
-	const presetsHogar = [
-		{ valor: 2_000_000, etiqueta: '$2M' },
-		{ valor: 4_000_000, etiqueta: '$4M' },
-		{ valor: 8_000_000, etiqueta: '$8M' },
-	] as const;
+	let escalaAmplia = $state(false);
+	const fueraDeEscala = $derived(nominalPct < -20 || nominalPct > 30 || inflacionPct > 30);
+	const amplia = $derived(escalaAmplia || fueraDeEscala);
+	const inicio = $derived(amplia ? -90 : -20);
+	const fin = $derived(amplia ? 300 : 30);
 
 	let claimId = $state('presupuesto');
 	let lenteActiva = $state<LenteId>('real');
 	let modoPersonalizado = $state(false);
 	let tituloPersonalizado = $state<string | null>(null);
-	let nominalInput = $state('8.4');
-	let inflacionInput = $state('7.11');
+	let nominalInput = $state(afirmaciones[0].nominalPct.toFixed(2));
+	let inflacionInput = $state(String(datos.referencia.ipc));
 	let baseHogar = $state(4_000_000);
 
 	interface PayloadCargarVerificacion {
@@ -126,7 +52,7 @@
 		tituloPersonalizado = detail.titulo;
 		nominalInput = String(detail.nominalPct);
 		inflacionInput = String(detail.inflacionPct);
-		lenteActiva = detail.lente;
+		lenteActiva = 'real';
 	}
 
 	$effect(() => {
@@ -168,34 +94,32 @@
 
 	const inflacionPct = $derived(
 		modoPersonalizado
-			? Math.max(-20, Math.min(150, parsearNumeroSeguro(inflacionInput, INFLACION_BASE_2026)))
+			? Math.max(-20, Math.min(150, parsearNumeroSeguro(inflacionInput, datos.referencia.ipc)))
 			: claimActual.inflacionPct,
 	);
 
+	const entradaValida = $derived(!modoPersonalizado || nominalInput.trim() !== '' && inflacionInput.trim() !== '' &&
+		Number(nominalInput) === nominalPct && Number(inflacionInput) === inflacionPct);
 	const realExacto = $derived(variacionRealPct(nominalPct, inflacionPct));
-	const realPct = $derived(Math.round(realExacto * 10) / 10);
-	const brechaPP = $derived(Math.round((realPct - nominalPct) * 10) / 10);
+	const realPct = $derived(Math.round(realExacto * 100) / 100);
+	const realVisible = $derived(Math.min(fin, Math.max(inicio, realPct)));
+	const brechaPP = $derived(realExacto - nominalPct);
 
 	const hogarNominal = $derived(Math.round(baseHogar * (nominalPct / 100)));
-	const hogarReal = $derived(Math.round(baseHogar * (realPct / 100)));
-	const hogarComidoInflacion = $derived(hogarNominal - hogarReal);
+	const hogarReal = $derived(Math.round(baseHogar * realExacto / 100));
+	const hogarComidoInflacion = $derived(Math.round(-brechaPP * baseHogar / 100));
+	const costo = $derived(100_000 * (1 + inflacionPct / 100));
+	const dinero = $derived(100_000 * (1 + nominalPct / 100));
+	const saldo = $derived(Math.round(dinero - costo));
 
-	const nominalAnim = crearNumeroAnimado(() => nominalPct, 340);
-	const realAnim = crearNumeroAnimado(() => realPct, 340);
-	const brechaAnim = crearNumeroAnimado(() => brechaPP, 340);
 	const hogarRealAnim = crearNumeroAnimado(() => hogarReal, 340);
 	const hogarNominalAnim = crearNumeroAnimado(() => hogarNominal, 340);
 	const hogarComidoAnim = crearNumeroAnimado(() => hogarComidoInflacion, 340);
-
-	const barraRealAncho = $derived.by(() => {
-		if (nominalPct <= 0 || realPct <= 0) return 0;
-		return Math.min(100, Math.max(4, Math.round((realPct / nominalPct) * 100)));
-	});
-
-	const barraInflacionAncho = $derived.by(() => {
-		if (nominalPct <= 0) return 0;
-		return Math.max(0, 100 - barraRealAncho);
-	});
+	const barras = $derived(
+		lenteActiva === 'percapita' ? [realPct, claimActual.perCapitaVariacionPct] : [nominalPct, realPct]);
+	const etiquetas = $derived(lenteActiva === 'percapita' ? ['Cambio real total', 'Cambio real por persona'] : ['Anunciado', 'Al descontar la inflación']);
+	const minimo = $derived(Math.min(0, ...barras));
+	const rango = $derived(Math.max(0, ...barras) - minimo || 1);
 
 	const tituloDato = $derived(
 		modoPersonalizado
@@ -205,51 +129,32 @@
 	);
 
 	const veredictoTexto = $derived.by(() => {
-		const nomFmt = formatPorcentaje(nominalPct, { conSigno: true });
-		const realFmt = formatPorcentaje(realPct, { conSigno: true });
-		const infFmt = formatPorcentaje(inflacionPct, { decimales: 2 });
-		const brechaFmt = formatPP(brechaPP);
-
-		if (lenteActiva === 'nominal') {
-			return `Sin descontar inflación, el dato marca ${nomFmt}. Pero los precios subieron ${infFmt} este año, así que mirar solo el número nominal infla cuánto creció de verdad.`;
-		}
-		if (lenteActiva === 'pib') {
-			if (modoPersonalizado) {
-				return `Con inflación de ${infFmt}, un alza nominal de ${nomFmt} equivale a ${realFmt} real (${brechaFmt}). Para saber si creció como % del PIB, hay que compararla con el crecimiento total de la economía.`;
-			}
-			const deltaFmt = formatPP(claimActual.pibDeltaPP);
-			if (claimId === 'deuda') {
-				return `Como % del PIB la deuda pasó de ${formatPorcentaje(claimActual.pibAntesPct)} (2022) a ${formatPorcentaje(claimActual.pibActualPct)} (Dic 2026): ${deltaFmt}, aunque sigue por debajo del pico de pandemia (61,4% en 2020).`;
-			}
-			return `Comparado con el tamaño de la economía (% del PIB), pasó de ${formatPorcentaje(claimActual.pibAntesPct)} a ${formatPorcentaje(claimActual.pibActualPct)} (${deltaFmt}).`;
-		}
 		if (lenteActiva === 'percapita') {
-			if (modoPersonalizado) {
-				return `Si divides ${realFmt} real entre una población que crece cerca de 0,9% anual (${formatPorcentaje(POBLACION_2026_MILLONES, { decimales: 1 }).replace('%', 'M')} hab.), la mejora por persona es todavía menor.`;
-			}
-			return `Dividido entre la población (${POBLACION_2026_MILLONES.toFixed(1).replace('.', ',')}M hab. DANE), equivale a ${claimActual.perCapitaLabel} con una variación real de ${formatPorcentaje(claimActual.perCapitaVariacionPct, { conSigno: true })} por persona.`;
+			return 'El presupuesto equivale a '+claimActual.perCapitaLabel+' por persona. Usamos las proyecciones del DANE de cada año.';
 		}
 		if (lenteActiva === 'pagado') {
-			if (modoPersonalizado) {
-				return `Antes de celebrar un alza de ${nomFmt}, revisa si está solo en el papel (apropiado), con contrato (comprometido) o ya pagado en caja. En el PGN nacional solo el 68,2% ya se pagó.`;
-			}
 			const rezago = Math.round((100 - claimActual.pagadoPct) * 10) / 10;
-			return `Del 100% anunciado en el papel, ${formatPorcentaje(claimActual.comprometidoPct)} tiene contrato y ${formatPorcentaje(claimActual.pagadoPct)} ya está pagado en caja (${formatPorcentaje(rezago)} sigue sin girar).`;
+			return `Del 100% anunciado en el papel, ${formatPorcentaje(claimActual.comprometidoPct)} está comprometido y ${formatPorcentaje(claimActual.pagadoPct)} ya está pagado en caja (${formatPorcentaje(rezago)} sigue sin girar).`;
 		}
-		if (realPct < 0) {
-			return `Aunque suene a subida (${nomFmt}), al descontar la inflación de ${infFmt} en realidad cayó ${realFmt} a plata de hoy (${brechaFmt} se los comió la inflación).`;
-		}
-		return `Sin inflación dice ${nomFmt}, pero a plata de hoy solo creció ${realFmt}: ${brechaFmt} se los comió la inflación (IPC ${infFmt}).`;
+		return '';
 	});
 
 	const enlaceTarjeta = $derived.by(() => {
+		if (!modoPersonalizado && claimId === 'presupuesto') {
+			return '/tarjeta?dato=inflacion-presupuesto&ingreso='+baseHogar;
+		}
+		if (!modoPersonalizado && claimId === 'educacion') {
+			const ficha = verificacionesPara(datos).find(v => v.id === 'educacion-real')!;
+			return calcularVerificacionCard(ficha).enlaceTarjeta + '&ingreso=' + baseHogar;
+		}
 		const datoCorto = `${tituloDato} → ${formatPorcentaje(realPct, { conSigno: true })} real (${formatPP(brechaPP)})`;
 		const params = new URLSearchParams({
-			dato: datoCorto,
+			dato: datoCorto, ingreso:String(baseHogar),
 			tema: 'claro',
-			nominal: formatPorcentaje(nominalPct, { conSigno: true }),
+			nominal: String(nominalPct).replace('.', ',') + '%',
+			ipc: String(inflacionPct),
 			real: formatPorcentaje(realPct, { conSigno: true }),
-			brecha: `${formatPP(brechaPP)} se los comió la inflación`,
+			brecha: `Diferencia de ${formatPP(brechaPP)} al ajustar por inflación`,
 		});
 		return `/tarjeta?${params.toString()}`;
 	});
@@ -257,26 +162,32 @@
 	function seleccionarAfirmacion(id: string) {
 		claimId = id;
 		modoPersonalizado = false;
+		escalaAmplia = false;
 		tituloPersonalizado = null;
 		const encontrada = afirmaciones.find((a) => a.id === id);
 		if (encontrada) {
-			nominalInput = String(encontrada.nominalPct);
+			nominalInput = encontrada.nominalPct.toFixed(2);
 			inflacionInput = String(encontrada.inflacionPct);
 		}
 	}
 
 	function alCambiarNominal(valor: string) {
+		tituloPersonalizado = null;
 		nominalInput = valor;
 		modoPersonalizado = true;
+		if (!esVariacion) lenteActiva = 'real';
 	}
 
 	function alCambiarInflacion(valor: string) {
+		tituloPersonalizado = null;
 		inflacionInput = valor;
 		modoPersonalizado = true;
+		if (!esVariacion) lenteActiva = 'real';
 	}
 
 	function restablecerEjemplo() {
 		modoPersonalizado = false;
+		escalaAmplia = false;
 		tituloPersonalizado = null;
 		nominalInput = String(claimActual.nominalPct);
 		inflacionInput = String(claimActual.inflacionPct);
@@ -285,234 +196,163 @@
 
 <section
 	aria-labelledby="comprobador-titulo"
-	class="rounded-2xl border border-border bg-bg p-5 sm:p-7"
+	class="grid gap-x-12 gap-y-4 lg:grid-cols-2"
 >
-	<!-- Encabezado y selector -->
-	<div class="flex flex-col gap-4 border-b border-border pb-5 lg:flex-row lg:items-end lg:justify-between">
-		<div class="space-y-1">
-			<h2 id="comprobador-titulo" class="font-display text-xl font-semibold text-ink sm:text-2xl">
-				¿Escuchaste un dato? Compruébalo
-			</h2>
-			<p class="text-sm text-ink-muted">
-				Elige una frase frecuente o escribe tu propio porcentaje para ver qué cambia al ajustar el lente.
-			</p>
+	<div class="min-w-0 space-y-3 sm:space-y-5">
+		<h2 id="comprobador-titulo" class="section-title">Comprueba una cifra</h2>
+		<div class="segments gap-x-4! text-sm!" role="group" aria-label="Forma de comparar">
+			{#each lentes as lente}
+				<button aria-pressed={lenteActiva === lente.id} disabled={modoPersonalizado && !['nominal', 'real'].includes(lente.id)} class="disabled:opacity-50" title={lente.oficial} onclick={() => lenteActiva = lente.id}>
+					{lente.etiqueta}
+				</button>
+			{/each}
 		</div>
-
-		<div class="flex w-full flex-col gap-2 sm:flex-row sm:items-end lg:w-auto">
-			<div class="flex-1 sm:w-80">
-				<label for="selector-afirmacion" class="mb-1 block text-xs font-medium text-ink-subtle">
-					Afirmación del debate público
-				</label>
+		<a class="vinculo text-sm" href="#deuda">Comparar deuda como % del PIB ↓</a>
+		<label for="selector-afirmacion" class="block text-sm text-ink-muted">Elige un presupuesto</label>
 				<select
 					id="selector-afirmacion"
 					value={claimId}
 					onchange={(e) => seleccionarAfirmacion((e.currentTarget as HTMLSelectElement).value)}
-					class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-accent focus:bg-bg focus:outline-none focus:ring-2 focus:ring-accent/20"
+					class="editable w-full"
 				>
 					{#each afirmaciones as a (a.id)}
 						<option value={a.id}>{a.etiqueta}</option>
 					{/each}
 				</select>
+		{#if esVariacion}
+			<div>
+				<label class="flex items-center justify-between">Variación anunciada
+					<span>
+					<input
+						id="input-nominal"
+						type="number"
+						step="0.01"
+						min="-90"
+						max="300"
+						value={nominalInput}
+						oninput={(e) => alCambiarNominal((e.currentTarget as HTMLInputElement).value)}
+						class="editable w-20 text-right"
+						placeholder="Cambio %"
+					/>%</span>
+				</label>
+				<BarraAjustable valor={nominalPct} min={inicio} max={fin} paso={0.1}
+					etiqueta="Ajustar variación anunciada" texto={formatPorcentaje(nominalPct)}
+					cambiar={n => { escalaAmplia = amplia; alCambiarNominal(String(n)); }} />
+				<label class="flex items-center justify-between">Inflación anual
+					<span>
+					<input
+						id="input-inflacion"
+						type="number"
+						step="0.01"
+						min="-20"
+						max="150"
+						value={inflacionInput}
+						oninput={(e) => alCambiarInflacion((e.currentTarget as HTMLInputElement).value)}
+						class="editable w-20 text-right"
+						placeholder="IPC anual"
+					/>%</span>
+				</label>
+				<BarraAjustable valor={inflacionPct} min={-20} max={amplia ? 150 : 30} paso={0.01} {inicio} {fin}
+					etiqueta="Ajustar inflación anual" texto={formatPorcentaje(inflacionPct, {decimales:2})}
+					cambiar={n => { escalaAmplia = amplia; alCambiarInflacion(String(n)); }} />
+				<div class="mt-1 flex justify-between gap-2 font-semibold">
+					Cambio real
+					<span class:alerta={realPct < 0} class:dato={realPct >= 0}>{formatPorcentaje(realPct, {conSigno:true})}</span>
+				</div>
+				<div class="relative mt-3 h-3 rounded-sm bg-border" aria-hidden="true">
+					<span class="absolute inset-y-0 rounded-sm" class:bg-alert={realPct < 0} class:bg-night={realPct >= 0}
+						style:left={(Math.min(0, realVisible) - inicio) / (fin - inicio) * 100 + '%'}
+						style:width={Math.abs(realVisible) / (fin - inicio) * 100 + '%'}></span>
+					<span class="absolute -inset-y-1 border-l border-ink" style:left={-inicio / (fin - inicio) * 100 + '%'}></span>
+				</div>
+				{#if realVisible !== realPct}<p class="mt-2 text-xs text-ink-muted">El cambio real queda fuera de la escala.</p>{/if}
+				<div class="flex items-center justify-between text-xs text-ink-muted">
+					<span>{inicio}%</span>
+					{#if fueraDeEscala}
+						<span class="py-3">Escala ampliada</span>
+					{:else}
+						<button class="vinculo min-h-11" onclick={() => escalaAmplia = !escalaAmplia}>{amplia ? 'Escala corta' : 'Ampliar escala'}</button>
+					{/if}
+					<span>{fin}%</span>
+				</div>
 			</div>
-		</div>
-	</div>
-
-	<!-- Input libre de cifra -->
-	<div class="mt-4 grid gap-3 rounded-xl border border-border bg-surface p-3.5 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-		<div>
-			<label for="input-nominal" class="mb-1 block text-xs font-medium text-ink-subtle">
-				Variación nominal que escuchaste (%)
-			</label>
-			<input
-				id="input-nominal"
-				type="number"
-				step="0.1"
-				min="-90"
-				max="300"
-				value={nominalInput}
-				oninput={(e) => alCambiarNominal((e.currentTarget as HTMLInputElement).value)}
-				class="num w-full rounded-lg border border-border bg-bg px-3 py-1.5 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
-				placeholder="Ej: 8.4"
-			/>
-		</div>
-		<div>
-			<label for="input-inflacion" class="mb-1 block text-xs font-medium text-ink-subtle">
-				Inflación anual IPC usada (%)
-			</label>
-			<input
-				id="input-inflacion"
-				type="number"
-				step="0.01"
-				min="-20"
-				max="150"
-				value={inflacionInput}
-				oninput={(e) => alCambiarInflacion((e.currentTarget as HTMLInputElement).value)}
-				class="num w-full rounded-lg border border-border bg-bg px-3 py-1.5 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
-				placeholder="7.11"
-			/>
-		</div>
-		<div class="flex items-center gap-2">
+		{/if}
+		<div class="flex flex-wrap items-center gap-x-2">
 			{#if modoPersonalizado}
+				<p class="text-sm text-ink-muted">Con tus dos cifras podemos calcular el cambio real. Para ver PIB, población y pagos, vuelve al ejemplo.</p>
 				<button
 					type="button"
 					onclick={restablecerEjemplo}
-					class="cursor-pointer whitespace-nowrap rounded-lg border border-border bg-bg px-3 py-1.5 text-xs font-semibold text-ink-muted transition-colors hover:border-ink-subtle hover:text-ink"
+					class="min-h-11 text-sm font-medium text-accent hover:underline"
 				>
 					Volver al ejemplo
 				</button>
 			{:else}
-				<span class="whitespace-nowrap rounded-lg border border-border bg-bg px-2.5 py-1.5 text-[11px] font-medium text-ink-subtle">
-					Dato de referencia
+				<span class="flex min-h-11 items-center text-sm text-ink-muted">
+					{corte} frente al mismo mes del año anterior
 				</span>
 			{/if}
 		</div>
 	</div>
-
-	<!-- Toggles de lente -->
-	<div
-		role="tablist"
-		aria-label="Lente de verificación"
-		class="mt-5 flex flex-wrap gap-2"
-	>
-		{#each lentes as lente (lente.id)}
-			{@const activa = lenteActiva === lente.id}
-			<button
-				type="button"
-				role="tab"
-				aria-selected={activa}
-				onclick={() => (lenteActiva = lente.id)}
-				class={`cursor-pointer rounded-lg border px-3.5 py-2 text-left text-xs font-semibold transition-colors sm:text-sm ${
-					activa
-						? 'border-accent bg-accent text-bg'
-						: 'border-border bg-bg text-ink-muted hover:border-ink-subtle hover:text-ink'
-				}`}
-			>
-				<span>{lente.etiqueta}</span>
-				<span
-					class={`ml-1.5 hidden text-[11px] font-normal sm:inline ${
-						activa ? 'text-blue-100' : 'text-ink-subtle'
-					}`}
-				>
-					({lente.oficial})
-				</span>
-			</button>
-		{/each}
-	</div>
-
-	<!-- Banner veredicto OJO AL DATO -->
-	<div
-		class="mt-5 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-start"
-		role="status"
-		aria-live="polite"
-	>
-		<span class="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border border-amber-200 bg-bg px-2.5 py-1 text-[11px] font-bold tracking-wide text-warn">
-			<svg
-				class="h-3.5 w-3.5"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2.2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				aria-hidden="true"
-			>
-				<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path>
-				<path d="M12 9v4"></path>
-				<path d="M12 17h.01"></path>
-			</svg>
-			OJO AL DATO
-		</span>
-		<p class="num text-sm leading-relaxed text-ink sm:text-[15px]">
-			{veredictoTexto}
+	{#if !entradaValida}
+		<p role="alert" class="self-center text-alert">
+			Escribe una variación entre −90 % y 300 % y una inflación entre −20 % y 150 %.
 		</p>
-	</div>
-
-	<!-- Comparativa principal: Sin inflación vs. A plata de hoy -->
-	<div class="mt-5 grid gap-4 md:grid-cols-3">
-		<div
-			class={`rounded-xl border p-4 transition-colors ${
-				lenteActiva === 'nominal'
-					? 'border-accent bg-blue-50/40'
-					: 'border-border bg-bg'
-			}`}
-		>
-			<p class="text-xs font-medium text-ink-subtle">
-				Sin inflación <span class="text-ink-subtle">(Nominal)</span>
-			</p>
-			<p class="num mt-1 font-display text-3xl font-bold tracking-tight text-ink">
-				{formatPorcentaje(nominalAnim.valor, { conSigno: true })}
-			</p>
-			<p class="mt-1 text-xs text-ink-muted">
-				El titular tal como suele anunciarse en pesos corrientes.
-			</p>
-		</div>
-
-		<div
-			class={`rounded-xl border p-4 transition-colors ${
-				lenteActiva === 'real'
-					? 'border-accent bg-blue-50/40'
-					: 'border-border bg-bg'
-			}`}
-		>
-			<p class="text-xs font-medium text-ink-subtle">
-				A plata de hoy <span class="text-ink-subtle">(Real IPC)</span>
-			</p>
-			<p
-				class={`num mt-1 font-display text-3xl font-bold tracking-tight ${
-					realPct < 0 ? 'text-alert' : 'text-accent'
-				}`}
-			>
-				{formatPorcentaje(realAnim.valor, { conSigno: true })}
-			</p>
-			<p class="mt-1 text-xs text-ink-muted">
-				Descontando la inflación anual de <span class="num font-medium text-ink">{formatPorcentaje(inflacionPct, { decimales: 2 })}</span>.
-			</p>
-		</div>
-
-		<div class="rounded-xl border border-amber-200/80 bg-surface p-4">
-			<p class="text-xs font-medium text-ink-subtle">Brecha por inflación</p>
-			<p class="num mt-1 font-display text-3xl font-bold tracking-tight text-warn">
-				{formatPP(brechaAnim.valor)}
-			</p>
-			<p class="mt-1 text-xs text-ink-muted">
-				se los comió la inflación
-			</p>
-		</div>
-	</div>
-
-	<!-- Barra visual proporcional cuando la variación nominal es positiva -->
-	{#if nominalPct > 0}
-		<div class="mt-4 space-y-1.5" aria-hidden="true">
-			<div class="flex h-3 w-full overflow-hidden rounded-full bg-surface ring-1 ring-border">
-				<div
-					class="anim-bar-smooth h-full bg-accent"
-					style={`width: ${barraRealAncho}%`}
-				></div>
-				<div
-					class="anim-bar-smooth h-full bg-amber-400"
-					style={`width: ${barraInflacionAncho}%`}
-				></div>
+	{:else}
+	<div class="min-w-0 space-y-3 sm:space-y-5 self-center" aria-live="polite">
+		<h3 class="text-xl font-semibold">{preguntas[lenteActiva]}</h3>
+		{#if tituloPersonalizado}<p class="font-semibold">{tituloPersonalizado}</p>{/if}
+		<p class="eyebrow">
+			{#if !modoPersonalizado && lenteActiva === 'pagado'}Ya pagado
+			{:else if !modoPersonalizado && lenteActiva === 'percapita'}Variación real por persona
+			{:else}{lenteActiva === 'nominal' ? 'Variación anunciada' : 'Variación real'}{/if}
+		</p>
+		<p class="font-display text-5xl font-bold tracking-tight text-accent sm:text-6xl">
+			{#if !modoPersonalizado && lenteActiva === 'pagado'}{formatPorcentaje(claimActual.pagadoPct)}
+			{:else if !modoPersonalizado && lenteActiva === 'percapita'}{formatPorcentaje(claimActual.perCapitaVariacionPct, { conSigno: true })}
+			{:else}{formatPorcentaje(lenteActiva === 'nominal' ? nominalPct : realPct, { decimales:2, conSigno: true })}{/if}
+		</p>
+		{#if esVariacion}
+			<p class="relato">Un cambio de <strong class="dato">{formatPorcentaje(nominalPct,{conSigno:true,decimales:2})}</strong> con una inflación del {formatPorcentaje(inflacionPct,{decimales:2})} significa que el poder de compra
+				<strong class={realPct < 0 ? 'alerta' : 'dato'}>{realPct === 0 ? 'se mantiene' : (realPct < 0 ? 'baja ' : 'sube ') + formatPorcentaje(Math.abs(realPct),{decimales:2})}</strong>.</p>
+		{:else}
+			<p class="relato">{veredictoTexto}</p>
+		{/if}
+		{#if esVariacion}
+			<section class="my-5 space-y-3 text-sm" aria-label="Ejemplo de compra">
+				<h3 class="text-base font-semibold">¿Y en una compra de $100.000?</h3>
+				{#each [costo,dinero] as valor,i}
+					<div>
+						<p class="mb-1 flex justify-between gap-2">{i ? 'Con el cambio tendrías' : 'La misma compra costaría'} <strong class="num">{formatCOP(valor)}</strong></p>
+						<div class="track" aria-hidden="true"><span class={i ? 'bg-accent' : 'bg-night'} style:width={valor / Math.max(costo,dinero) * 100+'%'}></span></div>
+					</div>
+				{/each}
+				<p class="text-base font-semibold" aria-live="polite"><span class={saldo < 0 ? 'alerta' : 'dato'}>{saldo < 0 ? 'Te faltarían' : saldo ? 'Te sobrarían' : 'La compra te alcanza justo'}{saldo ? ' '+formatCOP(Math.abs(saldo)) : ''}</span></p>
+			</section>
+			<details class="text-sm">
+				<summary class="vinculo py-2">Cómo sale la cuenta</summary>
+				{#if !modoPersonalizado}<p class="mt-2 break-words">Presupuesto del mismo mes · {formatCOP(claimActual.anterior)} → {formatCOP(claimActual.monto)}. El cálculo usa los montos completos.</p>{/if}
+				<p class="mt-2">Dividimos la diferencia por el nuevo costo para medir el cambio de poder de compra.</p>
+			</details>
+			<p class="text-sm text-ink-muted">Frente a lo anunciado · <strong class={brechaPP < 0 ? 'alerta' : 'hallazgo'}>{formatPP(brechaPP, {completo:true})}</strong></p>
+		{:else if lenteActiva !== 'pagado'}
+		{#each barras as valor, i}
+			<div class="space-y-2">
+				<p class="flex justify-between gap-2">
+					{etiquetas[i]}
+					<strong>{formatPorcentaje(valor, { decimales: 2, conSigno: true })}</strong>
+				</p>
+				<div class="track relative" aria-hidden="true">
+					<span class={i ? 'bg-accent' : 'bg-night'}
+						style:margin-left={(Math.min(0, valor) - minimo) / rango * 100 + '%'}
+						style:width={Math.abs(valor) / rango * 100 + '%'}></span>
+					{#if minimo < 0}<i class="absolute inset-y-0 border-l" style:left={-minimo / rango * 100 + '%'}></i>{/if}
+				</div>
 			</div>
-			<div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-subtle">
-				<span class="inline-flex items-center gap-1.5">
-					<span class="h-2 w-2 rounded-full bg-accent"></span>
-					<span class="num font-medium text-ink">
-						{realPct > 0 ? `${formatPorcentaje(realPct, { conSigno: true })} crecimiento real` : 'Sin ganancia real'}
-					</span>
-				</span>
-				<span class="inline-flex items-center gap-1.5">
-					<span class="h-2 w-2 rounded-full bg-amber-400"></span>
-					<span class="num font-medium text-warn">
-						{formatPP(brechaPP)} se los comió la inflación
-					</span>
-				</span>
-			</div>
-		</div>
-	{/if}
-
-	<!-- Detalle extra según lente secundaria -->
-	{#if lenteActiva === 'pagado' && !modoPersonalizado}
-		<div class="mt-4 rounded-xl border border-border bg-surface p-4">
+		{/each}
+		<p class="text-sm font-semibold text-ink-muted">Diferencia · <strong class="hallazgo">{formatPP(barras[1] - barras[0], {completo:true, decimales: 2})}</strong></p>
+		{:else}
+		<div class="mt-8">
 			<div class="mb-2 flex items-center justify-between text-xs font-medium text-ink-muted">
 				<span>Ejecución de la cifra ({claimActual.montoRefLabel})</span>
 				<span class="num font-semibold text-ok">{formatPorcentaje(claimActual.pagadoPct)} ya pagado</span>
@@ -539,53 +379,28 @@
 				</div>
 			</div>
 		</div>
-	{/if}
-
-	<!-- Equivalencia Modo Casa -->
-	<div class="mt-5 rounded-xl border border-border bg-surface p-4">
-		<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-			<div>
-				<p class="font-display text-sm font-semibold text-ink">
-					Modo Casa — ¿cómo se siente en tu bolsillo?
-				</p>
-				<p class="text-xs text-ink-subtle">
-					Traduce {formatPorcentaje(nominalPct, { conSigno: true })} nominal vs. {formatPorcentaje(realPct, { conSigno: true })} real sobre un hogar de:
-				</p>
-			</div>
-			<div class="flex items-center gap-1.5" role="group" aria-label="Base de ingreso mensual para Modo Casa">
-				{#each presetsHogar as preset (preset.valor)}
-					{@const activo = baseHogar === preset.valor}
-					<button
-						type="button"
-						aria-pressed={activo}
-						onclick={() => (baseHogar = preset.valor)}
-						class={`num cursor-pointer rounded-lg border px-3 py-1 text-xs font-semibold transition-colors ${
-							activo
-								? 'border-accent bg-accent text-bg'
-								: 'border-border bg-bg text-ink-muted hover:border-ink-subtle hover:text-ink'
-						}`}
-					>
-						{preset.etiqueta}
-					</button>
-				{/each}
-			</div>
-		</div>
-
-		<div class="mt-3 grid gap-3 sm:grid-cols-3">
-			<div class="rounded-lg border border-border bg-bg px-3.5 py-2.5">
-				<span class="block text-[11px] text-ink-subtle">Aumento real</span>
+		{/if}
+	</div>
+	<div class="lg:col-span-2">
+	{#if esVariacion}
+	<div class="mt-10">
+		<h3 class="font-display text-lg font-semibold">¿Y si tu ingreso cambiara en la misma proporción?</h3>
+		<div class="mt-3"><IngresoHogar bind:ingreso={baseHogar} /></div>
+		<div class="mt-3 grid sm:gap-3 sm:grid-cols-3">
+			<div class="flex items-center justify-between gap-3 py-2 sm:block">
+				<span class="block text-sm text-ink-muted">Cambio real</span>
 				<span class={`num font-display text-lg font-bold ${hogarReal < 0 ? 'text-alert' : 'text-ok'}`}>
 					{formatCOP(hogarRealAnim.valor)}
 				</span>
 			</div>
-			<div class="rounded-lg border border-border bg-bg px-3.5 py-2.5">
-				<span class="block text-[11px] text-ink-subtle">Aumento nominal anunciado</span>
+			<div class="flex items-center justify-between gap-3 py-2 sm:block">
+				<span class="block text-sm text-ink-muted">Cambio antes de inflación</span>
 				<span class="num font-display text-lg font-bold text-ink">
 					{formatCOP(hogarNominalAnim.valor)}
 				</span>
 			</div>
-			<div class="rounded-lg border border-border bg-bg px-3.5 py-2.5">
-				<span class="block text-[11px] text-ink-subtle">Lo que se comió la inflación</span>
+			<div class="flex items-center justify-between gap-3 py-2 sm:block">
+				<span class="block text-sm text-ink-muted">Diferencia por inflación</span>
 				<span class="num font-display text-lg font-bold text-warn">
 					{formatCOP(hogarComidoAnim.valor)}
 				</span>
@@ -593,15 +408,18 @@
 		</div>
 	</div>
 
-	<!-- Pie auditable + enlace a tarjeta compartible -->
+	{/if}
+	<!-- Fuente y enlace -->
 	<div class="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
 		<p class="text-xs text-ink-subtle">
-			Fórmula Fisher: <code class="rounded bg-surface px-1.5 py-0.5 text-[11px] text-ink-muted">((1 + nom) / (1 + IPC) − 1) × 100</code>
+			{#if esVariacion}<a class="vinculo" href="/metodologia#fisher">Cómo descontamos la inflación</a>{/if}
 			<span class="mx-1 text-border">·</span>
-			<span>{modoPersonalizado ? 'Simulación con cifras ingresadas por ti' : claimActual.fuenteLabel}</span>
+			{#if modoPersonalizado}Simulación personal{:else}<a class="vinculo" href={urlPGN}>PGN ↗</a> · <a class="vinculo" href={datos.referencia.urlIpc}>DANE ↗</a> · {corte}{/if}
+			<a href="/metodologia" class="text-accent underline">Ver fuentes</a>
 		</p>
 
-		<a
+			{#if esVariacion}
+			<a
 			href={enlaceTarjeta}
 			class="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-bg transition-colors hover:bg-blue-800 sm:text-sm"
 		>
@@ -621,7 +439,16 @@
 				<path d="m8.59 13.51 6.83 3.98"></path>
 				<path d="m15.41 6.51-6.82 3.98"></path>
 			</svg>
-			Armar tarjeta para WhatsApp
+			Compartir ajuste por inflación
 		</a>
+		{:else}
+			<a class="vinculo" href={'/tarjeta?dato=' + (claimActual.id === 'deuda' ? 'deuda-publica' : 'ejecucion-pgn')}>Ver tarjeta de referencia →</a>
+		{/if}
 	</div>
+	</div>
+	{/if}
 </section>
+
+<style>
+	input, select { min-height: 44px; background: white; font-size: 1rem; }
+</style>

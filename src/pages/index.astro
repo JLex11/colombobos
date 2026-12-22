@@ -1,515 +1,173 @@
 ---
-export const prerender = true;
+export const prerender = false;
+import { leerCifras } from '../lib/actualizar';
+import { macroPara, serie } from '../lib/cifras';
+const datos = await leerCifras(Astro.locals);
 
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Glosario from '../components/ui/Glosario.astro';
 import FuentePie from '../components/ui/FuentePie.astro';
 import ModoCasaToggle from '../components/islands/ModoCasaToggle.svelte';
 import FlujoGastoToggle from '../components/islands/FlujoGastoToggle.svelte';
-import macroRaw from '../data/macro.json';
-import seriesRaw from '../data/series.json';
-import { parseMacroSnapshot, parseSeriesHistoricas } from '../lib/schemas';
-import { formatBillones, formatPorcentaje, formatPP } from '../lib/format';
+import Deuda from '../components/ui/Deuda.astro';
+import Tendencias from '../components/ui/Tendencias.astro';
+import RecorridoPresupuesto from '../components/islands/RecorridoPresupuesto.svelte';
+import { formatCOP, formatBillones, formatPorcentaje, formatFechaCorte } from '../lib/format';
 
-const macro = parseMacroSnapshot(macroRaw);
-const serie = parseSeriesHistoricas(seriesRaw);
-const { deficitFiscal, deudaPublica, ejecucionPGN, recaudoDIAN, flujoGasto } = macro;
-
-// Sparkline SVG estática (0 KB JS) de deuda pública % del PIB (2010–2026)
-const sparkW = 320;
-const sparkH = 68;
-const sparkPadX = 10;
-const sparkPadTop = 20;
-const sparkPadBottom = 8;
-const sparkPlotW = sparkW - sparkPadX * 2;
-const sparkPlotH = sparkH - sparkPadTop - sparkPadBottom;
-const deudaValores = serie.puntos.map((p) => p.deudaPctPib);
-const sparkMin = Math.floor(Math.min(...deudaValores) - 2);
-const sparkMax = Math.ceil(Math.max(...deudaValores) + 2);
-const sparkX = (idx: number) =>
-	sparkPadX + (idx / Math.max(1, serie.puntos.length - 1)) * sparkPlotW;
-const sparkY = (val: number) =>
-	sparkPadTop + (1 - (val - sparkMin) / Math.max(1, sparkMax - sparkMin)) * sparkPlotH;
-const sparkCoords = serie.puntos.map((p, idx) => ({
-	...p,
-	x: Number(sparkX(idx).toFixed(1)),
-	y: Number(sparkY(p.deudaPctPib).toFixed(1)),
-}));
-const sparkLinePoints = sparkCoords.map((p) => `${p.x},${p.y}`).join(' ');
-const sparkAreaPath = [
-	`M ${sparkCoords[0].x},${sparkH - sparkPadBottom}`,
-	...sparkCoords.map((p) => `L ${p.x},${p.y}`),
-	`L ${sparkCoords[sparkCoords.length - 1].x},${sparkH - sparkPadBottom}`,
-	'Z',
-].join(' ');
-const sparkPico = sparkCoords.reduce((max, p) => (p.deudaPctPib > max.deudaPctPib ? p : max), sparkCoords[0]);
-const sparkInicio = sparkCoords[0];
-const sparkFin = sparkCoords[sparkCoords.length - 1];
-
-const accesosRapidos = [
+const { deficitFiscal, ejecucionPGN, recaudoDIAN, flujoGasto } = macroPara(datos);
+const cuentas = [
 	{
-		href: '/sin-cuento',
-		badge: 'OJO AL DATO',
-		badgeClass: 'bg-amber-50 text-warn border-amber-200',
-		titulo: 'Lo que no te dicen',
-		descripcion: 'Comprueba una cifra en vivo: sin inflación vs. a plata de hoy, y los 5 trucos más usados.',
+		titulo: 'Balance del GNC · cierre preliminar', cifra: formatPorcentaje(deficitFiscal.valor) + ' del PIB', dato: deficitFiscal,
+		comparacion: [
+			['Ingresos', formatPorcentaje(deficitFiscal.ingresosPctPib), 100 * deficitFiscal.ingresosPctPib / deficitFiscal.gastosPctPib],
+			['Gastos', formatPorcentaje(deficitFiscal.gastosPctPib), 100],
+		],
+		pregunta: '¿Por qué hay déficit?',
 	},
 	{
-		href: '/reformas',
-		badge: 'LEY EN TRÁMITE · SIN SESGO',
-		badgeClass: 'bg-surface text-ink-muted border-border',
-		titulo: '¿Qué cambia con esta ley?',
-		descripcion: 'Reformas explicadas en lenguaje claro con lo que defienden y lo que critican cada lado.',
+		titulo: 'Presupuesto pagado', cifra: formatPorcentaje(ejecucionPGN.pagadoPct), dato: ejecucionPGN,
+		comparacion: [
+			['Pagado', formatPorcentaje(ejecucionPGN.pagadoPct), ejecucionPGN.pagadoPct],
+			['Con contrato', formatPorcentaje(ejecucionPGN.comprometidoPct), ejecucionPGN.comprometidoPct],
+		],
+		pregunta: '¿Contratar es lo mismo que pagar?',
 	},
 	{
-		href: '/tu-ciudad',
-		badge: 'TERRITORIO',
-		badgeClass: 'bg-surface text-ink-muted border-border',
-		titulo: '¿Y en mi municipio qué?',
-		descripcion: 'Plata propia vs. plata de Bogotá, obras atrasadas y los contratos más grandes.',
+		titulo: 'Recaudo bruto · meta anual', cifra: formatPorcentaje(recaudoDIAN.cumplimientoPct), dato: recaudoDIAN,
+		comparacion: [
+			['Recaudo', formatBillones(recaudoDIAN.valor), recaudoDIAN.cumplimientoPct],
+			['Meta', formatBillones(recaudoDIAN.metaBillones), 100],
+		],
+		pregunta: '¿Cómo se mide el recaudo?',
 	},
-	{
-		href: '/tarjeta',
-		badge: 'WHATSAPP',
-		badgeClass: 'bg-blue-50 text-accent border-blue-200',
-		titulo: 'Arma tu tarjeta',
-		descripcion: 'Genera una imagen limpia con fuente oficial y fecha de corte que no se puede recortar.',
-	},
-] as const;
+];
+const mes = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 ---
 
-<BaseLayout
-	title="Colombobos — ¿Cómo va la caja del país?"
-	description="Déficit fiscal, deuda pública, ejecución del PGN y recaudo DIAN explicados en español claro con cifras oficiales verificables."
->
-	<!-- Hero: Tu bolsillo -->
-	<section class="space-y-5">
-		<div class="max-w-3xl space-y-2.5">
-			<p class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent">
-				<span>Tu bolsillo</span>
-				<span aria-hidden="true" class="text-border">·</span>
-				<span class="num font-medium normal-case tracking-normal text-ink-subtle">
-					Corte Dic 2026
-				</span>
-			</p>
-			<h1 class="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl lg:text-[2.65rem] lg:leading-[1.1]">
-				¿Cómo va la caja del país?
-			</h1>
-			<p class="text-base text-ink-muted sm:text-lg">
-				Sin rodeos ni jerga de ministro: si la plata alcanza, cuánto se va en intereses, qué sí
-				se ha pagado y qué dicen las fuentes oficiales.
-			</p>
-		</div>
+<BaseLayout title="¿Cómo van las cuentas del país? — Colombobos">
+<article>
+	<header class="intro">
+		<h1>¿Cómo van las <span class="subrayado">cuentas</span> del país?</h1>
+		<p class="entrada">
+			Colombia recibe plata, la gasta y se endeuda. Veamos <a class="vinculo" href="#deuda">cuánto debe</a>,
+			<a class="vinculo" href="#reparto">a dónde va la plata</a> y cómo se verían estas cuentas <a class="vinculo hallazgo" href="#casa">en tu casa</a>.
+		</p>
+		<p class="mt-3 text-sm text-ink-muted sm:mt-5">
+			<strong class="text-ink">Tu bolsillo</strong> · Presupuesto de <time datetime={datos.pgn.fecha}>{mes.format(new Date(datos.pgn.fecha))}</time>
+		</p>
+	</header>
+	<Deuda {serie} />
+	<p class="mt-4 text-sm text-ink-muted">Corte parcial separado · <a class="vinculo" href="https://www.carf.gov.co/documents/d/guest/seguimiento-fiscal-noviembre#page=23">Deuda bruta sin cuentas por pagar, 60,5% del PIB en septiembre de 2026 según el CARF ↗</a></p>
 
-		<ModoCasaToggle
-			client:load
-			deficitPct={deficitFiscal.modoCasaBasePct}
-			ingresoInicial={4_000_000}
-			activoInicial={true}
-			ingresosPctPib={deficitFiscal.ingresosPctPib}
-			gastosPctPib={deficitFiscal.gastosPctPib}
-		/>
+	<section aria-label="Las otras cuentas" class="my-section grid items-start gap-12 md:grid-cols-3 lg:gap-14">
+		{cuentas.map(({ titulo, cifra, dato, pregunta, comparacion }) => (
+			<section class="cuenta space-y-3">
+				<h2 class="text-xl font-semibold">{titulo}</h2>
+				<p class="font-display text-4xl font-semibold tracking-tight lg:text-[2.6rem]">{cifra}</p>
+				{dato === ejecucionPGN ? (
+					<div class="py-2">
+						<div class="flex h-4 bg-panel" aria-hidden="true">
+							<span class="bg-accent" style={{width: ejecucionPGN.pagadoPct + '%'}}></span>
+							<span class="bg-night" style={{width: (ejecucionPGN.comprometidoPct - ejecucionPGN.pagadoPct) + '%'}}></span>
+							<span class="bg-slate-300" style={{width: (100 - ejecucionPGN.comprometidoPct) + '%'}}></span>
+						</div>
+						<dl class="mt-3 space-y-1 text-sm">
+							{[
+								['Pagado', ejecucionPGN.pagadoPct, 'bg-accent'],
+								['Comprometido por pagar', ejecucionPGN.comprometidoPct - ejecucionPGN.pagadoPct, 'bg-night'],
+								['Sin comprometer', 100 - ejecucionPGN.comprometidoPct, 'bg-slate-300'],
+							].map(([nombre, valor, color]) => (
+								<div class="flex justify-between">
+									<dt><i class:list={['mr-2 inline-block size-2', color]}></i>{nombre}</dt>
+									<dd class="num font-semibold">${Number(valor).toFixed(2).replace('.', ',')}</dd>
+								</div>
+							))}
+						</dl>
+					</div>
+				) : <dl class="space-y-3 py-2 text-sm">
+					{comparacion.map(([nombre, valor, ancho], i) => (
+						<div class="grid grid-cols-[auto_1fr] gap-1">
+							<dt>{nombre}</dt>
+							<dd class="num text-right font-semibold">{valor}</dd>
+							<dd aria-hidden="true" class="track col-span-2">
+								<span class={i ? 'bg-night' : 'bg-accent'} style={{width: Math.min(100,Number(ancho)) + '%'}}></span>
+							</dd>
+						</div>
+					))}
+				</dl>}
+				<p class="relato">
+					{dato === deficitFiscal ? <>Por cada $100 de producción, entraron <label class="vinculo"><input class="sr-only" type="checkbox" />${deficitFiscal.ingresosPctPib.toFixed(2).replace('.', ',')}</label> y salieron <label class="vinculo"><input class="sr-only" type="checkbox" />${deficitFiscal.gastosPctPib.toFixed(2).replace('.', ',')}</label>. El déficit publicado fue de <strong class="alerta">${Math.abs(deficitFiscal.valor).toFixed(2).replace('.', ',')}</strong>.</>
+					: dato === ejecucionPGN ? <>Así se reparten <strong class="dato">cada $100 aprobados</strong>.</>
+					: <>La DIAN recaudó <label class="vinculo"><input class="sr-only" type="checkbox" />{formatBillones(recaudoDIAN.valor)}</label> de una meta de <label class="vinculo"><input class="sr-only" type="checkbox" />{formatBillones(recaudoDIAN.metaBillones)}</label>. {recaudoDIAN.faltanteBillones >= 0 ? 'Para la meta anual quedan ' : 'Se superó la meta en '}<strong class="alerta">{formatBillones(Math.abs(recaudoDIAN.faltanteBillones))}</strong>.</>}
+				</p>
+				<a href={dato.urlOficial} target="_blank" rel="noreferrer" class="block text-[13px] text-ink-muted underline underline-offset-3 hover:text-accent">
+					{dato.fuente} · {formatFechaCorte(dato.fechaCorte)} ↗
+				</a>
+				<details>
+					<summary class="py-3 text-sm font-medium text-accent">{pregunta}</summary>
+					<div class="space-y-2 text-sm">
+						{dato === deficitFiscal ? (
+							<><p>Para 2026, el déficit acumulado a septiembre fue del 4,8% del PIB. <a class="vinculo" href="https://www.carf.gov.co/documents/d/guest/seguimiento-fiscal-noviembre#page=22">Meta del Gobierno 7,2% · Proyección CARF 7,8% ↗</a></p><p>En {deficitFiscal.fechaCorte.slice(0,4)} entró el {formatPorcentaje(deficitFiscal.ingresosPctPib)} y salió el {formatPorcentaje(deficitFiscal.gastosPctPib)} del <Glosario id="pib" />.</p></>
+						) : dato === ejecucionPGN ? (
+							<><p class="break-words">Vigente {formatCOP(datos.pgn.vigente)} · Compromisos {formatCOP(datos.pgn.compromisos)} · Obligaciones {formatCOP(datos.pgn.obligaciones)} · Pagos {formatCOP(datos.pgn.pagos)}.</p><p>El {formatPorcentaje(ejecucionPGN.comprometidoPct)} del <Glosario id="pgn" /> está comprometido. Las obligaciones reconocidas suman {formatPorcentaje(100*datos.pgn.obligaciones/datos.pgn.vigente)}. Los pagos son el último paso.</p></>
+						) : (
+							<p>Se divide lo recaudado hasta el corte por la meta anual y se multiplica por 100. <a href="https://www.carf.gov.co/documents/d/guest/seguimiento-fiscal-noviembre#page=9" class="vinculo">Meta anual del Plan Financiero de agosto ↗</a>.</p>
+						)}
+						<div class="flex flex-wrap gap-4 text-accent underline underline-offset-4">
+							<a href={'/metodologia#' + dato.id}>¿Cómo se calcula?</a>
+							<a href={'/tarjeta?dato=' + dato.id}>Crear tarjeta</a>
+						</div>
+					</div>
+				</details>
+			</section>
+		))}
 	</section>
 
-	<!-- 4 indicadores clave (0 KB JS) -->
-	<section aria-labelledby="indicadores-titulo" class="mt-10 space-y-4">
-		<div class="flex flex-wrap items-baseline justify-between gap-2">
-			<h2 id="indicadores-titulo" class="font-display text-xl font-semibold text-ink">
-				Las cuatro cuentas principales
-			</h2>
-			<p class="text-xs text-ink-subtle">
-				Toca cualquier palabra subrayada para ver qué significa en una línea.
-			</p>
-		</div>
-
-		<div class="grid gap-4 md:grid-cols-2">
-			<!-- 1. Déficit fiscal -->
-			<article class="flex flex-col gap-4 rounded-2xl border border-border bg-bg p-5 sm:p-6">
-				<div class="flex items-start justify-between gap-3">
-					<div class="space-y-0.5">
-						<h3 class="font-display text-base font-semibold text-ink">
-							{deficitFiscal.etiqueta}
-						</h3>
-						<p class="text-xs text-ink-subtle">
-							Término oficial: <Glosario id="deficit-fiscal" />
-						</p>
-					</div>
-					<span class="inline-flex shrink-0 items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-alert">
-						Presión alta
-					</span>
-				</div>
-
-				<div class="space-y-1">
-					<p class="num font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-						<span
-							data-countup
-							data-to={deficitFiscal.valor}
-							data-decimals="1"
-							data-suffix="%"
-						>{formatPorcentaje(deficitFiscal.valor)}</span>{' '}
-						<span class="text-base font-medium text-ink-subtle">
-							del <Glosario id="pib" class="text-ink-muted" />
-						</span>
-					</p>
-					<p class="text-sm text-ink-muted">
-						Entran <strong class="num font-semibold text-ink">{formatPorcentaje(deficitFiscal.ingresosPctPib)}</strong>{' '}
-						y salen <strong class="num font-semibold text-ink">{formatPorcentaje(deficitFiscal.gastosPctPib)}</strong>{' '}del PIB.
-					</p>
-				</div>
-
-				<div class="space-y-1.5" aria-hidden="true">
-					<div class="flex items-center gap-2 text-xs">
-						<span class="w-16 text-ink-subtle">Ingresos</span>
-						<div class="h-2 flex-1 overflow-hidden rounded-full bg-surface">
-							<div
-								class="anim-bar h-full rounded-full bg-ok"
-								style={`width: ${((deficitFiscal.ingresosPctPib / deficitFiscal.gastosPctPib) * 100).toFixed(1)}%; --bar-delay: 0ms;`}
-							></div>
-						</div>
-						<span class="num w-11 text-right font-medium text-ink">{formatPorcentaje(deficitFiscal.ingresosPctPib)}</span>
-					</div>
-					<div class="flex items-center gap-2 text-xs">
-						<span class="w-16 text-ink-subtle">Gastos</span>
-						<div class="h-2 flex-1 overflow-hidden rounded-full bg-surface">
-							<div class="anim-bar h-full rounded-full bg-alert" style="width: 100%; --bar-delay: 60ms;"></div>
-						</div>
-						<span class="num w-11 text-right font-medium text-alert">{formatPorcentaje(deficitFiscal.gastosPctPib)}</span>
-					</div>
-				</div>
-
-				<FuentePie
-					fuente={deficitFiscal.fuente}
-					urlOficial={deficitFiscal.urlOficial}
-					fechaCorte={deficitFiscal.fechaCorte}
-				/>
-			</article>
-
-			<!-- 2. Deuda pública -->
-			<article class="flex flex-col gap-4 rounded-2xl border border-border bg-bg p-5 sm:p-6">
-				<div class="flex items-start justify-between gap-3">
-					<div class="space-y-0.5">
-						<h3 class="font-display text-base font-semibold text-ink">
-							{deudaPublica.etiqueta}
-						</h3>
-						<p class="text-xs text-ink-subtle">
-							Término oficial: <Glosario id="deuda-publica" />
-						</p>
-					</div>
-					<span class="num inline-flex shrink-0 items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-warn">
-						{formatPP(deudaPublica.tendencia2022_2026Pp)} (2022–26)
-					</span>
-				</div>
-
-				<div class="space-y-1">
-					<p class="num font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-						<span
-							data-countup
-							data-to={deudaPublica.valor}
-							data-decimals="1"
-							data-suffix="%"
-						>{formatPorcentaje(deudaPublica.valor)}</span>{' '}
-						<span class="text-base font-medium text-ink-subtle">
-							del <Glosario id="pib" class="text-ink-muted" />
-						</span>
-					</p>
-					<p class="text-sm text-ink-muted">
-						<strong class="num font-semibold text-ink">{formatPorcentaje(deudaPublica.interesesPctPgn, { decimales: 0 })}</strong>{' '}
-						del <Glosario id="pgn" /> se va solo en pagar deuda e intereses.
-					</p>
-				</div>
-
-				<div class="rounded-xl border border-border bg-surface px-3 pt-2.5 pb-2">
-					<svg
-						viewBox={`0 0 ${sparkW} ${sparkH}`}
-						class="block h-16 w-full overflow-visible"
-						role="img"
-						aria-label={`Evolución de la deuda pública como porcentaje del PIB entre ${sparkInicio.anio} (${formatPorcentaje(sparkInicio.deudaPctPib)}) y ${sparkFin.anio} (${formatPorcentaje(sparkFin.deudaPctPib)}), con pico en ${sparkPico.anio} (${formatPorcentaje(sparkPico.deudaPctPib)}).`}
-					>
-						<title>Deuda pública % del PIB ({sparkInicio.anio}–{sparkFin.anio}): pico {sparkPico.anio} ({formatPorcentaje(sparkPico.deudaPctPib)}), cierre {sparkFin.anio} ({formatPorcentaje(sparkFin.deudaPctPib)})</title>
-						<line
-							x1={sparkPadX}
-							y1={sparkH - sparkPadBottom}
-							x2={sparkW - sparkPadX}
-							y2={sparkH - sparkPadBottom}
-							stroke="#E4E4E7"
-							stroke-width="1"
-						/>
-						<path d={sparkAreaPath} fill="#1D4ED8" fill-opacity="0.07" class="anim-fade-in" style="--fade-delay: 140ms;" />
-						<line
-							x1={sparkPico.x}
-							y1={sparkPico.y}
-							x2={sparkPico.x}
-							y2={sparkH - sparkPadBottom}
-							stroke="#B45309"
-							stroke-opacity="0.35"
-							stroke-width="1"
-							stroke-dasharray="2 2"
-						/>
-						<polyline
-							points={sparkLinePoints}
-							pathLength="1"
-							fill="none"
-							stroke="#475569"
-							stroke-width="2"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							class="anim-line-draw"
-						/>
-						<circle
-							cx={sparkPico.x}
-							cy={sparkPico.y}
-							r="4.5"
-							fill="#B45309"
-							stroke="#FFFFFF"
-							stroke-width="1.5"
-							class="anim-dot-pop"
-							style="--dot-delay: 300ms;"
-						/>
-						<text
-							x={sparkPico.x}
-							y={sparkPico.y - 8}
-							text-anchor="middle"
-							font-size="9.5"
-							font-weight="600"
-							fill="#B45309"
-							class="anim-fade-in"
-							style="--fade-delay: 320ms;"
-						>
-							{formatPorcentaje(sparkPico.deudaPctPib)}
-						</text>
-						<circle
-							cx={sparkFin.x}
-							cy={sparkFin.y}
-							r="4.5"
-							fill="#1D4ED8"
-							stroke="#FFFFFF"
-							stroke-width="1.5"
-							class="anim-dot-pop"
-							style="--dot-delay: 380ms;"
-						/>
-					</svg>
-					<div class="num mt-0.5 flex items-center justify-between text-[10px] font-medium text-ink-subtle">
-						<span>{sparkInicio.anio}</span>
-						<span class="font-semibold text-warn">Pico {sparkPico.anio}</span>
-						<span class="font-semibold text-accent">{sparkFin.anio}</span>
-					</div>
-				</div>
-
-				<dl class="grid grid-cols-2 gap-3 rounded-xl border border-border bg-surface p-3 text-xs">
-					<div>
-						<dt class="text-ink-subtle">
-							Cambio 2022–2026 (<Glosario id="pp" />)
-						</dt>
-						<dd class="num mt-0.5 text-sm font-semibold text-warn">
-							{formatPP(deudaPublica.tendencia2022_2026Pp)}
-						</dd>
-					</div>
-					<div>
-						<dt class="text-ink-subtle">Pico pandemia (2020)</dt>
-						<dd class="num mt-0.5 text-sm font-semibold text-ink">
-							{formatPorcentaje(deudaPublica.pico2020PctPib)} PIB
-						</dd>
-					</div>
-				</dl>
-
-				<FuentePie
-					fuente={deudaPublica.fuente}
-					urlOficial={deudaPublica.urlOficial}
-					fechaCorte={deudaPublica.fechaCorte}
-				/>
-			</article>
-
-			<!-- 3. Ejecución PGN -->
-			<article class="flex flex-col gap-4 rounded-2xl border border-border bg-bg p-5 sm:p-6">
-				<div class="flex items-start justify-between gap-3">
-					<div class="space-y-0.5">
-						<h3 class="font-display text-base font-semibold text-ink">
-							{ejecucionPGN.etiqueta}
-						</h3>
-						<p class="text-xs text-ink-subtle">
-							Término oficial: Ejecución del <Glosario id="pgn" />
-						</p>
-					</div>
-					<span class="num inline-flex shrink-0 items-center rounded-full border border-border bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-ink-muted">
-						Rezago {formatPorcentaje(ejecucionPGN.rezagoPct)}
-					</span>
-				</div>
-
-				<div class="space-y-1">
-					<p class="num font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-						<span
-							data-countup
-							data-to={ejecucionPGN.pagadoPct}
-							data-decimals="1"
-							data-suffix="%"
-						>{formatPorcentaje(ejecucionPGN.pagadoPct)}</span>{' '}
-						<span class="text-base font-medium text-ink-subtle">ya pagado</span>
-					</p>
-					<p class="text-sm text-ink-muted">
-						Del presupuesto de <strong class="num font-semibold text-ink">{formatBillones(ejecucionPGN.totalBillones)}</strong>,
-						queda un <strong class="num font-semibold text-ink">{formatPorcentaje(ejecucionPGN.rezagoPct)}</strong> sin girar.
-					</p>
-				</div>
-
-				<div class="space-y-2">
-					<div class="flex h-3 w-full overflow-hidden rounded-full bg-surface ring-1 ring-border">
-						<div class="anim-bar h-full bg-ok" style={`width: ${ejecucionPGN.pagadoPct}%; --bar-delay: 60ms;`}></div>
-						<div
-							class="anim-bar h-full bg-accent/70"
-							style={`width: ${(ejecucionPGN.comprometidoPct - ejecucionPGN.pagadoPct).toFixed(1)}%; --bar-delay: 140ms;`}
-						></div>
-					</div>
-					<div class="grid grid-cols-3 gap-2 text-[11px]">
-						<div>
-							<span class="block text-ink-subtle"><Glosario id="apropiado" /></span>
-							<span class="num font-semibold text-ink">{formatPorcentaje(ejecucionPGN.apropiadoPct, { decimales: 0 })}</span>
-						</div>
-						<div class="text-center">
-							<span class="block text-ink-subtle"><Glosario id="comprometido" /></span>
-							<span class="num font-semibold text-accent">{formatPorcentaje(ejecucionPGN.comprometidoPct)}</span>
-						</div>
-						<div class="text-right">
-							<span class="block text-ink-subtle"><Glosario id="pagado" /></span>
-							<span class="num font-semibold text-ok">{formatPorcentaje(ejecucionPGN.pagadoPct)}</span>
-						</div>
-					</div>
-				</div>
-
-				<FuentePie
-					fuente={ejecucionPGN.fuente}
-					urlOficial={ejecucionPGN.urlOficial}
-					fechaCorte={ejecucionPGN.fechaCorte}
-				/>
-			</article>
-
-			<!-- 4. Recaudo DIAN -->
-			<article class="flex flex-col gap-4 rounded-2xl border border-border bg-bg p-5 sm:p-6">
-				<div class="flex items-start justify-between gap-3">
-					<div class="space-y-0.5">
-						<h3 class="font-display text-base font-semibold text-ink">
-							{recaudoDIAN.etiqueta}
-						</h3>
-						<p class="text-xs text-ink-subtle">
-							Término oficial: <Glosario id="recaudo-dian" />
-						</p>
-					</div>
-					<span class="num inline-flex shrink-0 items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-warn">
-						{formatPorcentaje(recaudoDIAN.cumplimientoPct)} meta
-					</span>
-				</div>
-
-				<div class="space-y-1">
-					<p class="num font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-						<span
-							data-countup
-							data-to={recaudoDIAN.valor}
-							data-decimals="1"
-							data-prefix="$"
-							data-suffix=" billones"
-						>{formatBillones(recaudoDIAN.valor)}</span>
-					</p>
-					<p class="text-sm text-ink-muted">
-						Meta del año: <strong class="num font-semibold text-ink">{formatBillones(recaudoDIAN.metaBillones, { corto: true })}</strong>.
-						Faltan <strong class="num font-semibold text-alert">{formatBillones(recaudoDIAN.faltanteBillones, { corto: true })}</strong> para cumplirla.
-					</p>
-				</div>
-
-				<div class="space-y-1.5">
-					<div class="flex items-center justify-between text-xs text-ink-subtle">
-						<span>Cumplimiento acumulado</span>
-						<span class="num font-semibold text-ink">{formatPorcentaje(recaudoDIAN.cumplimientoPct)}</span>
-					</div>
-					<div class="h-3 w-full overflow-hidden rounded-full bg-surface ring-1 ring-border">
-						<div class="anim-bar h-full rounded-full bg-accent" style={`width: ${recaudoDIAN.cumplimientoPct}%; --bar-delay: 120ms;`}></div>
-					</div>
-				</div>
-
-				<FuentePie
-					fuente={recaudoDIAN.fuente}
-					urlOficial={recaudoDIAN.urlOficial}
-					fechaCorte={recaudoDIAN.fechaCorte}
-				/>
-			</article>
-		</div>
+	<section class="mb-section" id="reparto">
+		<h2 class="section-title">¿De dónde viene la plata y <span class="subrayado">cómo se reparte</span>?</h2>
+		<RecorridoPresupuesto client:visible flujo={flujoGasto} />
+		<FuentePie {...flujoGasto} />
 	</section>
 
-	<!-- Flujo del gasto (isla Svelte 5 hidratada al ser visible) -->
-	<section aria-labelledby="flujo-titulo" class="mt-12 rounded-2xl border border-border bg-bg p-5 sm:p-7">
-		<div class="mb-5 space-y-1">
-			<h2 id="flujo-titulo" class="font-display text-xl font-semibold text-ink">
-				¿En qué se va la plata y de dónde sale?
-			</h2>
-			<p class="text-sm text-ink-muted">
-				Cambia entre lo que gasta el Gobierno y de dónde consigue los recursos para financiarlo.
-			</p>
+	<div class="grid items-start gap-section lg:grid-cols-2 lg:gap-14">
+		<div class="space-y-5" id="casa">
+			<p class="text-sm text-ink-muted">Simulación con el cierre preliminar de {deficitFiscal.fechaCorte.slice(0,4)}.</p>
+			<ModoCasaToggle client:visible
+				ingresosPctPib={deficitFiscal.ingresosPctPib} gastosPctPib={deficitFiscal.gastosPctPib} />
+			<FuentePie {...deficitFiscal} />
 		</div>
-
-		<FlujoGastoToggle
-			client:visible
-			porSector={flujoGasto.porSector}
-			porOrigen={flujoGasto.porOrigen}
-			totalBillones={flujoGasto.totalBillones}
-		/>
-
-		<div class="mt-6">
-			<FuentePie
-				fuente={flujoGasto.fuente}
-				urlOficial={flujoGasto.urlOficial}
-				fechaCorte={flujoGasto.fechaCorte}
-				nota={flujoGasto.metodologia}
+		<section class="min-w-0 space-y-5" id="billete">
+			<p class="text-sm text-ink-muted">Presupuesto vigente · {mes.format(new Date(datos.pgn.fecha))}</p>
+			<h2 class="section-title">¿Y si fueran <span class="dato">$100.000</span>?</h2>
+			<FlujoGastoToggle poblacion={datos.pgn.fecha===datos.referencia.fecha?datos.referencia.poblacion:null}
+				client:visible
+				porSector={flujoGasto.porSector}
+				porOrigen={flujoGasto.porOrigen}
+				totalBillones={flujoGasto.totalBillones}
 			/>
-		</div>
-	</section>
-
-	<!-- Accesos rápidos a las demás rutas reales -->
-	<section aria-labelledby="explorar-titulo" class="mt-12 space-y-4">
-		<div class="flex flex-wrap items-baseline justify-between gap-2">
-			<h2 id="explorar-titulo" class="font-display text-xl font-semibold text-ink">
-				Sigue explorando sin cuento
-			</h2>
-			<span class="text-xs text-ink-subtle">Cada sección vive en su propia ruta compartible</span>
-		</div>
-
-		<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-			{
-				accesosRapidos.map((card) => (
-					<a
-						href={card.href}
-						class="group flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-4 transition-colors hover:border-accent hover:bg-bg"
-					>
-						<div class="space-y-2.5">
-							<span
-								class:list={[
-									'inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wide',
-									card.badgeClass,
-								]}
-							>
-								{card.badge}
-							</span>
-							<h3 class="font-display text-base font-semibold text-ink group-hover:text-accent">
-								{card.titulo}
-							</h3>
-							<p class="text-xs leading-relaxed text-ink-muted">{card.descripcion}</p>
-						</div>
-						<span class="inline-flex items-center gap-1 text-xs font-semibold text-accent">
-							Abrir
-							<svg
-								class="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-							>
-								<path d="M5 12h14"></path>
-								<path d="m12 5 7 7-7 7"></path>
-							</svg>
-						</span>
-					</a>
-				))
-			}
-		</div>
-	</section>
+			<FuentePie {...flujoGasto} />
+		</section>
+	</div>
+	<Tendencias {serie} />
+	<nav aria-label="Seguir leyendo" class="mt-section max-w-3xl space-y-5">
+		<h2 class="section-title">Para seguir leyendo</h2>
+		<p><a href="/sin-cuento" class="lectura">¿Cuánto creció el presupuesto al descontar la inflación? →</a></p>
+		<p><a href="/reformas" class="lectura">¿Qué reformas siguen en discusión? →</a></p>
+		<p><a href="/tu-ciudad" class="lectura">¿Cuánto invierte tu municipio por habitante? →</a></p>
+	</nav>
+</article>
 </BaseLayout>
+
+<style>
+	.cuenta label:focus-within { outline: 2px solid var(--color-accent); }
+	.cuenta:has(label:first-of-type:is(:hover,:focus-within), label:first-of-type :checked) :is(dl > div:first-child .track, .flex.h-4 span:first-child),
+	.cuenta:has(label:last-of-type:is(:hover,:focus-within), label:last-of-type :checked) :is(dl > div:last-child .track, .flex.h-4 span:last-child) {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 3px;
+	}
+	.lectura {
+		font: 600 clamp(1.125rem, 2vw, 1.4rem)/1.4 var(--font-display);
+		letter-spacing: -.025em;
+		color: var(--color-accent);
+	}
+</style>

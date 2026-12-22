@@ -1,0 +1,76 @@
+---
+import historial from '../../data/series.json';
+import type { SerieHistorica } from '../../lib/schemas';
+import { formatFechaCorte, formatPorcentaje } from '../../lib/format';
+import SerieHistoricaChart from '../islands/SerieHistoricaChart.svelte';
+
+interface Props { serie: SerieHistorica }
+const { serie } = Astro.props;
+const { puntos } = serie;
+const ultimo = puntos.length - 1;
+const indicadores = [
+	['Variación nominal', 'variacionNominalPct'],
+	['Inflación', 'inflacionPct'],
+	['Variación real', 'variacionRealPct'],
+] as const;
+const valores = indicadores.flatMap(([, campo]) => puntos.map(p => p[campo]));
+const min = Math.min(0, ...valores);
+const rango = Math.max(1, Math.max(0, ...valores) - min);
+const y = (valor: number) => 48 - (valor - min) * 42 / rango;
+---
+<section class="mt-section" id="tendencias">
+	<h2 class="section-title">¿Cuánto creció el presupuesto en realidad?</h2>
+	<p class="mt-3 relato">En {puntos[ultimo].anio} el presupuesto inicial cambió un
+		<button class="vinculo" data-serie="variacionNominalPct">{formatPorcentaje(puntos[ultimo].variacionNominalPct)}</button>.
+		Con una inflación del <button class="vinculo hallazgo" data-serie="inflacionPct">{formatPorcentaje(puntos[ultimo].inflacionPct, {decimales: 2})}</button>,
+		la variación real fue de <button class="vinculo" data-serie="variacionRealPct">{formatPorcentaje(puntos[ultimo].variacionRealPct)}</button>.
+	</p>
+	<div class="mt-6 grid gap-5 md:grid-cols-3 md:gap-12">
+				{indicadores.map(([titulo, campo]) => {
+					const coords = puntos.map((p, i) => (4 + 152 * i / ultimo) + ',' + y(p[campo]));
+					return (
+						<button type="button" data-serie={campo} aria-controls="periodos" class="grid grid-cols-[1fr_42%] items-center gap-x-2 text-left hover:text-accent md:grid-cols-1">
+							<span class="text-sm font-medium text-ink-muted">{titulo}</span>
+							<strong class="num font-display text-3xl tracking-tight">{formatPorcentaje(puntos[ultimo][campo], { decimales: campo === 'inflacionPct' ? 2 : 1 })}</strong>
+							<svg aria-hidden="true" class="col-start-2 row-span-2 row-start-1 w-full md:col-start-1 md:row-start-3 md:mt-3" style={{color: campo === 'inflacionPct' ? 'var(--color-warn)' : campo === 'variacionNominalPct' ? 'var(--color-night)' : 'var(--color-accent)'}} viewBox="0 0 160 56" fill="none">
+								<path d={'M4 ' + y(0) + 'H156'} stroke="#cbd5e1" />
+								<polyline points={coords.slice(0,-1).join(' ')} stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+								<polyline points={coords.slice(-2).join(' ')} stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2" />
+								<circle cx="156" cy={y(puntos[ultimo][campo])} r="2.5" stroke="currentColor" fill="white" stroke-width="1.6" />
+							</svg>
+						</button>
+					);
+				})}
+	</div>
+	<p class="mt-4 text-sm text-ink-muted">{puntos[0].anio} – {puntos[ultimo].anio} · Comparamos el PGN inicial de cada año con el anterior y descontamos el IPC de diciembre a diciembre. El año de transición se agrupa por el presidente en diciembre.</p>
+	<SerieHistoricaChart client:visible {serie} />
+	<details class="mt-4">
+		<summary class="py-3 font-semibold text-accent">Ver tabla de aumentos por año</summary>
+		<div class="overflow-x-auto">
+			<table class="mt-6 w-full text-right text-sm">
+				<thead><tr><th class="text-left">Año</th><th>Anunciado</th><th>Inflación</th><th>Real</th></tr></thead>
+				<tbody>
+					{puntos.map((p,i) => (
+						<tr class="border-t border-border">
+							<th class="py-2 text-left" scope="row"><a class="vinculo" href={historial.leyes[i+1] ?? 'https://www.datos.gov.co/d/5phs-yqfw'}>{p.anio} ↗</a>{i === ultimo && '*'}</th>
+							{indicadores.map(([, campo]) => <td>{formatPorcentaje(p[campo], {decimales: 2})}</td>)}
+						</tr>
+					))}
+				</tbody>
+			</table>
+			<p class="mt-2 text-sm text-ink-muted">* Último año con cierre comparable.</p>
+		</div>
+	</details>
+	<p class="text-sm text-ink-muted">Cierre {formatFechaCorte(serie.fechaCorte)} · <a class="vinculo" href="https://www.datos.gov.co/d/5phs-yqfw">MinHacienda ↗</a> · <a class="vinculo" href="https://www.dane.gov.co/files/operaciones/IPC/nov2026/anex-IPC-Variacion-nov2026.xlsx">IPC del DANE ↗</a> · <a class="vinculo" href={historial.leyes[0]}>Base 2009 ↗</a></p>
+</section>
+
+<script>
+	const zona = document.getElementById('tendencias')!;
+	zona.querySelectorAll<HTMLElement>('[data-serie]').forEach(control => {
+		control.onclick = () => {
+			zona.dataset.serie = control.dataset.serie;
+			zona.dispatchEvent(new Event('elegir-serie'));
+			zona.querySelector('#periodos')?.scrollIntoView({block: 'start'});
+		};
+	});
+</script>

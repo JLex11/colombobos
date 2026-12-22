@@ -3,6 +3,7 @@ import {
 	aPlataDeHoy,
 	calcularEjecucionPGN,
 	calcularModoCasa,
+	ejemploRetencion, impuestoBebida2026,
 	perCapita,
 	porcentajeDelPIB,
 	uvtAPesos,
@@ -29,17 +30,35 @@ describe('calculo', () => {
 		expect(() => perCapita(10, -1)).toThrow();
 	});
 
-	test('uvtAPesos reproduce 95 UVT ≈ $4,9M en 2026', () => {
-		expect(uvtAPesos(95)).toBeCloseTo(4_900_005, 0);
+	test('95 UVT de 2026 en pesos', () => {
+		expect(uvtAPesos(95)).toBe(4_975_530);
+		expect(ejemploRetencion(4_975_530).retencion).toBe(0);
+		expect(ejemploRetencion(5_500_000)).toEqual({ excedente: 524470, fijo:0, tarifa:19, retencion:99649 });
+		expect(ejemploRetencion(150*52374).tarifa).toBe(19);
+		expect(ejemploRetencion(150*52374+1).retencion).toBe(523740);
+		expect(ejemploRetencion(8_000_000).retencion).toBe(564032);
+		expect(()=>ejemploRetencion(361*52374)).toThrow();
+		expect(()=>ejemploRetencion(NaN)).toThrow();
 	});
 
-	test('calcularModoCasa para $4M produce gasto ~$4,2M y nota de límite', () => {
-		const res = calcularModoCasa(4_000_000);
+	test('la tarifa por 100 ml cambia al alcanzar 5 y 9 gramos',()=>{
+		expect(impuestoBebida2026(400,4.99).impuesto).toBe(0);
+		expect(impuestoBebida2026(400,5).impuesto).toBe(160);
+		expect(impuestoBebida2026(600,8.99).impuesto).toBe(240);
+		expect(impuestoBebida2026(1500,9).impuesto).toBe(1020);
+		expect(()=>impuestoBebida2026(-1,0)).toThrow();
+	});
+
+	test('el hogar conserva la relación de gastos a ingresos del país', () => {
+		const base = { ingresosPctPib: 16.2, gastosPctPib: 21.3 };
+		const res = calcularModoCasa(4_000_000, base);
 		expect(res.ingreso).toBe(4_000_000);
-		expect(res.deficitMensual).toBe(204_000);
-		expect(res.gasto).toBe(4_204_000);
+		expect(res.deficitMensual).toBe(1_259_259);
+		expect(res.gasto).toBe(5_259_259);
+		expect(res.deficitPct).toBeCloseTo(31.48148);
+		expect(() => calcularModoCasa(10, { ...base, ingresosPctPib: 0 })).toThrow();
 		expect(res.notaLimite.length).toBeGreaterThan(20);
-		expect(() => calcularModoCasa(0)).toThrow();
+		expect(() => calcularModoCasa(0, base)).toThrow();
 	});
 
 	test('calcularEjecucionPGN calcula comprometido, pagado y rezago', () => {

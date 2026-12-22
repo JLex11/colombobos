@@ -1,0 +1,36 @@
+---
+import type { SerieHistorica } from '../../lib/schemas';
+import { formatPorcentaje } from '../../lib/format';
+import DeudaBarras from '../islands/DeudaBarras.svelte';
+import Glosario from './Glosario.astro';
+
+interface Props { serie: SerieHistorica }
+const { serie } = Astro.props;
+---
+
+<section id="deuda" aria-label="Histórico de deuda">
+	<DeudaBarras client:visible {serie}><Glosario id="pib" /></DeudaBarras>
+	<details class="group mt-1">
+		<summary class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-accent hover:underline">
+			<svg width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.6" aria-hidden="true">
+				<rect x="2" y="2" width="16" height="16" rx="2"/><path d="M2 7h16M2 12h16M9 7v11"/>
+			</svg>
+			<span class="group-open:hidden">Ver tabla por año</span>
+			<span class="hidden group-open:inline">Ocultar tabla</span>
+		</summary>
+		<table class="mt-5 w-full text-left text-sm">
+			<thead><tr><th>Año</th><th>Periodo</th><th class="text-right">Deuda / PIB</th></tr></thead>
+			<tbody>
+				{serie.puntos.map((p, i) => (
+					<tr class="border-t border-border hover:bg-surface">
+						<th scope="row" class="py-3 pr-2">{p.anio}</th>
+						<td>{p.gobierno}{p.anio >= 2019 && ' · Preliminar'}</td>
+						<td class="text-right">{formatPorcentaje(p.deudaPctPib)}</td>
+					</tr>
+				))}
+			</tbody>
+		</table>
+		<p class="mt-4 text-sm text-ink-muted">{serie.metodologia}</p>
+		<a class="mt-3 inline-block font-medium text-accent underline" href="/metodologia#deuda-publica">Cómo se calcula la deuda</a>
+	</details>
+</section>

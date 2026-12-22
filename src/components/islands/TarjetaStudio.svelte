@@ -1,8 +1,10 @@
 <script lang="ts">
+	import CifraEditable from './CifraEditable.svelte';
 	import type { TarjetaFormato, TarjetaTema } from '../../lib/schemas';
 	import {
 		construirPayloadPersonalizado,
 		construirPayloadTarjeta,
+		serieTarjeta, ingresoTarjeta,
 		construirTarjetaSvg,
 		normalizarFormato,
 		normalizarTema,
@@ -14,6 +16,7 @@
 	} from '../../lib/tarjeta-svg';
 
 	interface Props {
+		datos: import('../../lib/cifras').Datos;
 		datoInicial?: string;
 		nominalInicial?: string;
 		realInicial?: string;
@@ -24,6 +27,7 @@
 	}
 
 	const {
+		datos,
 		datoInicial = TARJETAS_PRESET[0].id,
 		nominalInicial = '',
 		realInicial = '',
@@ -45,11 +49,18 @@
 	let datoCustom = $state(iniciaPersonalizado ? datoInicial : '');
 	let nominalCustom = $state(nominalInicial);
 	let realCustom = $state(realInicial);
+	let ipcCustom = $state('');
 	let brechaCustom = $state(brechaInicial);
 	let formato = $state<TarjetaFormato>(normalizarFormato(formatoInicial));
 	let tema = $state<TarjetaTema>(normalizarTema(temaInicial));
 	let incluirCasa = $state(incluirCasaInicial);
+	let ingreso = $state(4_000_000);
+	let deuda = $state('');
+	let comparar = $state('');
+	const historica = $derived(!modoPersonalizado && datoId === 'deuda-publica' && !!deuda && !!comparar && deuda !== comparar);
+	let textoCopiado = $state('');
 	let descargandoPng = $state(false);
+	let copiaManual = $state(false);
 	let aviso = $state<{ texto: string; tipo: 'ok' | 'error' } | null>(null);
 	let urlSincronizada = $state(false);
 	let avisoTimer: ReturnType<typeof setTimeout> | undefined;
@@ -82,7 +93,9 @@
 
 	const payloadActual = $derived(
 		modoPersonalizado
-			? construirPayloadPersonalizado({
+			? construirPayloadPersonalizado({ datos,
+					ipc: ipcCustom,
+					ingreso,
 					dato: datoCustom,
 					nominal: nominalCustom,
 					real: realCustom,
@@ -91,7 +104,8 @@
 					tema,
 					incluirCasa,
 				})
-			: construirPayloadTarjeta({
+			: construirPayloadTarjeta({ datos,
+					ingreso, deuda, comparar,
 					dato: datoId,
 					formato,
 					tema,
@@ -100,6 +114,8 @@
 	);
 
 	const svgActual = $derived(construirTarjetaSvg(payloadActual));
+	const explicacion = $derived([payloadActual.titulo, payloadActual.cifraPrincipal, payloadActual.contexto,
+		payloadActual.modoCasaLabel, payloadActual.fuente, payloadActual.fechaCorte].filter(Boolean).join(' · '));
 
 	const svgPreviewSrc = $derived(
 		`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgActual)}`,
@@ -111,13 +127,18 @@
 			params.set('dato', datoCustom.trim() || TARJETA_PERSONALIZADA_ID);
 			if (nominalCustom.trim()) params.set('nominal', nominalCustom.trim());
 			if (realCustom.trim()) params.set('real', realCustom.trim());
+			if (ipcCustom) params.set('ipc', ipcCustom);
 			if (brechaCustom.trim()) params.set('brecha', brechaCustom.trim());
 		} else {
 			params.set('dato', datoId);
 		}
 		params.set('formato', formato);
 		params.set('tema', tema);
-		params.set('casa', incluirCasa ? '1' : '0');
+		params.set('casa', incluirCasa && !historica ? '1' : '0');
+		if (historica) {
+			params.set('deuda', deuda);
+			params.set('comparar', comparar);
+		} else if (incluirCasa && ingreso !== 4_000_000) params.set('ingreso', String(ingreso));
 		return params.toString();
 	});
 
@@ -134,7 +155,7 @@
 			? 'max-w-[300px] sm:max-w-[330px]'
 			: formato === '16:9'
 				? 'max-w-[600px]'
-				: 'max-w-[460px]',
+				: 'max-w-[568px]',
 	);
 
 	const aspectStyle = $derived(
@@ -152,6 +173,10 @@
 		const formatoParam = params.get('formato');
 		const temaParam = params.get('tema');
 		const casaParam = params.get('casa');
+		ingreso = ingresoTarjeta(params.get('ingreso'));
+		const valido = (key: string) => serieTarjeta.puntos.find(p => String(p.anio) === params.get(key))?.anio.toString() ?? '';
+		deuda = valido('deuda');
+		comparar = valido('comparar');
 
 		if (
 			tieneParamsPersonalizados({
@@ -165,6 +190,7 @@
 			datoCustom = datoParam ?? '';
 			nominalCustom = nominalParam ?? '';
 			realCustom = realParam ?? '';
+			ipcCustom = params.get('ipc') ?? '';
 			brechaCustom = brechaParam ?? '';
 		} else if (datoParam) {
 			modoPersonalizado = false;
@@ -285,6 +311,7 @@
 	}
 
 	async function copiarEnlace() {
+		copiaManual = false;
 		const url = `${window.location.origin}/tarjeta?${queryParams}`;
 		try {
 			if (navigator.clipboard?.writeText) {
@@ -303,7 +330,7 @@
 			}
 			mostrarAviso('Enlace copiado');
 		} catch {
-			mostrarAviso('No se pudo copiar el enlace', 'error');
+			copiaManual = true;
 		}
 	}
 </script>
@@ -312,11 +339,63 @@
 	<!-- Columna izquierda: Controles -->
 	<aside
 		aria-label="Opciones de la tarjeta"
-		class="space-y-6 rounded-2xl border border-border bg-bg p-5 sm:p-6 lg:col-span-5"
+		class="min-w-0 max-lg:contents lg:space-y-8 lg:col-span-5"
 	>
+		<div class="space-y-3 max-lg:order-first">
+			<label for="tarjeta-dato-select" class="block text-lg font-semibold">Quiero compartir</label>
+			<select
+				id="tarjeta-dato-select"
+				value={selectValor}
+				onchange={manejarCambioSelect}
+				class="editable w-full"
+			>
+				{#if hayDatoPersonalizado}
+					<option value={TARJETA_PERSONALIZADA_ID}>
+						Dato de Sin cuento
+					</option>
+				{/if}
+				{#each TARJETAS_PRESET as preset (preset.id)}
+					<option value={preset.id}>{preset.id === 'deuda-publica' ? 'Deuda pública' : preset.etiquetaCorta}</option>
+				{/each}
+			</select>
+
+			{#if !modoPersonalizado && datoId === 'deuda-publica'}
+				<div class="relato">
+					<select class="editable" aria-label="Año de la tarjeta" bind:value={deuda}>
+						<option value="">Vista general</option>
+						{#each serieTarjeta.puntos as p}<option value={String(p.anio)}>{p.anio}</option>{/each}
+					</select>
+					{#if deuda}
+						frente a
+						<select class="editable" aria-label="Año de referencia" bind:value={comparar}>
+							<option value="">Elige un año</option>
+							{#each serieTarjeta.puntos as p}<option disabled={String(p.anio) === deuda} value={String(p.anio)}>{p.anio}</option>{/each}
+						</select>
+						{#if !historica}<p class="text-sm">Selecciona otro año para reemplazar la vista general.</p>{/if}
+					{/if}
+				</div>
+			{/if}
+			{#if modoPersonalizado}
+				<div class="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs">
+					<p class="font-semibold text-warn">{payloadActual.fuente}</p>
+					<p class="leading-snug text-ink">{payloadActual.titulo}</p>
+					<p class="num text-ink-muted">
+						<strong class="font-semibold text-ink">{payloadActual.cifraPrincipal}</strong>
+						{#if payloadActual.cifraComparada}
+							· <strong class="font-semibold text-ink">{payloadActual.cifraComparada}</strong>
+						{/if}
+					</p>
+					{#if payloadActual.brechaLabel}
+						<p class="num font-medium text-warn">{payloadActual.brechaLabel}</p>
+					{/if}
+				</div>
+			{/if}
+		</div>
+
+		<hr class="hidden border-border lg:block" />
 		<!-- Formato -->
 		<fieldset class="space-y-3">
-			<legend class="font-display text-sm font-semibold text-ink">Formato de salida</legend>
+			<legend class="text-lg font-semibold">En formato</legend>
 			<div class="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Formato de salida">
 				{#each formatos as item (item.valor)}
 					{@const activo = formato === item.valor}
@@ -325,11 +404,7 @@
 						role="radio"
 						aria-checked={activo}
 						onclick={() => (formato = item.valor)}
-						class={`flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-3 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-							activo
-								? 'border-accent bg-surface text-accent ring-1 ring-accent'
-								: 'border-border bg-bg text-ink-muted hover:border-ink-subtle hover:bg-surface hover:text-ink'
-						}`}
+						class="flex flex-col items-center justify-center gap-1.5 border-b-2 py-3 text-center transition-colors {activo ? 'border-accent text-accent' : 'border-transparent text-ink-muted hover:text-ink'}"
 					>
 						<span class="flex h-7 items-center justify-center" aria-hidden="true">
 							{#if item.valor === '1:1'}
@@ -347,13 +422,13 @@
 			</div>
 		</fieldset>
 
-		<hr class="border-border" />
+		<hr class="hidden border-border lg:block" />
 
 		<!-- Tema -->
 		<fieldset class="space-y-3">
-			<legend class="font-display text-sm font-semibold text-ink">Estilo de tarjeta</legend>
+			<legend class="text-lg font-semibold">Con fondo</legend>
 			<div
-				class="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-surface p-1"
+				class="flex flex-wrap gap-7"
 				role="radiogroup"
 				aria-label="Estilo de tarjeta"
 			>
@@ -364,11 +439,7 @@
 						role="radio"
 						aria-checked={activo}
 						onclick={() => (tema = item.valor)}
-						class={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-							activo
-								? 'border border-border bg-bg text-ink shadow-xs'
-								: 'border border-transparent text-ink-muted hover:text-ink'
-						}`}
+						class="inline-flex min-h-11 items-center gap-2 border-b-2 text-sm font-semibold {activo ? 'border-accent text-accent' : 'border-transparent text-ink-muted hover:text-ink'}"
 					>
 						<span
 							class={`h-2.5 w-2.5 rounded-full border ${
@@ -384,91 +455,20 @@
 			</div>
 		</fieldset>
 
-		<hr class="border-border" />
-
-		<!-- Selector de dato -->
-		<div class="space-y-3">
-			<label for="tarjeta-dato-select" class="block font-display text-sm font-semibold text-ink">
-				Dato o verificación
-			</label>
-			<select
-				id="tarjeta-dato-select"
-				value={selectValor}
-				onchange={manejarCambioSelect}
-				class="w-full rounded-xl border border-border bg-bg px-3 py-2.5 text-sm text-ink transition-colors focus:border-accent focus:outline-2 focus:outline-offset-0 focus:outline-accent/25"
-			>
-				{#if hayDatoPersonalizado}
-					<option value={TARJETA_PERSONALIZADA_ID}>
-						Tu dato comprobado — {realCustom || nominalCustom || 'personalizado'}
-					</option>
-				{/if}
-				{#each TARJETAS_PRESET as preset (preset.id)}
-					<option value={preset.id}>{preset.etiquetaCorta} — {preset.cifraPrincipal}</option>
-				{/each}
-			</select>
-
-			<div class="flex flex-wrap gap-1.5" role="group" aria-label="Atajos de datos">
-				{#if hayDatoPersonalizado}
-					<button
-						type="button"
-						aria-pressed={modoPersonalizado}
-						onclick={activarPersonalizado}
-						class={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-							modoPersonalizado
-								? 'border-warn bg-amber-50 text-warn'
-								: 'border-amber-200 bg-surface text-warn hover:border-warn'
-						}`}
-					>
-						Tu dato comprobado
-					</button>
-				{/if}
-				{#each TARJETAS_PRESET as preset (preset.id)}
-					{@const activo = !modoPersonalizado && datoId === preset.id}
-					<button
-						type="button"
-						aria-pressed={activo}
-						onclick={() => seleccionarPreset(preset.id)}
-						class={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-							activo
-								? 'border-accent bg-accent/10 text-accent'
-								: 'border-border bg-surface text-ink-muted hover:border-ink-subtle hover:text-ink'
-						}`}
-					>
-						{preset.etiquetaCorta}
-					</button>
-				{/each}
-			</div>
-
-			{#if modoPersonalizado}
-				<div class="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs">
-					<p class="font-semibold text-warn">OJO AL DATO · Dato traído de Sin cuento</p>
-					<p class="leading-snug text-ink">{payloadActual.titulo}</p>
-					<p class="num text-ink-muted">
-						Real: <strong class="font-semibold text-ink">{payloadActual.cifraPrincipal}</strong>
-						{#if payloadActual.cifraComparada}
-							· Nominal: <strong class="font-semibold text-ink">{payloadActual.cifraComparada}</strong>
-						{/if}
-					</p>
-					{#if payloadActual.brechaLabel}
-						<p class="num font-medium text-warn">{payloadActual.brechaLabel}</p>
-					{/if}
-				</div>
-			{/if}
-		</div>
-
-		<hr class="border-border" />
+		<hr class="hidden border-border lg:block" />
 
 		<!-- Contenido visible -->
 		<div class="space-y-3.5">
-			<p class="font-display text-sm font-semibold text-ink">Contenido visible</p>
+			<p class="font-display text-lg font-semibold text-ink">Contenido visible</p>
+			{#if !historica}
 
 			<div class="flex items-center justify-between gap-3">
 				<div class="space-y-0.5">
 					<label for="toggle-modo-casa" class="block cursor-pointer text-sm font-medium text-ink">
-						Modo Casa (<span class="num">$4M</span>/mes)
+						Incluir ejemplo con mi ingreso
 					</label>
 					<p class="text-xs text-ink-subtle">
-						Agrega la equivalencia para un hogar mensual de <span class="num">$4.000.000</span>.
+						El monto elegido será público en la imagen y en el enlace.
 					</p>
 				</div>
 				<button
@@ -477,7 +477,7 @@
 					role="switch"
 					aria-checked={incluirCasa}
 					onclick={() => (incluirCasa = !incluirCasa)}
-					class={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+					class={`relative before:absolute before:-inset-y-2.5 before:inset-x-0 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
 						incluirCasa ? 'bg-accent' : 'bg-border'
 					}`}
 				>
@@ -489,7 +489,15 @@
 				</button>
 			</div>
 
-			<div class="flex items-center justify-between gap-3 opacity-80">
+			{#if incluirCasa}
+				<p class="relato">Usar un ejemplo con
+					<CifraEditable bind:valor={ingreso} min={500000} max={20000000} paso={100000} etiqueta="Ingreso para compartir en pesos" /> al mes.
+				</p>
+			{/if}
+			{:else}
+				<p>Se comparan dos años de deuda sobre el PIB. La tarjeta conserva la referencia de ambos periodos.</p>
+			{/if}
+			<div class="hidden lg:flex items-center justify-between gap-3 opacity-80">
 				<div class="flex items-center gap-1.5 text-sm text-ink-muted">
 					<svg
 						class="h-4 w-4 shrink-0 text-ink-subtle"
@@ -504,7 +512,7 @@
 						<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
 						<path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
 					</svg>
-					<span>Fuente oficial y fecha de corte</span>
+					<span>Fuente y fecha de corte</span>
 				</div>
 				<span
 					aria-hidden="true"
@@ -516,7 +524,7 @@
 		</div>
 
 		<!-- Nota obligatoria de integridad -->
-		<div class="flex items-start gap-2.5 rounded-xl border border-border bg-surface p-3.5">
+		<div class="hidden lg:flex items-start gap-2.5">
 			<svg
 				class="mt-0.5 h-4 w-4 shrink-0 text-ok"
 				viewBox="0 0 24 24"
@@ -531,19 +539,19 @@
 				<path d="m9 12 2 2 4-4"></path>
 			</svg>
 			<p class="text-xs leading-relaxed text-ink-muted">
-				La fuente oficial y la fecha de corte siempre van en la imagen para evitar recortes fuera de
+				La fuente y el corte siempre van en la imagen para evitar recortes fuera de
 				contexto.
 			</p>
 		</div>
 	</aside>
 
 	<!-- Columna derecha: Vista previa en vivo -->
-	<section aria-label="Vista previa de la tarjeta" class="flex flex-col gap-4 lg:col-span-7">
+	<section aria-label="Vista previa de la tarjeta" class="max-lg:contents lg:flex lg:flex-col lg:gap-4 lg:col-span-7">
 		<div
-			class="dot-canvas flex min-h-[420px] flex-col items-center justify-center rounded-2xl border border-border bg-surface p-5 sm:min-h-[540px] sm:p-8"
+			class="max-lg:row-start-2 flex min-w-0 flex-col items-center justify-center"
 		>
 			<div
-				class={`w-full overflow-hidden rounded-xl border border-border shadow-md transition-all duration-200 ${previewMaxClass}`}
+				class={`w-full overflow-hidden border border-border ${previewMaxClass}`}
 				style={`aspect-ratio: ${aspectStyle};`}
 			>
 				<img
@@ -562,7 +570,16 @@
 		</div>
 
 		<!-- Acciones -->
-		<div class="flex flex-wrap items-center gap-2.5">
+		<div class="space-y-2">
+			<h2 class="text-lg font-semibold">Texto para compartir</h2>
+			<p class="relato text-sm" aria-live="polite">{explicacion}</p>
+			<button class="vinculo min-h-11" onclick={async () => {
+				const texto = explicacion;
+				try { await navigator.clipboard.writeText(texto); textoCopiado = texto; }
+				catch { mostrarAviso('Selecciona el texto para copiarlo.', 'error'); }
+			}}>{textoCopiado === explicacion ? 'Texto copiado' : 'Copiar explicación'}</button>
+		</div>
+		<div class="flex flex-wrap items-center gap-2.5 max-lg:[&_button]:min-h-11">
 			<button
 				type="button"
 				disabled={descargandoPng}
@@ -632,9 +649,9 @@
 				href={apiSvgUrl}
 				target="_blank"
 				rel="noopener noreferrer"
-				class="ml-auto inline-flex items-center gap-1 text-xs font-medium text-ink-subtle hover:text-accent hover:underline"
+				class="ml-auto min-h-11 inline-flex items-center gap-1 text-xs font-medium text-ink-subtle hover:text-accent hover:underline"
 			>
-				<span>Ver SVG crudo</span>
+				<span>Abrir SVG</span>
 				<svg
 					class="h-3.5 w-3.5"
 					viewBox="0 0 24 24"
@@ -650,6 +667,12 @@
 				</svg>
 			</a>
 		</div>
+		{#if copiaManual}
+			<label class="text-sm text-ink-muted">
+				Copia este enlace para compartir tu tarjeta
+				<input readonly class="mt-2 w-full rounded-lg bg-panel p-3" value={window.location.origin + '/tarjeta?' + queryParams} onfocus={(e) => e.currentTarget.select()} />
+			</label>
+		{/if}
 	</section>
 </div>
 
@@ -696,8 +719,6 @@
 {/if}
 
 <style>
-	.dot-canvas {
-		background-image: radial-gradient(rgba(100, 116, 139, 0.22) 1px, transparent 1px);
-		background-size: 18px 18px;
-	}
+	fieldset { min-width: 0; }
+	button:not([role=switch]) { min-height: 44px; }
 </style>

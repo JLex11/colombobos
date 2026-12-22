@@ -1,211 +1,54 @@
 ---
-export const prerender = true;
+export const prerender = false;
+import { leerCifras } from '../lib/actualizar';
+import { serie, verificacionesPara } from '../lib/cifras';
+const datos = await leerCifras(Astro.locals);
 
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Glosario from '../components/ui/Glosario.astro';
-import FuentePie from '../components/ui/FuentePie.astro';
+import Deuda from '../components/ui/Deuda.astro';
 import ComprobadorCifras from '../components/islands/ComprobadorCifras.svelte';
-import SerieHistoricaChart from '../components/islands/SerieHistoricaChart.svelte';
+import Tendencias from '../components/ui/Tendencias.astro';
 import VerificacionesFeed from '../components/islands/VerificacionesFeed.svelte';
-import seriesRaw from '../data/series.json';
+import RetosCifras from '../components/islands/RetosCifras.svelte';
 import trucosRaw from '../data/trucos.json';
-import verificacionesRaw from '../data/verificaciones.json';
-import { parseSeriesHistoricas, parseTrucos, parseVerificaciones } from '../lib/schemas';
+import { parseTrucos } from '../lib/schemas';
 import { calcularVerificacionCard } from '../lib/verificaciones';
 
-const serie = parseSeriesHistoricas(seriesRaw);
 const trucos = parseTrucos(trucosRaw);
-const verificaciones = parseVerificaciones(verificacionesRaw).map(calcularVerificacionCard);
+const verificaciones = verificacionesPara(datos).map(calcularVerificacionCard);
 ---
 
 <BaseLayout
 	title="Lo que no te dicen — Colombobos"
-	description="Comprueba cifras del debate público con inflación (IPC), tamaño de la economía (% del PIB), ejecución real y series históricas 2010–2026."
+	description="Comprueba cifras del debate público con inflación (IPC), tamaño de la economía (% del PIB), ejecución real y series históricas desde 2010."
 >
-	<!-- Hero: Lo que no te dicen -->
-	<section class="space-y-4">
-		<div class="max-w-3xl space-y-2.5">
-			<p class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-warn">
-				<span>Sin cuento · Cifras con contexto</span>
-				<span aria-hidden="true" class="text-border">·</span>
-				<span class="num font-medium normal-case tracking-normal text-ink-subtle">
-					Corte Dic 2026
-				</span>
-			</p>
-			<h1 class="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl lg:text-[2.65rem] lg:leading-[1.1]">
-				Lo que no te dicen
-			</h1>
-			<p class="text-base leading-relaxed text-ink-muted sm:text-lg">
-				Cifras que sonaron en noticias y reportes oficiales, ya cruzadas con inflación
-				(<Glosario id="ipc" />), tamaño del país (<Glosario id="pib" />), diferencia en
-				{' '}<Glosario id="pp" /> y ejecución real entre <Glosario id="apropiado" /> y
-				{' '}<Glosario id="pagado" />. Si escuchaste otro dato, abre la calculadora libre más abajo.
-			</p>
-		</div>
+	<header class="intro">
+		<h1>¿Cuánto subió <span class="subrayado">de verdad</span>?</h1>
+		<p class="entrada">Si te dicen que el presupuesto creció, vale la pena preguntar cuánto alcanza a comprar. Compara dos cifras y mira qué pasa al descontar la inflación.</p>
+	</header>
+	<section id="comprobador-libre" tabindex="-1" aria-label="Calculadora libre de cifras">
+		<ComprobadorCifras {datos} client:visible />
 	</section>
-
-	<!-- Feed protagonista: cards ya calculadas del debate reciente -->
-	<section aria-labelledby="conversacion-titulo" class="mt-8 space-y-5">
-		<div class="flex flex-wrap items-end justify-between gap-3">
-			<div class="max-w-2xl space-y-1">
-				<h2 id="conversacion-titulo" class="font-display text-2xl font-semibold text-ink">
-					En la conversación esta semana
-				</h2>
-				<p class="text-sm text-ink-muted sm:text-base">
-					Cada tarjeta traduce el titular a plata de hoy o ejecución real en caja, lista para
-					compartir o ajustar.
-				</p>
-			</div>
-			<a
-				href="#comprobador-libre"
-				class="text-xs font-semibold text-accent underline decoration-blue-200 underline-offset-4 hover:decoration-accent"
-			>
-				¿Tienes otra cifra? Ir a la calculadora ↓
-			</a>
-		</div>
-
-		<VerificacionesFeed client:visible {verificaciones} />
-	</section>
-
-	<!-- Comprobador interactivo secundario y colapsable -->
-	<section id="comprobador-libre" aria-label="Calculadora libre de cifras" class="mt-10 scroll-mt-6">
-		<details
-			id="comprobador-detalles"
-			class="group rounded-2xl border border-border bg-surface"
-		>
-			<summary
-				class="flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 transition-colors hover:bg-bg/60 sm:px-7"
-			>
-				<div class="space-y-1">
-					<div class="flex flex-wrap items-center gap-2">
-						<span class="font-display text-base font-semibold text-ink sm:text-lg">
-							¿Escuchaste otro dato? Compruébalo tú mismo
-						</span>
-						<span
-							class="inline-flex items-center rounded-full border border-border bg-bg px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-subtle"
-						>
-							Calculadora libre
-						</span>
-					</div>
-					<p class="text-xs text-ink-muted sm:text-sm">
-						Escribe cualquier porcentaje nominal o inflación para ver el efecto real y convertirlo
-						en tarjeta.
-					</p>
-				</div>
-				<svg
-					class="h-5 w-5 shrink-0 text-ink-subtle transition-transform group-open:rotate-180"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-				>
-					<path d="m6 9 6 6 6-6"></path>
-				</svg>
-			</summary>
-
-			<div class="border-t border-border p-3 sm:p-5">
-				<ComprobadorCifras client:visible />
-			</div>
-		</details>
-	</section>
-
+	<p class="mt-4 text-sm text-ink-muted">
+		Glosario · <Glosario id="ipc" /> · <Glosario id="pib" /> · <Glosario id="pp" /> · <Glosario id="apropiado" /> · <Glosario id="pagado" />
+	</p>
 	<!-- Gráfica histórica multi-gobierno -->
 	<section
 		id="serie-historica"
-		aria-label="Serie histórica multi-gobierno 2010 a 2026"
-		class="mt-10 scroll-mt-6 space-y-3"
+		aria-label="Serie histórica multi-gobierno desde 2010"
+		class="mt-section scroll-mt-6 space-y-3"
 	>
-		<SerieHistoricaChart client:visible {serie} />
-		<div class="rounded-2xl border border-border bg-surface px-5 py-3">
-			<FuentePie
-				fuente={serie.fuente}
-				urlOficial={serie.urlOficial}
-				fechaCorte={serie.fechaCorte}
-				nota={serie.metodologia}
-			/>
-		</div>
+		<Deuda {serie} />
+		<Tendencias {serie} />
+	</section>
+	<section aria-labelledby="conversacion-titulo" class="mt-section space-y-5">
+		<h2 id="conversacion-titulo" class="section-title">Cifras en conversación</h2>
+		<VerificacionesFeed client:visible {verificaciones} />
 	</section>
 
-	<!-- Los 5 trucos con cifras más usados (0 KB JS) -->
-	<section aria-labelledby="trucos-titulo" class="mt-12 space-y-5">
-		<div class="max-w-2xl space-y-1.5">
-			<h2 id="trucos-titulo" class="font-display text-2xl font-semibold text-ink">
-				Los 5 trucos con cifras más usados
-			</h2>
-			<p class="text-sm text-ink-muted sm:text-base">
-				Guía rápida para detectar omisiones frecuentes en discursos, ruedas de prensa y cadenas de WhatsApp.
-			</p>
-		</div>
-
-		<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-			{
-				trucos.map((truco) => (
-					<article class="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-bg p-5">
-						<div class="space-y-3">
-							<div class="flex items-center justify-between gap-2">
-								<span class="num text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">
-									Truco #{truco.numero}
-								</span>
-								<span class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-warn">
-									OJO AL DATO
-								</span>
-							</div>
-
-							<h3 class="font-display text-lg font-semibold leading-snug text-ink">
-								{truco.titulo}
-							</h3>
-
-							<div class="space-y-2.5 text-sm">
-								<div class="rounded-xl border border-border bg-surface p-3">
-									<p class="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">
-										Lo que dicen
-									</p>
-									<p class="mt-1 font-medium leading-snug text-ink">
-										{truco.loQueDicen}
-									</p>
-								</div>
-
-								<div class="rounded-xl border border-amber-200/70 bg-amber-50/50 p-3">
-									<p class="text-[11px] font-semibold uppercase tracking-wide text-warn">
-										Lo que no te cuentan
-									</p>
-									<p class="mt-1 leading-relaxed text-ink-muted">
-										{truco.loQueNoTeCuentan}
-									</p>
-								</div>
-							</div>
-
-							<p class="num rounded-lg border border-border bg-bg px-3 py-2 text-xs font-medium text-ink">
-								{truco.ejemploCifra}
-							</p>
-						</div>
-
-						<details class="group border-t border-border pt-3 text-xs">
-							<summary class="flex cursor-pointer list-none items-center justify-between font-semibold text-accent hover:underline">
-								<span>Cómo verificarlo</span>
-								<svg
-									class="h-3.5 w-3.5 transition-transform group-open:rotate-180"
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="2"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									aria-hidden="true"
-								>
-									<path d="m6 9 6 6 6-6"></path>
-								</svg>
-							</summary>
-							<p class="mt-2 leading-relaxed text-ink-muted">
-								{truco.comoVerificar}
-							</p>
-						</details>
-					</article>
-				))
-			}
-		</div>
+	<section aria-labelledby="trucos-titulo" class="mt-section max-w-3xl">
+		<h2 id="trucos-titulo" class="section-title">¿Detectas el truco? · Ejemplos</h2>
+		<RetosCifras client:visible {trucos} />
 	</section>
 </BaseLayout>

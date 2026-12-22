@@ -1,11 +1,26 @@
 ---
-export const prerender = true;
+export const prerender = false;
+import { leerCifras } from '../lib/actualizar';
+import { macroPara } from '../lib/cifras';
+const datos = await leerCifras(Astro.locals);
 
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { NOTA_LIMITE_MODO_CASA, UVT_2026_COP } from '../lib/calculo';
-import { formatCOP } from '../lib/format';
+import { formatCOP, formatFechaCorte, formatPorcentaje } from '../lib/format';
+
+
+const { deudaPublica, deficitFiscal, ejecucionPGN, recaudoDIAN } = macroPara(datos);
+const fichas = [
+	{ dato: deudaPublica, titulo: 'Deuda bruta del GNC', cifra: formatPorcentaje(deudaPublica.valor) + ' del PIB', nota: 'Deuda del Gobierno Nacional dividida por el PIB del mismo periodo. Los cierres desde 2019 son preliminares.' },
+	{ dato: deficitFiscal, titulo: 'Balance del GNC', cifra: formatPorcentaje(deficitFiscal.valor) + ' del PIB', nota: 'Balance fiscal publicado en el cuadro 6 del Banco de la República. Puede diferir de la resta de los porcentajes mostrados.' },
+	{ dato: ejecucionPGN, titulo: 'Presupuesto pagado', cifra: formatPorcentaje(ejecucionPGN.pagadoPct), nota: 'Pagos acumulados divididos por la apropiación vigente.' },
+	{ dato: recaudoDIAN, titulo: 'Recaudo', cifra: formatPorcentaje(recaudoDIAN.cumplimientoPct), nota: 'Recaudo acumulado dividido por la meta del año.' },
+];
 
 const fuentes = [
+	{dominio:'Recaudo bruto',entidad:'DIAN',id:'Total nacional por seccionales',frecuencia:'Mensual',url:recaudoDIAN.urlOficial,nota:'En millones de pesos corrientes. Comprobamos la suma de las seccionales antes de publicar el acumulado.'},
+	{dominio:'Meta del recaudo y proyecciones',entidad:'CARF',id:'Seguimiento fiscal',frecuencia:'Revisión editorial',url:'https://www.carf.gov.co/documents/d/guest/seguimiento-fiscal-noviembre',nota:'La meta anual corresponde al Plan Financiero de agosto de 2026.'},
+	{dominio:'Inflación anual',entidad:'DANE',id:'Total IPC',frecuencia:'Mensual',url:datos.referencia.urlIpc,nota:'Usamos el mismo mes que la comparación interanual del PGN.'},
 	{
 		dominio: 'Presupuesto nacional (PGN)',
 		entidad: 'MinHacienda en datos.gov.co',
@@ -32,10 +47,10 @@ const fuentes = [
 	},
 	{
 		dominio: 'Series macro multi-gobierno',
-		entidad: 'Banco de la República (SUAMECA)',
-		id: 'Serie 6100 · SPNF',
+		entidad: 'Banco de la República · Indicadores económicos',
+		id: 'Cuadro 6 · GNC',
 		frecuencia: 'Trimestral / anual',
-		url: 'https://suameca.banrep.gov.co/estadisticas-economicas/informacionSerie/6100/sector_publico_no_financiero',
+		url: deudaPublica.urlOficial,
 		nota: 'Referencia para balance fiscal y deuda pública comparando varios gobiernos.',
 	},
 	{
@@ -65,16 +80,16 @@ const formulas = [
 	{
 		titulo: 'Como % del PIB',
 		expresion: '% PIB = (valor / PIB) × 100',
-		detalle: 'Sirve para comparar cifras entre 2010 y 2026 según el tamaño real de la economía.',
+		detalle: 'Sirve para comparar cifras desde 2010 según el tamaño real de la economía.',
 	},
 	{
 		titulo: 'Conversión de UVT (2026)',
 		expresion: `Pesos = UVT × ${formatCOP(UVT_2026_COP)}`,
-		detalle: 'Referencia base para traducir topes de reformas tributarias a salarios mensuales (95 UVT ≈ $4,9M/mes).',
+		detalle: '95 UVT equivalen a $4.975.530. Referencia de 2026 según la Resolución 238 de 2025 de la DIAN.',
 	},
 	{
-		titulo: 'Modo Casa (escala de déficit)',
-		expresion: 'Gasto hogar = ingreso × (1 + déficit% / 100)',
+		titulo: 'El déficit a escala de un ingreso mensual',
+		expresion: `Gasto del hogar ≈ ingreso mensual × (${formatPorcentaje(deficitFiscal.gastosPctPib)} ÷ ${formatPorcentaje(deficitFiscal.ingresosPctPib)})`,
 		detalle: NOTA_LIMITE_MODO_CASA,
 	},
 ] as const;
@@ -84,38 +99,73 @@ const formulas = [
 	title="Metodología y fuentes — Colombobos"
 	description="Fórmulas abiertas, reglas de neutralidad y catálogo de fuentes estatales oficiales que respaldan cada cifra de Colombobos."
 >
-	<section class="max-w-3xl space-y-3">
-		<p class="text-xs font-semibold uppercase tracking-wider text-accent">Transparencia auditable</p>
-		<h1 class="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-			Metodología y fuentes oficiales
-		</h1>
-		<p class="text-base text-ink-muted">
-			Cada cifra en <strong class="font-semibold text-ink">Colombobos</strong> debe poder rastrearse
-			en dos clics hasta un portal estatal oficial. Aquí explicamos exactamente cómo calculamos y qué
-			límites tienen los datos.
-		</p>
+	<header class="intro">
+		<h1>¿De dónde salen los <span class="subrayado">datos</span>?</h1>
+		<p class="entrada">Busca una cifra para ver cómo la calculamos, de qué fecha es y dónde puedes consultar la fuente original.</p>
+	</header>
+	<section id="catalogo" class="space-y-5">
+		<input type="search" aria-label="Buscar cifra, entidad o fórmula" placeholder="Busca una cifra, entidad o fórmula"
+			class="h-12 w-full border-b border-ink-muted" />
+		<p role="status" class="text-sm text-ink-muted"></p>
+		{fichas.map(({ dato, titulo, cifra, nota }, i) => (
+			<details id={dato.id} open={i === 0} class="open:pb-4">
+				<summary class="py-2 text-lg font-semibold hover:text-accent sm:text-xl">{titulo} · {cifra}</summary>
+				<p class="my-4 max-w-3xl leading-relaxed text-ink-muted">{nota} {dato.metodologia}</p>
+				<a class="text-accent underline underline-offset-4" target="_blank" rel="noreferrer" href={dato.urlOficial}>{dato.fuente} · {formatFechaCorte(dato.fechaCorte)} ↗</a>
+			</details>
+		))}
 	</section>
+	<script>
+		const catalogo = document.getElementById('catalogo')!;
+		const buscar = catalogo.querySelector('input')!;
+		const registros = catalogo.parentElement!.querySelectorAll<HTMLElement>('#catalogo details, article, tbody tr');
+		const normalizar = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+		function filtrar() {
+			const consulta = normalizar(buscar.value);
+			let total = 0;
+			for (const fila of registros) {
+				fila.hidden = !normalizar(fila.textContent || '').includes(consulta);
+				if (!fila.hidden) total++;
+			}
+			for (const seccion of catalogo.parentElement!.querySelectorAll('section:not(#catalogo)')) {
+				seccion.toggleAttribute('hidden', !seccion.querySelector('article:not([hidden]), tbody tr:not([hidden])'));
+			}
+			catalogo.querySelector('[role=status]')!.textContent = consulta ? total ? 'Coincidencias · ' + total : 'Sin resultados. Prueba otro término.' : '';
+		}
+		function abrirFicha() {
+			const ficha = document.getElementById(location.hash.slice(1));
+			if (ficha instanceof HTMLDetailsElement) {
+				buscar.value = '';
+				filtrar();
+				ficha.open = true;
+				ficha.scrollIntoView();
+			}
+		}
+		buscar.oninput = filtrar;
+		window.addEventListener('hashchange', abrirFicha);
+		abrirFicha();
+	</script>
 
-	<section class="mt-10 space-y-4">
-		<h2 class="font-display text-xl font-semibold text-ink">Reglas de neutralidad</h2>
-		<div class="grid gap-4 md:grid-cols-3">
-			<article class="rounded-2xl border border-border bg-surface p-5">
-				<h3 class="font-display text-base font-semibold text-ink">Varios gobiernos</h3>
-				<p class="mt-1.5 text-sm text-ink-muted">
-					Las gráficas históricas comparan periodos presidenciales completos (2010–2026), nunca un
+	<section class="mt-section space-y-7">
+		<h2 class="section-title">Reglas de neutralidad</h2>
+		<div class="grid gap-10 md:grid-cols-3">
+			<article>
+				<h3 class="font-display text-xl font-semibold text-ink">Varios gobiernos</h3>
+				<p class="mt-3 leading-relaxed text-ink-muted">
+					Las gráficas históricas comparan varios periodos presidenciales desde 2010, nunca un
 					solo mandato aislado.
 				</p>
 			</article>
-			<article class="rounded-2xl border border-border bg-surface p-5">
-				<h3 class="font-display text-base font-semibold text-ink">Dos lados simétricos</h3>
-				<p class="mt-1.5 text-sm text-ink-muted">
+			<article>
+				<h3 class="font-display text-xl font-semibold text-ink">Dos lados simétricos</h3>
+				<p class="mt-3 leading-relaxed text-ink-muted">
 					En cada reforma en trámite mostramos el mismo peso para <em>Lo que defienden</em> y{' '}
 					<em>Lo que critican</em>.
 				</p>
 			</article>
-			<article class="rounded-2xl border border-border bg-surface p-5">
-				<h3 class="font-display text-base font-semibold text-ink">Corte real sin inventos</h3>
-				<p class="mt-1.5 text-sm text-ink-muted">
+			<article>
+				<h3 class="font-display text-xl font-semibold text-ink">Corte real sin inventos</h3>
+				<p class="mt-3 leading-relaxed text-ink-muted">
 					Cuando una entidad pública lleva rezago, mostramos la fecha real del dato en lugar de
 					rellenar meses faltantes.
 				</p>
@@ -123,29 +173,37 @@ const formulas = [
 		</div>
 	</section>
 
-	<section class="mt-12 space-y-4">
-		<h2 class="font-display text-xl font-semibold text-ink">Fórmulas que usamos</h2>
-		<div class="grid gap-4 md:grid-cols-2">
+	<section class="mt-section space-y-7">
+		<h2 class="section-title">Fórmulas que usamos</h2>
+		<div class="grid gap-10 md:grid-cols-2">
 			{
-				formulas.map((f) => (
-					<article class="rounded-2xl border border-border bg-bg p-5">
-						<h3 class="font-display text-base font-semibold text-ink">{f.titulo}</h3>
-						<p class="num mt-2 rounded-lg border border-border bg-surface px-3 py-2 font-mono text-xs text-ink">
+				formulas.map((f, i) => (
+					<article id={i === 0 ? 'fisher' : undefined}>
+						<h3 class="font-display text-xl font-semibold text-ink">{f.titulo}</h3>
+						<p class="num mt-2 font-mono text-sm text-accent wrap-anywhere">
 							{f.expresion}
 						</p>
 						<p class="mt-2.5 text-sm text-ink-muted">{f.detalle}</p>
+							{i === 0 && <div class="mt-4 space-y-3">
+								<p class="relato">Ejemplo hipotético. Si el aumento es de <button class="vinculo" data-factor="0">8,4%</button> y la inflación es del <button class="vinculo" data-factor="1">7,11%</button>, el cambio real es de <button class="vinculo" data-factor="2">1,2%</button>.</p>
+								<p class="num text-lg">(<span>1,084</span> ÷ <span>1,0711</span> − 1) × 100 ≈ <span>1,2%</span></p>
+								<p class="text-sm" role="status">Elige una cifra para ver dónde entra en el cálculo.</p>
+								<a class="vinculo" href="/sin-cuento#comprobador-libre">Probar con mis cifras →</a>
+							</div>}
+							<a class="vinculo mt-3 block" href={['/#tendencias','/#deuda','/reformas/reforma-tributaria-2026','/#casa'][i]}>Ver un ejemplo aplicado →</a>
 					</article>
 				))
 			}
 		</div>
 	</section>
 
-	<section class="mt-12 space-y-4">
-		<h2 class="font-display text-xl font-semibold text-ink">Fuentes oficiales conectadas</h2>
-		<div class="overflow-hidden rounded-2xl border border-border bg-bg">
-			<div class="overflow-x-auto">
+	<section class="mt-section space-y-7">
+		<h2 class="section-title">Directorio de fuentes</h2>
+		<p class="relato my-4">El presupuesto, el IPC, el recaudo bruto, la población nacional y SECOP II se consultan cada seis horas. Ante un fallo conservamos el último corte válido. Los informes del CARF, las normas y los indicadores territoriales llevan su propia fecha de revisión.</p>
+		<div>
+			<div class="directorio">
 				<table class="w-full border-collapse text-left text-sm">
-					<thead class="border-b border-border bg-surface text-xs uppercase tracking-wide text-ink-subtle">
+					<thead class="border-b border-border bg-surface text-xs uppercase tracking-wide text-ink-subtle max-md:sr-only">
 						<tr>
 							<th class="px-4 py-3 font-semibold">Dominio</th>
 							<th class="px-4 py-3 font-semibold">Entidad / Dataset</th>
@@ -169,7 +227,7 @@ const formulas = [
 										</a>
 										<span class="num mt-0.5 block text-xs text-ink-subtle">{f.id}</span>
 									</td>
-									<td class="px-4 py-3.5 text-xs text-ink-muted">{f.frecuencia}</td>
+									<td class="px-4 py-3.5 text-xs text-ink-muted"><span class="md:hidden">Frecuencia · </span>{f.frecuencia}</td>
 									<td class="px-4 py-3.5 text-xs text-ink-muted">{f.nota}</td>
 								</tr>
 							))
@@ -180,3 +238,25 @@ const formulas = [
 		</div>
 	</section>
 </BaseLayout>
+
+<script>
+	const factores = document.querySelectorAll<HTMLButtonElement>('#fisher [data-factor]');
+	const numeros = document.querySelectorAll('#fisher p.num span');
+	const notas = ['Sumamos 1 al aumento expresado como decimal.', 'Dividimos por el cambio de los precios para descontar la inflación.', 'Restamos 1 y multiplicamos por 100 para volver a porcentaje.'];
+	factores.forEach((boton, i) => {
+		boton.onclick = () => {
+			factores.forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
+			numeros.forEach((n, j) => n.classList.toggle('hallazgo', i === j));
+			document.querySelector('#fisher [role=status]')!.textContent = notas[i];
+		};
+	});
+</script>
+
+<style>
+	@media (width < 48rem) {
+		.directorio :is(table, tbody, td) { display: block; }
+		.directorio tr:not([hidden]) { display: grid; gap: .5rem; padding-block: 1.25rem; }
+		.directorio td { padding: 0; font-size: .875rem; overflow-wrap: anywhere; }
+		.directorio a { font-size: 1.125rem; font-weight: 600; }
+	}
+</style>

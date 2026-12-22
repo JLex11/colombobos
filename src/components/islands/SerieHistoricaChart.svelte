@@ -1,6 +1,9 @@
 <script lang="ts">
 	import type { SerieHistorica, PuntoSerieHistorica } from '../../lib/schemas';
 	import { formatPorcentaje, formatPP } from '../../lib/format';
+	import CifraAnimada from './CifraAnimada.svelte';
+	const conSigno = (n: number) => formatPorcentaje(n, { conSigno: true });
+	import { etiquetaHito, periodosPresidenciales } from '../../lib/hitos';
 
 	type ModoSerie = 'deuda' | 'variacion';
 
@@ -8,20 +11,34 @@
 		serie: SerieHistorica;
 	}
 
-	const { serie } = $props();
+	const { serie }: Props = $props();
 
-	let modo = $state<ModoSerie>('deuda');
-	let indiceActivo = $state(10); // 2020 · Pandemia COVID-19
+	let modo = $state<ModoSerie>('variacion');
+	let raiz: HTMLDivElement;
+	let destacada = $state('');
+	$effect(() => {
+		const detalle = raiz.closest<HTMLElement>('#tendencias');
+		if (!detalle) return;
+		function elegir() {
+			modo = 'variacion';
+			destacada = detalle?.dataset.serie ?? '';
+		}
+		elegir();
+		detalle.addEventListener('elegir-serie', elegir);
+		return () => detalle.removeEventListener('elegir-serie', elegir);
+	});
+	let indiceActivo = $state(serie.puntos.length - 1);
 	let svgEl = $state<SVGSVGElement | null>(null);
 
-	const W = 920;
-	const H = 300;
-	const PAD_LEFT = 54;
-	const PAD_RIGHT = 28;
+	let ancho = $state(920);
+	const W = $derived(Math.max(300, ancho || 920));
+	const H = $derived(W < 600 ? 232 : 300);
+	const PAD_LEFT = $derived(W < 600 ? 38 : 54);
+	const PAD_RIGHT = 18;
 	const PAD_TOP = 38;
 	const PAD_BOTTOM = 46;
-	const PLOT_W = W - PAD_LEFT - PAD_RIGHT;
-	const PLOT_H = H - PAD_TOP - PAD_BOTTOM;
+	const PLOT_W = $derived(W - PAD_LEFT - PAD_RIGHT);
+	const PLOT_H = $derived(H - PAD_TOP - PAD_BOTTOM);
 
 	const puntos = $derived(serie.puntos);
 	const total = $derived(puntos.length);
@@ -31,15 +48,9 @@
 	);
 
 	const bandasGobierno = $derived.by(() => {
-		const definicion = [
-			{ inicio: 2010, fin: 2014, etiqueta: 'Santos I', rango: '2010–2014', fill: '#FFFFFF' },
-			{ inicio: 2014, fin: 2018, etiqueta: 'Santos II', rango: '2014–2018', fill: '#F8FAFC' },
-			{ inicio: 2018, fin: 2022, etiqueta: 'Duque', rango: '2018–2022', fill: '#FFFFFF' },
-			{ inicio: 2022, fin: 2026, etiqueta: 'Petro', rango: '2022–2026', fill: '#F8FAFC' },
-		];
-		return definicion.map((b) => {
+		return periodosPresidenciales.map((b) => {
 			const x1 = xPorAnio(b.inicio);
-			const x2 = xPorAnio(b.fin);
+			const x2 = xPorAnio(Math.min(b.fin,puntos[total-1].anio));
 			return { ...b, x: x1, width: Math.max(0, x2 - x1), cx: (x1 + x2) / 2 };
 		});
 	});
@@ -60,7 +71,7 @@
 		if (modo === 'deuda') {
 			return { min: 30, max: 66, ticks: [30, 40, 50, 60] };
 		}
-		return { min: -5, max: 20, ticks: [-5, 0, 5, 10, 15, 20] };
+		return { min: -10, max: 25, ticks: [-10, -5, 0, 5, 10, 15, 20, 25] };
 	});
 
 	function yPorValor(v: number): number {
@@ -114,20 +125,8 @@
 	const hitos = $derived(
 		puntos
 			.map((p, i) => ({ punto: p, index: i, x: xPorIndice(i) }))
-			.filter((item) => item.punto.hito && item.punto.anio !== 2026),
+			.filter((item) => item.punto.hito && item.index !== total - 1),
 	);
-
-	const hitosAcceso = $derived.by(() => {
-		const definicion = [
-			{ anio: 2015, etiqueta: '2015 Petróleo' },
-			{ anio: 2020, etiqueta: '2020 Pandemia' },
-			{ anio: 2023, etiqueta: '2023 Tasas' },
-			{ anio: 2026, etiqueta: '2026 Hoy' },
-		];
-		return definicion
-			.map((item) => ({ ...item, index: puntos.findIndex((p) => p.anio === item.anio) }))
-			.filter((item) => item.index >= 0);
-	});
 
 	function actualizarIndiceDesdePointer(e: PointerEvent) {
 		if (!svgEl || total <= 1) return;
@@ -144,137 +143,80 @@
 
 	const activoX = $derived(xPorIndice(indiceActivo));
 	const activoXPct = $derived((activoX / W) * 100);
-	const tooltipEnIzquierda = $derived(activoXPct > 58);
+	const campo = $derived(modo === 'deuda' ? 'deudaPctPib' :
+		destacada === 'inflacionPct' ? 'inflacionPct' :
+		destacada === 'variacionNominalPct' ? 'variacionNominalPct' : 'variacionRealPct');
+	const valor = $derived(puntoActivo[campo]);
+	const activoY = $derived(yPorValor(valor));
+	// Reserva espacio para los tramos que pasan bajo el ancho de la etiqueta.
+	const vecinos = $derived(Math.ceil(56 * (total - 1) / PLOT_W));
+	const alturas = $derived(puntos.slice(Math.max(0, indiceActivo - vecinos), indiceActivo + vecinos + 1)
+		.flatMap(p => modo === 'deuda' ? [p.deudaPctPib] :
+			[p[campo], p.variacionNominalPct, p.variacionRealPct]).map(yPorValor));
+	const debajo = $derived(Math.min(...alturas) - PAD_TOP < 45);
+	const etiquetaY = $derived(debajo ? Math.max(...alturas) : Math.min(...alturas));
+	const decimales = $derived(indiceActivo === total - 1 ? 2 : 1);
+	const leyenda = [
+		['variacionNominalPct', 'Anunciado'],
+		['variacionRealPct', 'Real'],
+		['inflacionPct', 'Inflación'],
+	];
 
-	const deuda2022 = $derived(puntos.find((p) => p.anio === 2022)?.deudaPctPib ?? 54.2);
-	const deuda2026 = $derived(puntos.find((p) => p.anio === 2026)?.deudaPctPib ?? 58.4);
-	const delta2022_2026 = $derived(Math.round((deuda2026 - deuda2022) * 10) / 10);
-	const punto2026 = $derived(puntos.find((p) => p.anio === 2026) ?? puntoActivo);
+	const anterior = $derived(puntos[indiceActivo - 1]);
+	const pico = $derived(puntos.reduce((a, b) => a.deudaPctPib >= b.deudaPctPib ? a : b));
 </script>
 
-<div class="rounded-2xl border border-border bg-bg p-5 sm:p-7">
-	<!-- Header y toggle de serie -->
-	<div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-		<div class="space-y-1">
-			<h2 class="font-display text-xl font-semibold text-ink sm:text-2xl">
-				Serie histórica 2010–2026
-			</h2>
-			<p class="text-sm text-ink-muted">
-				Cuatro gobiernos en la misma regla para evitar recortar el calendario a conveniencia.
-			</p>
-		</div>
-
-		<div
-			role="tablist"
-			aria-label="Indicador de la serie histórica"
-			class="inline-flex rounded-lg border border-border bg-surface p-1"
-		>
-			<button
-				type="button"
-				role="tab"
-				aria-selected={modo === 'deuda'}
-				onclick={() => (modo = 'deuda')}
-				class={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-					modo === 'deuda'
-						? 'bg-bg text-accent shadow-sm ring-1 ring-border'
-						: 'text-ink-muted hover:text-ink'
-				}`}
-			>
-				Deuda (% del PIB)
-			</button>
-			<button
-				type="button"
-				role="tab"
-				aria-selected={modo === 'variacion'}
-				onclick={() => (modo = 'variacion')}
-				class={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-					modo === 'variacion'
-						? 'bg-bg text-accent shadow-sm ring-1 ring-border'
-						: 'text-ink-muted hover:text-ink'
-				}`}
-			>
-				Sin inflación vs. A plata de hoy
-			</button>
+<div id="periodos" class="@container mt-10 grid scroll-mt-6" bind:this={raiz}>
+	<div class="flex flex-wrap items-center justify-between gap-4">
+		<h3 class="text-xl font-semibold">Por periodo presidencial</h3>
+		<div role="group" aria-label="Indicador de la serie histórica" class="segments max-sm:hidden!">
+			<button aria-pressed={modo === 'variacion'} onclick={() => { modo = 'variacion'; destacada = ''; }}>Aumento anual</button>
+			<button aria-pressed={modo === 'deuda'} onclick={() => modo = 'deuda'}>Deuda (% del PIB)</button>
 		</div>
 	</div>
-
-	<!-- Píldoras de salto rápido a hitos -->
-	<div
-		role="group"
-		aria-label="Saltar a hito histórico"
-		class="mt-4 flex flex-wrap items-center gap-2"
-	>
-		<span class="text-[11px] font-medium text-ink-subtle">Saltar a hito:</span>
-		{#each hitosAcceso as h (h.anio)}
-			{@const activo = indiceActivo === h.index}
-			<button
-				type="button"
-				aria-pressed={activo}
-				onclick={() => (indiceActivo = h.index)}
-				class={`num cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-					activo
-						? 'border-accent bg-accent text-bg'
-						: 'border-border bg-bg text-ink-muted hover:border-ink-subtle hover:text-ink'
-				}`}
-			>
-				{h.etiqueta}
-			</button>
-		{/each}
+	<div class="flex items-center justify-between text-base font-semibold text-accent sm:hidden">
+		<select class="min-h-11" aria-label="Indicador de la serie histórica" bind:value={modo} onchange={() => destacada = ''}>
+			<option value="variacion">Aumento anual</option>
+			<option value="deuda">Deuda (% del PIB)</option>
+		</select>
+		<select class="min-h-11 num" aria-label="Año de la serie" bind:value={indiceActivo}>
+			{#each puntos as punto, i}
+				<option value={i}>{punto.anio}</option>
+			{/each}
+		</select>
 	</div>
 
-	<!-- Franja de lectura rápida -->
-	<div class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 text-xs">
-		{#if modo === 'deuda'}
-			<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-				<span class="text-ink-muted">
-					2022 → 2026:
-					<strong class="num font-semibold text-warn">{formatPP(delta2022_2026)}</strong>
-					<span class="num text-ink-subtle">({formatPorcentaje(deuda2022)} → {formatPorcentaje(deuda2026)})</span>
-				</span>
-				<span class="text-ink-muted">
-					Pico 2020: <strong class="num font-semibold text-ink">61,4%</strong>
-					<span class="text-ink-subtle">(Pandemia COVID-19)</span>
-				</span>
-			</div>
-			<div class="flex items-center gap-3 text-ink-subtle">
-				<span class="inline-flex items-center gap-1.5">
-					<span class="h-0.5 w-3 bg-accent"></span>Deuda/PIB
-				</span>
-				<span class="inline-flex items-center gap-1.5">
-					<span class="h-2 w-2 rounded-full bg-warn"></span>Hito
-				</span>
-			</div>
-		{:else}
-			<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-				<span class="text-ink-muted">
-					2026: <strong class="num font-semibold text-ink">{formatPorcentaje(punto2026.variacionNominalPct, { conSigno: true })}</strong> sin inflación
-					vs. <strong class="num font-semibold text-accent">{formatPorcentaje(punto2026.variacionRealPct, { conSigno: true })}</strong> a plata de hoy
-				</span>
-			</div>
-			<div class="flex flex-wrap items-center gap-3 text-ink-subtle">
-				<span class="inline-flex items-center gap-1.5">
-					<span class="h-0.5 w-3 border-t-2 border-dashed border-ink-subtle"></span>Sin inflación
-				</span>
-				<span class="inline-flex items-center gap-1.5">
-					<span class="h-0.5 w-3 bg-accent"></span>A plata de hoy
-				</span>
-				<span class="inline-flex items-center gap-1.5">
-					<span class="h-2.5 w-3 rounded-[2px] border border-warn/40 bg-warn/15"></span>Lo que se comió la inflación
-				</span>
-			</div>
-		{/if}
+	<div class="mt-3 text-sm text-ink-muted max-sm:order-1 sm:min-h-24" aria-live="polite" aria-atomic="true">
+		<div class="flex flex-wrap items-baseline justify-between gap-x-3">
+			<strong class="text-ink">{puntoActivo.anio} · {puntoActivo.gobierno.split(' (')[0].replace(' ' + puntoActivo.anio, '')}</strong>
+			{#if indiceActivo === total - 1}
+				<span class="hallazgo text-warn">Cierre anual</span>
+			{:else if puntoActivo.hito}
+				<span class="hallazgo text-warn">{puntoActivo.hito}</span>
+			{/if}
+		</div>
+		<dl class="mt-2 grid grid-cols-3 gap-2 max-sm:[&>div:nth-child(2)]:text-center max-sm:[&>div:last-child]:text-right sm:max-w-md sm:gap-12 max-[360px]:text-xs">
+			{#if modo === 'variacion'}
+				<div><dt>Anunciado</dt><dd><CifraAnimada valor={puntoActivo.variacionNominalPct} formato={conSigno} /></dd></div>
+				<div><dt>Real</dt><dd class={puntoActivo.variacionRealPct < 0 ? 'text-alert' : 'text-accent'}><CifraAnimada valor={puntoActivo.variacionRealPct} formato={conSigno} /></dd></div>
+			{:else}
+				<div><dt>Deuda / PIB</dt><dd class="text-accent"><CifraAnimada valor={puntoActivo.deudaPctPib} formato={formatPorcentaje} /></dd></div>
+				<div><dt>Pico en {pico.anio}</dt><dd>{formatPorcentaje(pico.deudaPctPib)}</dd></div>
+			{/if}
+			<div><dt>Inflación</dt><dd class="text-warn"><CifraAnimada valor={puntoActivo.inflacionPct} formato={n => formatPorcentaje(n, {decimales})} /></dd></div>
+		</dl>
 	</div>
 
 	<!-- Gráfica SVG con tooltip interactivo -->
-	<div class="relative mt-4 overflow-x-auto">
-		<div class="relative min-w-[620px]">
+	<div class="relative mt-2 min-w-0 sm:mt-5">
+		<div class="relative" bind:clientWidth={ancho}>
 			<svg
 				bind:this={svgEl}
 				viewBox={`0 0 ${W} ${H}`}
-				role="img"
+				role="group"
 				aria-label={modo === 'deuda'
-					? 'Gráfica de deuda pública como porcentaje del PIB entre 2010 y 2026 por gobierno'
-					: 'Gráfica comparando variación nominal sin inflación y variación real a plata de hoy entre 2010 y 2026'}
+					? 'Gráfica de deuda pública como porcentaje del PIB desde 2010 por gobierno'
+					: 'Aumento anunciado y aumento real desde 2010'}
 				onpointerdown={actualizarIndiceDesdePointer}
 				onpointermove={(e) => {
 					if (e.buttons === 1 || e.pointerType === 'touch') {
@@ -284,13 +226,15 @@
 				class="h-auto w-full touch-pan-y select-none"
 			>
 				<!-- Bandas por periodo presidencial -->
-				{#each bandasGobierno as b (b.etiqueta)}
+				{#each bandasGobierno as b, i (b.etiqueta)}
+					{@const activo = puntoActivo.anio >= b.inicio && puntoActivo.anio < b.fin}
 					<rect
+						class="transition-colors"
 						x={b.x}
 						y={PAD_TOP}
 						width={b.width}
 						height={PLOT_H}
-						fill={b.fill}
+						fill={activo ? '#DBEAFE' : i % 2 ? '#EFF4FB' : '#FFFFFF'}
 					/>
 					<line
 						x1={b.x}
@@ -302,10 +246,10 @@
 					/>
 					<text
 						x={b.cx}
-						y={PAD_TOP - 18}
+						y={PAD_TOP - 21}
 						text-anchor="middle"
-						fill="#475569"
-						font-size="11"
+						fill={activo ? '#1D4ED8' : '#334155'}
+						font-size={W < 420 ? 11 : 13}
 						font-weight="600"
 					>
 						{b.etiqueta}
@@ -315,10 +259,10 @@
 						y={PAD_TOP - 6}
 						text-anchor="middle"
 						fill="#64748B"
-						font-size="9.5"
+						font-size={W < 420 ? 10 : 11}
 						class="num"
 					>
-						{b.rango}
+						{b.inicio}–{b.fin}
 					</text>
 				{/each}
 				<line
@@ -395,20 +339,25 @@
 							/>
 						{/each}
 					{:else}
-						<path d={areaInflacion} fill="#B45309" fill-opacity="0.14" class="anim-fade-in" style="--fade-delay: 120ms;" />
+						{#if destacada === 'inflacionPct'}
+							<polyline points={puntos.map((p, i) => xPorIndice(i) + ',' + yPorValor(p.inflacionPct)).join(' ')}
+								fill="none" stroke="#b45309" stroke-width="3" stroke-linejoin="round" />
+						{:else}
+							<path d={areaInflacion} fill="#B45309" fill-opacity="0.14" class="anim-fade-in" style="--fade-delay: 120ms;" />
+						{/if}
 						<path
 							d={pathNominal}
-							pathLength="1"
+							style:opacity={destacada && destacada !== 'variacionNominalPct' ? .3 : 1}
 							fill="none"
 							stroke="#64748B"
 							stroke-width="2"
 							stroke-dasharray="5 4"
 							stroke-linecap="round"
 							stroke-linejoin="round"
-							class="anim-line-draw"
 						/>
 						<path
 							d={pathReal}
+							style:opacity={destacada && destacada !== 'variacionRealPct' ? .3 : 1}
 							pathLength="1"
 							fill="none"
 							stroke="#1D4ED8"
@@ -443,6 +392,8 @@
 						stroke-width="2.5"
 						style={`transform: translate(${activoX}px, ${yPorValor(puntoActivo.deudaPctPib)}px); transition: transform var(--duration-fast) var(--ease-smooth-out);`}
 					/>
+				{:else if destacada === 'inflacionPct'}
+					<circle cx={activoX} cy={activoY} r="6" fill="white" stroke="#b45309" stroke-width="2.5" />
 				{:else}
 					<circle
 						cx="0"
@@ -466,7 +417,7 @@
 
 				<!-- Etiquetas eje X -->
 				{#each puntos as p, i (p.anio)}
-					{#if p.anio % 2 === 0 || p.anio === 2026}
+					{#if (i % (W < 600 ? 4 : 2) === 0 && i < total - 2) || i === total - 1}
 						<text
 							x={xPorIndice(i)}
 							y={H - 20}
@@ -491,7 +442,8 @@
 						height={PLOT_H + 26}
 						fill="transparent"
 						role="button"
-						tabindex="0"
+						tabindex={i === indiceActivo ? 0 : -1}
+						aria-pressed={i === indiceActivo}
 						aria-label={`Ver datos del año ${p.anio}, ${p.gobierno}`}
 						onmouseenter={() => (indiceActivo = i)}
 						onfocus={() => (indiceActivo = i)}
@@ -502,127 +454,103 @@
 								indiceActivo = i;
 							} else if (e.key === 'ArrowRight') {
 								e.preventDefault();
-								indiceActivo = Math.min(total - 1, i + 1);
+								(e.currentTarget.nextElementSibling as SVGRectElement | null)?.focus();
 							} else if (e.key === 'ArrowLeft') {
 								e.preventDefault();
-								indiceActivo = Math.max(0, i - 1);
+								if (i > 0) (e.currentTarget.previousElementSibling as SVGRectElement)?.focus();
 							}
 						}}
-						class="cursor-pointer focus:outline-none"
+						class="cursor-pointer"
 					/>
 				{/each}
 			</svg>
-
-			<!-- Tooltip flotante HTML (solo escritorio / tablet >= 640px) -->
-			<div
-				class="pointer-events-none absolute top-12 z-10 hidden w-56 rounded-xl border border-border bg-bg p-3 shadow-lg shadow-slate-900/5 sm:block"
-				style={`transition: left var(--duration-quick) var(--ease-smooth-out); ${
-					tooltipEnIzquierda
-						? `left: calc(${activoXPct.toFixed(1)}% - 15rem);`
-						: `left: calc(${activoXPct.toFixed(1)}% + 0.85rem);`
-				}`}
-			>
-				<div class="flex items-start justify-between gap-2">
-					<span class="num font-display text-sm font-bold text-ink">{puntoActivo.anio}</span>
-					{#if puntoActivo.hito}
-						<span class="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-warn">
-							{puntoActivo.hito}
-						</span>
-					{/if}
-				</div>
-				<p class="mt-0.5 text-[11px] font-medium text-ink-subtle">{puntoActivo.gobierno}</p>
-
-				{#if modo === 'deuda'}
-					<div class="mt-2 space-y-1 border-t border-border pt-2 text-xs">
-						<div class="flex items-center justify-between">
-							<span class="text-ink-muted">Deuda / PIB</span>
-							<span class="num font-bold text-accent">{formatPorcentaje(puntoActivo.deudaPctPib)}</span>
-						</div>
-						<div class="flex items-center justify-between">
-							<span class="text-ink-muted">Inflación (IPC)</span>
-							<span class="num font-medium text-ink">{formatPorcentaje(puntoActivo.inflacionPct, { decimales: puntoActivo.anio === 2026 ? 2 : 1 })}</span>
-						</div>
-					</div>
-				{:else}
-					<div class="mt-2 space-y-1 border-t border-border pt-2 text-xs">
-						<div class="flex items-center justify-between">
-							<span class="text-ink-muted">Sin inflación</span>
-							<span class="num font-semibold text-ink">{formatPorcentaje(puntoActivo.variacionNominalPct, { conSigno: true })}</span>
-						</div>
-						<div class="flex items-center justify-between">
-							<span class="text-ink-muted">A plata de hoy</span>
-							<span class={`num font-bold ${puntoActivo.variacionRealPct < 0 ? 'text-alert' : 'text-accent'}`}>
-								{formatPorcentaje(puntoActivo.variacionRealPct, { conSigno: true })}
-							</span>
-						</div>
-						<div class="flex items-center justify-between">
-							<span class="text-ink-muted">Inflación (IPC)</span>
-							<span class="num font-medium text-warn">{formatPorcentaje(puntoActivo.inflacionPct, { decimales: puntoActivo.anio === 2026 ? 2 : 1 })}</span>
-						</div>
-						<div class="flex items-center justify-between border-t border-border/70 pt-1">
-							<span class="text-ink-subtle">Comió inflación</span>
-							<span class="num font-semibold text-warn">{formatPP(brechaInflacionActiva, { conSigno: false })}</span>
-						</div>
-					</div>
-				{/if}
-			</div>
+			<span class="etiqueta num" aria-hidden="true"
+				style:left={'clamp(4rem, ' + activoXPct + '%, 100% - 4rem)'}
+				style:top={(etiquetaY / H) * 100 + '%'}
+				class:debajo>
+				{puntoActivo.anio} · {formatPorcentaje(valor, {decimales: campo === 'inflacionPct' ? decimales : 1})}
+			</span>
 		</div>
 	</div>
 
-	<!-- Ficha limpia debajo de la gráfica en móvil (< 640px) -->
-	<div
-		aria-live="polite"
-		class="mt-3 rounded-xl border border-border bg-surface p-3.5 sm:hidden"
-	>
-		<div class="flex items-start justify-between gap-2">
-			<div>
-				<span class="num font-display text-base font-bold text-ink">{puntoActivo.anio}</span>
-				<span class="ml-2 text-xs font-medium text-ink-subtle">{puntoActivo.gobierno}</span>
-			</div>
-			{#if puntoActivo.hito}
-				<span class="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-warn">
-					{puntoActivo.hito}
-				</span>
+	{#if modo === 'variacion'}
+		<div role="group" aria-label="Destacar una serie" class="opciones -mt-3 justify-between gap-x-1! text-sm max-[360px]:text-xs sm:justify-center sm:gap-x-8!">
+			{#each leyenda as opcion}
+				<button aria-pressed={destacada === opcion[0]} onclick={() => destacada = destacada === opcion[0] ? '' : opcion[0]}>
+					<span class="muestra" aria-hidden="true"></span>{opcion[1]}
+				</button>
+			{/each}
+		</div>
+	{:else}
+		<div class="-mt-3 flex min-h-11 items-center justify-center gap-6 text-sm text-ink-muted">
+			<span class="flex items-center"><span class="muestra" aria-hidden="true"></span>Deuda / PIB</span>
+			<span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-warn" aria-hidden="true"></span>Hitos</span>
+		</div>
+	{/if}
+
+	<p class="order-2 mt-2 text-sm text-ink-muted @max-[59rem]:min-h-[2lh] @max-[31rem]:min-h-[3lh] @max-[21rem]:min-h-[4lh]">
+		{#if modo === 'variacion'}
+			{#if destacada === 'inflacionPct'}
+				La línea ámbar muestra la inflación anual.
+			{:else}
+				La franja ámbar separa el aumento anunciado del real.
 			{/if}
-		</div>
-
-		{#if modo === 'deuda'}
-			<div class="mt-2.5 grid grid-cols-2 gap-3 border-t border-border pt-2.5 text-xs">
-				<div>
-					<span class="block text-ink-subtle">Deuda / PIB</span>
-					<span class="num mt-0.5 block text-sm font-bold text-accent">{formatPorcentaje(puntoActivo.deudaPctPib)}</span>
-				</div>
-				<div>
-					<span class="block text-ink-subtle">Inflación (IPC)</span>
-					<span class="num mt-0.5 block text-sm font-semibold text-ink">{formatPorcentaje(puntoActivo.inflacionPct, { decimales: puntoActivo.anio === 2026 ? 2 : 1 })}</span>
-				</div>
-			</div>
+			En {puntoActivo.anio} la diferencia entre ambos aumentos fue de
+			<strong class="hallazgo">{formatPP(brechaInflacionActiva, {conSigno:false, completo:true})}</strong>.
+		{:else if anterior}
+			La deuda pasó de {formatPorcentaje(anterior.deudaPctPib)} en {anterior.anio} a <strong class="dato">{formatPorcentaje(puntoActivo.deudaPctPib)}</strong> del PIB en {puntoActivo.anio}.
 		{:else}
-			<div class="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-border pt-2.5 text-xs">
-				<div>
-					<span class="block text-ink-subtle">Sin inflación</span>
-					<span class="num mt-0.5 block text-sm font-semibold text-ink">{formatPorcentaje(puntoActivo.variacionNominalPct, { conSigno: true })}</span>
-				</div>
-				<div>
-					<span class="block text-ink-subtle">A plata de hoy</span>
-					<span class={`num mt-0.5 block text-sm font-bold ${puntoActivo.variacionRealPct < 0 ? 'text-alert' : 'text-accent'}`}>
-						{formatPorcentaje(puntoActivo.variacionRealPct, { conSigno: true })}
-					</span>
-				</div>
-				<div>
-					<span class="block text-ink-subtle">Inflación (IPC)</span>
-					<span class="num mt-0.5 block text-sm font-medium text-warn">{formatPorcentaje(puntoActivo.inflacionPct, { decimales: puntoActivo.anio === 2026 ? 2 : 1 })}</span>
-				</div>
-				<div>
-					<span class="block text-ink-subtle">Comió inflación</span>
-					<span class="num mt-0.5 block text-sm font-semibold text-warn">{formatPP(brechaInflacionActiva, { conSigno: false })}</span>
-				</div>
-			</div>
+			La serie de deuda empieza en {puntoActivo.anio}.
 		{/if}
-	</div>
-
-	<!-- Hint interactivo para móvil/teclado -->
-	<p class="mt-2.5 text-[11px] text-ink-subtle">
-		Desliza o arrastra sobre la gráfica, toca una píldora de hito o usa las flechas del teclado para mover la línea guía entre 2010 y 2026.
 	</p>
+
+	<div
+		role="group"
+		aria-label="Saltar a hito histórico"
+		class="segments order-3 mt-4 items-center max-sm:grid! max-sm:grid-cols-2 max-sm:text-sm"
+	>
+		<span class="col-span-2 text-sm text-ink-muted">Momentos clave</span>
+		{#each puntos as punto, i (punto.anio)}
+			{#if punto.hito || i === total - 1}
+				<button type="button" aria-pressed={indiceActivo === i} onclick={() => (indiceActivo = i)} class="num">
+					{punto.anio} {i === total - 1 ? 'Cierre' : etiquetaHito(punto.hito ?? '')}
+				</button>
+			{/if}
+		{/each}
+	</div>
 </div>
+
+<style>
+	path { transition: opacity var(--duration-quick); }
+	@media (prefers-reduced-motion: no-preference) {
+		.etiqueta { animation: cc-fade-in var(--duration-quick) ease-out; }
+	}
+	dd { font: 600 clamp(1.125rem, 3vw, 1.375rem)/1.3 var(--font-display); font-variant-numeric: tabular-nums; }
+	dd:not([class]) { color: var(--color-ink); }
+	.muestra { width: 1rem; margin-right: .35rem; border-top: 3px solid var(--color-accent); }
+	button:first-child .muestra { border-top: 2px dashed #64748b; }
+	button:last-child .muestra { height: .6rem; background: #b4530924; border: 1px solid #b4530999; }
+	button:last-child[aria-pressed=true] .muestra { height: 0; border: 0; border-top: 3px solid var(--color-warn); }
+	.etiqueta {
+		display: none;
+		position: absolute;
+		pointer-events: none;
+		translate: -50% calc(-100% - 12px);
+		white-space: nowrap;
+		padding: .25rem .55rem;
+		font-size: .8125rem;
+		font-weight: 600;
+		border-radius: .5rem;
+		background: rgb(255 255 255 / 78%);
+		backdrop-filter: blur(8px);
+		border: 1px solid rgb(255 255 255 / 85%);
+		box-shadow: 0 2px 10px #0f172a18;
+	}
+	.debajo { translate: -50% 12px; }
+	@media (width >= 40rem) {
+		svg:has(rect[role=button]:focus-visible) + .etiqueta { display: block; }
+	}
+	@media (width >= 40rem) and (hover: hover) {
+		svg:has(rect[role=button]:hover) + .etiqueta { display: block; }
+	}
+</style>

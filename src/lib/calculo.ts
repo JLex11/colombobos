@@ -1,5 +1,22 @@
-export const UVT_2026_COP = 51_579;
-export const DEFICIT_BASE_PCT = 5.1;
+export const UVT_2026_COP = 52_374;
+export const SALARIO_MINIMO_2026 = 1_750_905;
+
+/** Art. 383 ET. Base mensual ya depurada, tramos hasta 360 UVT. */
+export function ejemploRetencion(base: number) {
+	const uvt = UVT_2026_COP;
+	if (!Number.isFinite(base) || base < 0 || base > 360 * uvt) throw Error('Base fuera del simulador');
+	const segundo = base > 150 * uvt;
+	const excedente = Math.max(0,base - (segundo ? 150 : 95)*uvt);
+	const tarifa = segundo ? 28 : 19;
+	const fijo = segundo ? 10 * uvt : 0;
+	return {excedente,tarifa,fijo,retencion:Math.round(fijo + excedente * tarifa / 100)};
+}
+
+export function impuestoBebida2026(ml:number, gramosPor100:number) {
+	if (![ml,gramosPor100].every(x=>Number.isFinite(x) && x>=0)) throw Error('Cantidad inválida');
+	const tarifa = gramosPor100 < 5 ? 0 : gramosPor100 < 9 ? 40 : 68;
+	return {tarifa,impuesto:Math.round(ml*tarifa/100)};
+}
 
 export const NOTA_LIMITE_MODO_CASA =
 	'Ojo: un país no funciona idéntico a una casa. El Estado puede emitir deuda propia y cobra impuestos sobre toda la economía; esta analogía solo ayuda a dimensionar el tamaño del hueco.';
@@ -59,24 +76,25 @@ export function uvtAPesos(uvt: number, valorUvt = UVT_2026_COP): number {
 	return uvt * valorUvt;
 }
 
-/**
- * Traduce el déficit fiscal (% sobre la base de ingreso) a un presupuesto de hogar mensual.
- * Ej.: $4.000.000 con 5,1% -> gasta $4.204.000 (~$4,2M), hueco mensual de $204.000.
- */
+/** Ambos porcentajes tienen el mismo denominador (PIB), que se cancela en el cociente. */
 export function calcularModoCasa(
 	ingresoHogarMensual: number,
-	deficitPctSobreBase = DEFICIT_BASE_PCT,
+	{ ingresosPctPib, gastosPctPib }: { ingresosPctPib: number; gastosPctPib: number },
 ): ResultadoModoCasa {
 	if (!Number.isFinite(ingresoHogarMensual) || ingresoHogarMensual <= 0) {
 		throw new Error('El ingreso del hogar debe ser mayor que cero.');
 	}
-	const deficitMensual = Math.round(ingresoHogarMensual * (deficitPctSobreBase / 100));
-	const gasto = Math.round(ingresoHogarMensual + deficitMensual);
+	if (!Number.isFinite(ingresosPctPib) || ingresosPctPib <= 0 || !Number.isFinite(gastosPctPib) || gastosPctPib < 0) {
+		throw new Error('Revisa los ingresos y gastos del país.');
+	}
+	const proporcion = gastosPctPib / ingresosPctPib;
+	const gasto = Math.round(ingresoHogarMensual * proporcion);
+	const deficitMensual = gasto - Math.round(ingresoHogarMensual);
 	return {
 		ingreso: Math.round(ingresoHogarMensual),
 		gasto,
 		deficitMensual,
-		deficitPct: deficitPctSobreBase,
+		deficitPct: (proporcion - 1) * 100,
 		notaLimite: NOTA_LIMITE_MODO_CASA,
 	};
 }

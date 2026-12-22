@@ -3,18 +3,18 @@
 		"id": "inflacion",
 		"numero": 1,
 		"titulo": "No descontar la inflación",
-		"loQueDicen": "«Aprobamos el presupuesto más alto de la historia: subió +8,4%».",
+		"loQueDicen": "«Mi ingreso aumentó 10%».",
 		"loQueNoTeCuentan": "En pesos corrientes casi todos los años son récord solo porque todo se encarece. Sin restar el IPC, el anuncio infla cuánto alcanzó realmente.",
-		"ejemploCifra": "+8,4% sin inflación vs. +1,2% a plata de hoy (−7,2 pp se los comió la inflación).",
+		"ejemploCifra": "Si el ingreso sube 10% y los precios 9%, el aumento real es 0,92%.",
 		"comoVerificar": "Pasa la cifra a pesos constantes usando la fórmula de Fisher con el IPC del DANE."
 	},
 	{
 		"id": "papel-vs-pagado",
 		"numero": 2,
 		"titulo": "Confundir lo aprobado con lo pagado",
-		"loQueDicen": "«Destinamos $78,8 billones a educación o $40,2 billones a vías este año».",
+		"loQueDicen": "«Aprobamos $100 para educación».",
 		"loQueNoTeCuentan": "Una cosa es la plata anotada en el papel (apropiada) y otra la que ya tiene contrato o efectivamente salió del tesoro para obras y salarios.",
-		"ejemploCifra": "100% en papel · 81,0% con contrato · 68,2% ya pagado (31,8% sigue sin girar).",
+		"ejemploCifra": "De $100 aprobados se comprometieron $85 y se pagaron $70. Quedan $30 sin pagar.",
 		"comoVerificar": "Revisa las tres etapas (apropiado, comprometido y pagado) en MinHacienda (5phs-yqfw) o el PTE."
 	},
 	{
@@ -23,7 +23,7 @@
 		"titulo": "Mostrar la deuda sin el tamaño del país",
 		"loQueDicen": "«Recibimos la deuda más alta jamás vista en pesos».",
 		"loQueNoTeCuentan": "Un país que produce más también puede cargar una deuda más grande. Mirar solo el monto en pesos ignora la economía (PIB) y choques como la pandemia de 2020.",
-		"ejemploCifra": "Deuda/PIB: 36,4% en 2010 · pico 61,4% en 2020 · 54,2% en 2022 · 58,4% en Dic 2026 (+4,2 pp).",
+		"ejemploCifra": "Si la deuda y el PIB aumentan ambos 10%, su proporción se mantiene.",
 		"comoVerificar": "Compara siempre la deuda como % del PIB en la serie multi-gobierno de BanRep (SUAMECA)."
 	},
 	{
@@ -41,7 +41,7 @@
 		"titulo": "Recortar el calendario a conveniencia",
 		"loQueDicen": "«En mi gobierno bajó el déficit» o «en el anterior se disparó la inflación».",
 		"loQueNoTeCuentan": "Elegir un único trimestre favorable o un año de crisis global (como 2020) esconde la tendencia real de fondo y puede armar dos titulares opuestos con la misma tabla.",
-		"ejemploCifra": "1 trimestre elegido vs. 64 trimestres (serie completa 2010–2026 en cuatro gobiernos).",
+		"ejemploCifra": "Un trimestre elegido frente a los 64 trimestres de 2010 a 2025.",
 		"comoVerificar": "Exige siempre la serie de varios gobiernos completos antes de sacar conclusiones."
 	}
 ]

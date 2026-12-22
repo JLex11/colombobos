@@ -5,9 +5,19 @@ import {
 	formatFechaCorte,
 	formatPorcentaje,
 	formatPP,
+	formatPresupuesto,
 } from './format';
 
 describe('formatCOP', () => {
+	test('distingue millones, pesos, redondeo y puntos porcentuales', () => {
+		expect(formatPresupuesto(142_800_000_000)).toBe('$142.800 millones');
+		expect(formatPresupuesto(1_000_000)).toBe('$1 millón');
+		expect(formatPresupuesto(1_020_000)).toBe('≈ $1 millón');
+		expect(formatPresupuesto(1_234_567)).toBe('≈ $1,2 millones');
+		expect(formatPresupuesto(9000)).toBe('$9.000');
+		expect(formatPP(-1, { completo: true })).toBe('−1,0 punto porcentual');
+		expect(formatPP(4.2, { completo: true })).toBe('+4,2 puntos porcentuales');
+	});
 	test('formatea pesos completos con puntos de miles', () => {
 		expect(formatCOP(5_500_000, { sufijo: '/mes' })).toBe('$5.500.000/mes');
 		expect(formatCOP(1_840_000)).toBe('$1.840.000');

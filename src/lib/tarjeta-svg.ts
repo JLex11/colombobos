@@ -1,5 +1,14 @@
 import type { TarjetaFormato, TarjetaPayload, TarjetaTema } from './schemas';
-import { formatCOP, formatPP } from './format';
+import { formatBillones, formatCOP, formatPP, formatFechaCorte, formatPorcentaje } from './format';
+import { comparaciones, macroPara, respaldo, serie as serieTarjeta, verificacionesPara, type Datos } from './cifras';
+import { calcularModoCasa, variacionRealPct } from './calculo';
+import { calcularVerificacionCard } from './verificaciones';
+
+export { serieTarjeta };
+export function ingresoTarjeta(valor?: number | string | null) {
+	const monto = Number(valor);
+	return monto >= 500_000 && monto <= 20_000_000 && monto % 100_000 === 0 ? monto : 4_000_000;
+}
 
 export interface DimensionesTarjeta {
 	width: number;
@@ -34,163 +43,43 @@ export const TARJETA_DIMENSIONES: Record<TarjetaFormato, DimensionesTarjeta> = {
 	'16:9': { width: 1200, height: 630 },
 };
 
-export const TARJETAS_PRESET: readonly TarjetaPreset[] = [
-	{
-		id: 'inflacion-presupuesto',
-		etiquetaCorta: 'Presupuesto vs. inflación',
-		badge: 'OJO AL DATO',
-		tonoBadge: 'warn',
-		titulo: '«Aprobamos el presupuesto más alto de la historia»',
-		cifraPrincipal: '+8,4%',
-		cifraComparada: '+1,2%',
-		brechaLabel: '−7,2 pp se los comió la inflación',
-		contexto:
-			'Sin inflación el anuncio suena grande, pero a plata de hoy el aumento real fue apenas +1,2%.',
-		modoCasaLabel:
-			'En un hogar de $4.000.000/mes, el aumento real equivale a $48.000, no a $336.000.',
-		fuente: 'MinHacienda PGN · DANE IPC',
-		fechaCorte: 'Dic 2026',
-		rutaCorta: 'colombobos.co/sin-cuento',
-		barras: [
-			{
-				etiqueta: 'Sin inflación (nominal)',
-				valorTexto: '+8,4%',
-				porcentaje: 84,
-				tono: 'muted',
-			},
-			{
-				etiqueta: 'A plata de hoy (real)',
-				valorTexto: '+1,2%',
-				porcentaje: 12,
-				tono: 'accent',
-			},
-		],
-	},
-	{
-		id: 'deficit-fiscal',
-		etiquetaCorta: '¿Alcanza la plata? (Déficit)',
-		badge: 'PRESIÓN FISCAL',
-		tonoBadge: 'alert',
-		titulo: '¿Alcanza la plata? Ingresos vs. gastos del país',
-		cifraPrincipal: '−5,1% del PIB',
-		cifraComparada: '16,2% vs 21,3%',
-		brechaLabel: 'Ingresos 16,2% · Gastos 21,3% del PIB',
-		contexto:
-			'El Estado gasta más de lo que recauda cada año y cubre la diferencia con nueva deuda.',
-		modoCasaLabel:
-			'Si en tu casa entran $4M/mes, hoy se gastarían $4,2M/mes ($204.000 cubiertos con deuda).',
-		fuente: 'MinHacienda · BanRep (SPNF)',
-		fechaCorte: 'Dic 2026',
-		rutaCorta: 'colombobos.co/',
-		barras: [
-			{
-				etiqueta: 'Ingresos (% del PIB)',
-				valorTexto: '16,2%',
-				porcentaje: 76,
-				tono: 'ok',
-			},
-			{
-				etiqueta: 'Gastos (% del PIB)',
-				valorTexto: '21,3%',
-				porcentaje: 100,
-				tono: 'alert',
-			},
-		],
-	},
-	{
-		id: 'deuda-publica',
-		etiquetaCorta: 'Deuda e intereses',
-		badge: 'OJO AL DATO',
-		tonoBadge: 'warn',
-		titulo: 'Lo que debemos y lo que se va solo en intereses',
-		cifraPrincipal: '58,4% del PIB',
-		cifraComparada: '21% del PGN',
-		brechaLabel: '+4,2 pp entre 2022 y 2026',
-		contexto:
-			'De cada $100 del Presupuesto General, $21 se destinan solo al pago de deuda e intereses.',
-		modoCasaLabel:
-			'En un hogar de $4.000.000/mes, equivale a pagar $840.000 cada mes solo en cuotas.',
-		fuente: 'MinHacienda · Crédito Público',
-		fechaCorte: 'Dic 2026',
-		rutaCorta: 'colombobos.co/',
-		barras: [
-			{
-				etiqueta: 'Saldo de deuda (% del PIB)',
-				valorTexto: '58,4%',
-				porcentaje: 58.4,
-				tono: 'alert',
-			},
-			{
-				etiqueta: 'Intereses (% del PGN)',
-				valorTexto: '21,0%',
-				porcentaje: 21,
-				tono: 'warn',
-			},
-		],
-	},
-	{
-		id: 'ejecucion-pgn',
-		etiquetaCorta: 'Ejecución del PGN',
-		badge: 'REZAGO DE PAGO',
-		tonoBadge: 'accent',
-		titulo: 'Lo prometido en papel vs. lo ya pagado del PGN',
-		cifraPrincipal: '68,2% ya pagado',
-		cifraComparada: '81,0% con contrato',
-		brechaLabel: '31,8% de rezago frente al 100% En papel',
-		contexto:
-			'Sobre $543,2 billones: 100% En papel, 81,0% Con contrato y 68,2% Ya pagado a corte.',
-		modoCasaLabel:
-			'De cada $4.000.000 prometidos en el año, $1.272.000 todavía no salen como pago real.',
-		fuente: 'MinHacienda · datos.gov.co (5phs-yqfw)',
-		fechaCorte: 'Dic 2026',
-		rutaCorta: 'colombobos.co/',
-		barras: [
-			{
-				etiqueta: 'Con contrato (comprometido)',
-				valorTexto: '81,0%',
-				porcentaje: 81,
-				tono: 'accent',
-			},
-			{
-				etiqueta: 'Ya pagado (de 100% En papel)',
-				valorTexto: '68,2%',
-				porcentaje: 68.2,
-				tono: 'ok',
-			},
-		],
-	},
-	{
-		id: 'recaudo-dian',
-		etiquetaCorta: 'Recaudo DIAN vs. meta',
-		badge: 'META ANUAL',
-		tonoBadge: 'accent',
-		titulo: '¿Está entrando la plata esperada por impuestos?',
-		cifraPrincipal: '$264,5 billones',
-		cifraComparada: '96,0% de la meta',
-		brechaLabel: 'Faltante de $11,0 B frente a la meta de $275,5 B',
-		contexto:
-			'El recaudo acumulado va 4,0 pp por debajo de la meta anual fijada para la vigencia.',
-		modoCasaLabel:
-			'Si esperabas $4.000.000 en el mes, habrían entrado $3.840.000 (faltan $160.000).',
-		fuente: 'DIAN · MinHacienda (PTE)',
-		fechaCorte: 'Dic 2026',
-		rutaCorta: 'colombobos.co/',
-		barras: [
-			{
-				etiqueta: 'Meta anual vigente',
-				valorTexto: '$275,5 B',
-				porcentaje: 100,
-				tono: 'muted',
-			},
-			{
-				etiqueta: 'Recaudo acumulado (96,0%)',
-				valorTexto: '$264,5 B',
-				porcentaje: 96,
-				tono: 'accent',
-			},
-		],
-	},
-];
+function presets(datos:Datos): readonly TarjetaPreset[] {
+	const {deficitFiscal:f,deudaPublica:d,ejecucionPGN:p,recaudoDIAN:r}=macroPara(datos);
+	const [c]=comparaciones(datos);
+	const real=variacionRealPct(c.nominalPct,c.inflacionPct);
+	const pct=(n:number)=>formatPorcentaje(n,{conSigno:true,decimales:2});
+	const barra=(etiqueta:string,n:number,porcentaje=n):TarjetaBarra=>({etiqueta,valorTexto:formatPorcentaje(n),porcentaje});
+	const meta=(v:typeof p|typeof r|typeof d|typeof f)=>({fuente:v.fuente,fechaCorte:formatFechaCorte(v.fechaCorte),rutaCorta:'colombobos.co/',badge:'OJO AL DATO'});
+	const antes=serieTarjeta.puntos.find(p=>p.anio===2022)!;
+	const pico=serieTarjeta.puntos.reduce((a,b)=>a.deudaPctPib>b.deudaPctPib?a:b);
+	const escala=Math.max(Math.abs(c.nominalPct),Math.abs(real),0.01);
+	return [
+		{id:'inflacion-presupuesto',etiquetaCorta:'Presupuesto vs. inflación',badge:'OJO AL DATO',tonoBadge:'warn',
+			titulo:'¿Cuánto cambió el presupuesto vigente?',cifraPrincipal:pct(c.nominalPct),cifraComparada:pct(real),
+			brechaLabel:formatPP(real-c.nominalPct)+' por inflación',
+			contexto:'Frente al mismo mes del año anterior. IPC anual de '+formatPorcentaje(c.inflacionPct,{decimales:2})+'.',
+			fuente:'MinHacienda PGN · DANE IPC',fechaCorte:formatFechaCorte(c.fechaCorte),rutaCorta:'colombobos.co/sin-cuento',
+			barras:[{etiqueta:'Nominal',valorTexto:pct(c.nominalPct),porcentaje:100*Math.abs(c.nominalPct)/escala,tono:'muted'},
+				{etiqueta:'Real',valorTexto:pct(real),porcentaje:100*Math.abs(real)/escala,tono:real<0?'alert':'ok'}]},
+		{...meta(f),id:'deficit-fiscal',etiquetaCorta:'Balance fiscal',tonoBadge:'alert',titulo:'Balance del Gobierno Nacional Central',
+			cifraPrincipal:formatPorcentaje(f.valor)+' del PIB',cifraComparada:formatPorcentaje(f.ingresosPctPib)+' ingresos',
+			brechaLabel:formatPorcentaje(f.gastosPctPib)+' gastos',contexto:'Cierre anual preliminar. Ingresos y gastos como porcentaje del PIB.',
+			barras:[barra('Ingresos',f.ingresosPctPib),barra('Gastos',f.gastosPctPib)]},
+		{...meta(d),id:'deuda-publica',etiquetaCorta:'Deuda bruta',tonoBadge:'accent',titulo:'Deuda bruta del Gobierno Nacional Central',
+			cifraPrincipal:formatPorcentaje(d.valor)+' del PIB',cifraComparada:formatPorcentaje(antes.deudaPctPib)+' en 2022',
+			brechaLabel:formatPP(d.valor-antes.deudaPctPib)+' frente a 2022',contexto:'Máximo de la serie desde 2010 en '+pico.anio+' con '+formatPorcentaje(pico.deudaPctPib)+' del PIB.',
+			barras:[barra('2022',antes.deudaPctPib),barra(d.fechaCorte.slice(0,4),d.valor)]},
+		{...meta(p),id:'ejecucion-pgn',etiquetaCorta:'Ejecución presupuestal',tonoBadge:'accent',titulo:'Pagos del presupuesto nacional',
+			cifraPrincipal:formatPorcentaje(p.pagadoPct)+' ya pagado',cifraComparada:formatPorcentaje(p.comprometidoPct)+' comprometido',
+			brechaLabel:formatPorcentaje(100-p.pagadoPct)+' sin pagar',contexto:'Presupuesto vigente de '+formatBillones(p.totalBillones,{decimales:2})+'. El saldo puede incluir recursos aún sin comprometer.',
+			barras:[barra('Comprometido',p.comprometidoPct),barra('Pagado',p.pagadoPct)]},
+		{...meta(r),id:'recaudo-dian',etiquetaCorta:'Recaudo DIAN',tonoBadge:'ok',titulo:'Recaudo bruto frente a la meta anual',
+			cifraPrincipal:formatBillones(r.valor),cifraComparada:formatBillones(r.metaBillones)+' de meta',
+			brechaLabel:formatPorcentaje(r.cumplimientoPct)+' de la meta anual',contexto:'Comparamos el recaudo bruto acumulado con la meta del año completo.',
+			barras:[barra('Meta anual',100),barra('Recaudado',r.cumplimientoPct)]},
+	];
+}
+export const TARJETAS_PRESET = presets(respaldo);
 
 interface PaletaTema {
 	bg: string;
@@ -221,7 +110,7 @@ const PALETAS: Record<TarjetaTema, PaletaTema> = {
 		inkMuted: '#475569',
 		inkSubtle: '#64748B',
 		border: '#E4E4E7',
-		accent: '#1D4ED8',
+		accent: '#244BE8',
 		accentBg: '#EFF6FF',
 		ok: '#047857',
 		okBg: '#ECFDF5',
@@ -235,13 +124,13 @@ const PALETAS: Record<TarjetaTema, PaletaTema> = {
 		brandMarkText: '#FFFFFF',
 	},
 	oscuro: {
-		bg: '#0F172A',
-		surface: '#1E293B',
+		bg: '#102052',
+		surface: '#1B3069',
 		ink: '#FFFFFF',
 		inkMuted: '#CBD5E1',
 		inkSubtle: '#94A3B8',
 		border: '#334155',
-		accent: '#60A5FA',
+		accent: '#FFD35A',
 		accentBg: '#172554',
 		ok: '#34D399',
 		okBg: '#064E3B',
@@ -284,10 +173,19 @@ export function obtenerPresetTarjeta(id: string | null | undefined): TarjetaPres
 }
 
 export const TARJETA_PERSONALIZADA_ID = 'dato-comprobado';
-export const TARJETA_FUENTE_PERSONALIZADA = 'Cálculo con fórmula Fisher · DANE IPC / MinHacienda';
-export const TARJETA_CORTE_PERSONALIZADA = 'Dic 2026';
+export const TARJETA_FUENTE_PERSONALIZADA = 'Simulación · Datos ingresados por el usuario';
+export const TARJETA_CORTE_PERSONALIZADA = 'Sin corte oficial';
+
+// Los enlaces se pueden editar. Solo atribuimos a una entidad el contenido íntegro del corte local.
+const referencias = (datos:Datos)=>verificacionesPara(datos).map((v) => ({
+	dato: v,
+	params: new URL(calcularVerificacionCard(v).enlaceTarjeta, 'https://colombobos.co').searchParams,
+}));
 
 export interface OpcionesTarjetaPersonalizada {
+	datos?: Datos;
+	ipc?: string | null;
+	ingreso?: number | string | null;
 	dato?: string | null;
 	nominal?: string | null;
 	real?: string | null;
@@ -353,11 +251,23 @@ export function construirPayloadPersonalizado(
 	const nominalLimpio = limpiarTextoPersonalizado(opciones.nominal, 28);
 	const realLimpio = limpiarTextoPersonalizado(opciones.real, 28);
 	const brechaInput = limpiarTextoPersonalizado(opciones.brecha, 100);
+	const referencia = referencias(opciones.datos??respaldo).find(({ params }) =>
+		(['dato', 'nominal', 'real', 'brecha'] as const).every(k => params.get(k) === opciones[k]),
+	)?.dato;
+	if (referencia && referencia.tipoCalculo !== 'inflacion') {
+		const preset = referencia.tipoCalculo === 'pib' ? 'deuda-publica'
+			: referencia.tema === 'impuestos' ? 'recaudo-dian' : 'ejecucion-pgn';
+		return {
+			...construirPayloadTarjeta({ datos:opciones.datos, dato: preset, formato, tema, incluirCasa, ingreso: opciones.ingreso }),
+			fuente: referencia.fuente,
+			fechaCorte: formatFechaCorte(referencia.fechaCorte),
+		};
+	}
 
-	const nominalNum = parsearPorcentajeLibre(nominalLimpio);
+	const nominalNum = referencia?.nominalPct ?? parsearPorcentajeLibre(nominalLimpio);
 	const realNum = parsearPorcentajeLibre(realLimpio);
 
-	const titulo = datoLimpio || 'Dato comprobado a plata de hoy';
+	const titulo = referencia?.titular ?? (datoLimpio || 'Dato comprobado a plata de hoy');
 	const cifraPrincipal = realLimpio || nominalLimpio || 'Sin cifra';
 	const cifraComparada = realLimpio && nominalLimpio ? nominalLimpio : undefined;
 
@@ -369,11 +279,11 @@ export function construirPayloadPersonalizado(
 	let barras: TarjetaBarra[] | undefined;
 	if (nominalNum !== null && realNum !== null) {
 		const maxAbs = Math.max(Math.abs(nominalNum), Math.abs(realNum), 0.1);
-		const pctNominal = Math.max(4, Math.min(100, Math.round((Math.abs(nominalNum) / maxAbs) * 100)));
-		const pctReal = Math.max(4, Math.min(100, Math.round((Math.abs(realNum) / maxAbs) * 100)));
+		const pctNominal = Math.round((Math.abs(nominalNum) / maxAbs) * 100);
+		const pctReal = Math.round((Math.abs(realNum) / maxAbs) * 100);
 		barras = [
 			{
-				etiqueta: 'Sin inflación (nominal)',
+				etiqueta: 'Anunciado (nominal)',
 				valorTexto: nominalLimpio,
 				porcentaje: pctNominal,
 				tono: 'muted',
@@ -388,29 +298,28 @@ export function construirPayloadPersonalizado(
 	}
 
 	const contexto =
-		nominalLimpio && realLimpio
-			? `Sin inflación suena a ${nominalLimpio}, pero a plata de hoy queda en ${realLimpio} al descontar el IPC con la fórmula de Fisher.`
-			: 'Verificación generada en Colombobos con contexto de inflación y fuente oficial auditable.';
+		referencia?.loQueNoTeCuentan ?? (nominalLimpio && realLimpio
+			? `Cambio nominal de ${nominalLimpio} y cambio real de ${realLimpio} en esta simulación.`
+			: 'Ejemplo personalizado en Colombobos.');
 
 	let modoCasaLabel: string | undefined;
 	if (incluirCasa) {
 		if (nominalNum !== null && realNum !== null) {
-			const montoNom = Math.round(4_000_000 * (Math.abs(nominalNum) / 100));
-			const montoReal = Math.round(4_000_000 * (Math.abs(realNum) / 100));
-			if (realNum < 0) {
-				modoCasaLabel = `En un hogar de $4.000.000/mes, representa una caída real de ${formatCOP(montoReal)} aunque en papel se vea como ${nominalLimpio}.`;
-			} else {
-				modoCasaLabel = `En un hogar de $4.000.000/mes, el cambio real equivale a ${formatCOP(montoReal)}, no a ${formatCOP(montoNom)}.`;
-			}
+			const ingreso = ingresoTarjeta(opciones.ingreso);
+			const ipc = referencia?.inflacionPct ?? parsearPorcentajeLibre(opciones.ipc);
+			const tasa = ipc !== null && ipc >= -20 && ipc <= 150 && nominalNum >= -90 && nominalNum <= 300
+				? variacionRealPct(nominalNum, ipc) : realNum;
+			const real = Math.round(tasa * 10) / 10 === realNum ? tasa : realNum;
+			modoCasaLabel = `Sobre ${formatCOP(ingreso)}, el cambio anunciado es ${formatCOP(ingreso * nominalNum / 100)} y el real es ${formatCOP(ingreso * real / 100)}.`;
 		} else {
 			modoCasaLabel =
-				'En un hogar de $4.000.000/mes, cada 1% equivale a $40.000 antes de descontar inflación.';
+				`Sobre ${formatCOP(ingresoTarjeta(opciones.ingreso))}, cada 1% equivale a ${formatCOP(ingresoTarjeta(opciones.ingreso) / 100)}.`;
 		}
 	}
 
 	return {
 		id: TARJETA_PERSONALIZADA_ID,
-		badge: 'OJO AL DATO',
+		badge: referencia ? 'OJO AL DATO' : 'SIMULACIÓN',
 		tonoBadge: 'warn',
 		titulo,
 		cifraPrincipal,
@@ -418,8 +327,8 @@ export function construirPayloadPersonalizado(
 		brechaLabel,
 		contexto,
 		modoCasaLabel,
-		fuente: TARJETA_FUENTE_PERSONALIZADA,
-		fechaCorte: TARJETA_CORTE_PERSONALIZADA,
+		fuente: referencia?.fuente ?? TARJETA_FUENTE_PERSONALIZADA,
+		fechaCorte: referencia ? formatFechaCorte(referencia.fechaCorte) : TARJETA_CORTE_PERSONALIZADA,
 		formato,
 		tema,
 		barras,
@@ -428,15 +337,49 @@ export function construirPayloadPersonalizado(
 }
 
 export function construirPayloadTarjeta(opciones: {
+	datos?: Datos;
+	ingreso?: number | string | null;
+	deuda?: string | null;
+	comparar?: string | null;
 	dato?: string | null;
 	formato?: string | null;
 	tema?: string | null;
 	incluirCasa?: boolean;
 }): TarjetaSvgInput {
-	const preset = obtenerPresetTarjeta(opciones.dato);
+	const datos=opciones.datos??respaldo;
+	const macro=macroPara(datos);
+	const [comparacion]=comparaciones(datos);
+	const lista=presets(datos);
+	const preset=lista.find(p=>p.id===opciones.dato)??lista[0];
 	const formato = normalizarFormato(opciones.formato);
 	const tema = normalizarTema(opciones.tema);
 	const incluirCasa = opciones.incluirCasa !== false;
+	const ingreso = ingresoTarjeta(opciones.ingreso);
+	const monto = (pct: number) => formatCOP(ingreso * pct / 100);
+	const analogias: Record<string, string> = {
+		'inflacion-presupuesto': `Cambio nominal de ${monto(comparacion.nominalPct)} y real de ${monto(variacionRealPct(comparacion.nominalPct, comparacion.inflacionPct))}.`,
+		'deficit-fiscal': `Con la misma proporción de gastos e ingresos faltarían ${formatCOP(calcularModoCasa(ingreso, macro.deficitFiscal).deficitMensual)} al mes.`,
+		'deuda-publica': `Una deuda de esa proporción sobre un año de ingresos sería de ${monto(macro.deudaPublica.valor*12)}.`,
+		'ejecucion-pgn': `Quedarían ${monto(100-macro.ejecucionPGN.pagadoPct)} pendientes de pago.`,
+		'recaudo-dian': `Para una meta de ese monto entrarían ${monto(macro.recaudoDIAN.cumplimientoPct)}.`,
+	};
+	const punto = serieTarjeta.puntos.find(p => String(p.anio) === opciones.deuda);
+	const base = serieTarjeta.puntos.find(p => String(p.anio) === opciones.comparar);
+	if (preset.id === 'deuda-publica' && punto && base && base !== punto) {
+
+		const etiqueta = (p: (typeof serieTarjeta.puntos)[number]) => String(p.anio);
+		return {
+			id: preset.id, formato, tema, badge: 'DEUDA / PIB', tonoBadge: 'accent',
+			titulo: `Deuda pública en ${etiqueta(punto)}`,
+			cifraPrincipal: formatPorcentaje(punto.deudaPctPib) + ' del PIB',
+			cifraComparada: formatPorcentaje(base.deudaPctPib) + ' en ' + etiqueta(base),
+			brechaLabel: formatPP(punto.deudaPctPib - base.deudaPctPib) + ' frente a ' + base.anio,
+			contexto: `En ${etiqueta(base)}, la deuda equivalía al ${formatPorcentaje(base.deudaPctPib)} del PIB.`,
+			fuente: serieTarjeta.fuente, fechaCorte: formatFechaCorte(serieTarjeta.fechaCorte),
+			barras: [base, punto].map(p => ({ etiqueta: etiqueta(p), porcentaje: p.deudaPctPib, valorTexto: formatPorcentaje(p.deudaPctPib) })),
+			rutaCorta: 'colombobos.co/',
+		};
+	}
 
 	return {
 		id: preset.id,
@@ -446,7 +389,7 @@ export function construirPayloadTarjeta(opciones: {
 		cifraComparada: preset.cifraComparada,
 		brechaLabel: preset.brechaLabel,
 		contexto: preset.contexto,
-		modoCasaLabel: incluirCasa ? preset.modoCasaLabel : undefined,
+		modoCasaLabel: incluirCasa ? `Ejemplo con ${formatCOP(ingreso)}. ${analogias[preset.id]}` : undefined,
 		fuente: preset.fuente,
 		fechaCorte: preset.fechaCorte,
 		formato,
@@ -671,7 +614,7 @@ function renderModoCasa(
 	const svg = [
 		`<rect x="${x}" y="${y}" width="${w}" height="${boxH}" rx="16" fill="${paleta.surface}" stroke="${paleta.border}" stroke-width="1.5"/>`,
 		`<rect x="${x}" y="${y + 12}" width="5" height="${Math.max(24, boxH - 24)}" rx="2.5" fill="${paleta.accent}"/>`,
-		`<text x="${x + padX}" y="${y + padY + labelSize - 1}" font-family="${FONT_SANS}" font-size="${labelSize}" font-weight="700" letter-spacing="0.08em" fill="${paleta.accent}">MODO CASA · HOGAR DE $4M/MES</text>`,
+		`<text x="${x + padX}" y="${y + padY + labelSize - 1}" font-family="${FONT_SANS}" font-size="${labelSize}" font-weight="700" letter-spacing="0.08em" fill="${paleta.accent}">EJEMPLO CON UN INGRESO MENSUAL</text>`,
 		`<text font-family="${FONT_SANS}" font-size="${fontSize}" font-weight="500" fill="${paleta.ink}">${renderTspans(lineas, x + padX, y + padY + labelSize + 10 + fontSize, lineH)}</text>`,
 	].join('\n');
 
@@ -981,7 +924,7 @@ export function construirTarjetaSvg(payload: TarjetaSvgInput): string {
 		formato,
 		tema,
 		fuente: payload.fuente.trim() || 'Fuente oficial por confirmar',
-		fechaCorte: payload.fechaCorte.trim() || 'Dic 2026',
+		fechaCorte: payload.fechaCorte.trim() || 'Sin corte oficial',
 	};
 
 	const contenido =

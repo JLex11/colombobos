@@ -8,7 +8,9 @@ import {
 
 export const prerender = false;
 
-export const GET: APIRoute = ({ url }) => {
+import { leerCifras } from '../../lib/actualizar';
+export const GET: APIRoute = async ({ url,locals }) => {
+	const datos = await leerCifras(locals);
 	const dato = url.searchParams.get('dato');
 	const nominal = url.searchParams.get('nominal');
 	const real = url.searchParams.get('real');
@@ -20,7 +22,9 @@ export const GET: APIRoute = ({ url }) => {
 	const incluirCasa = casaParam !== '0' && casaParam !== 'false';
 
 	const payload = tieneParamsPersonalizados({ dato, nominal, real, brecha })
-		? construirPayloadPersonalizado({
+		? construirPayloadPersonalizado({ datos,
+				ipc: url.searchParams.get('ipc'),
+				ingreso: url.searchParams.get('ingreso'),
 				dato,
 				nominal,
 				real,
@@ -29,7 +33,10 @@ export const GET: APIRoute = ({ url }) => {
 				tema,
 				incluirCasa,
 			})
-		: construirPayloadTarjeta({
+		: construirPayloadTarjeta({ datos,
+				ingreso: url.searchParams.get('ingreso'),
+				deuda: url.searchParams.get('deuda'),
+				comparar: url.searchParams.get('comparar'),
 				dato,
 				formato,
 				tema,

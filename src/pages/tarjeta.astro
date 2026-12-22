@@ -3,7 +3,9 @@ import TarjetaStudio from '../components/islands/TarjetaStudio.svelte';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { SITE_TITLE } from '../consts';
 
-export const prerender = true;
+export const prerender = false;
+import { leerCifras } from '../lib/actualizar';
+const datos = await leerCifras(Astro.locals);
 ---
 
 <BaseLayout
@@ -11,68 +13,35 @@ export const prerender = true;
 	description="Genera tarjetas listas para WhatsApp, historias de Instagram o X con cifras oficiales verificables, fuente y fecha de corte integradas."
 	activePath="/tarjeta"
 >
-	<div class="mb-8 space-y-4">
-		<a
-			href="/sin-cuento"
-			class="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted transition-colors hover:text-accent"
-		>
-			<svg
-				class="h-4 w-4"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				aria-hidden="true"
-			>
-				<path d="m15 18-6-6 6-6"></path>
-			</svg>
-			<span>Volver a Lo que no te dicen</span>
-		</a>
-
-		<div class="max-w-3xl space-y-2">
-			<span
-				class="inline-flex items-center rounded-full border border-accent/25 bg-accent/8 px-2.5 py-1 text-[11px] font-semibold tracking-wider text-accent uppercase"
-			>
-				Herramienta para compartir
-			</span>
-			<h1 class="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-				Arma tu tarjeta para WhatsApp
-			</h1>
-			<p class="text-base text-ink-muted">
-				Lista para enviar por WhatsApp, Instagram Stories o X. Elige la cifra, el formato y el
-				tema: la marca <strong class="font-semibold text-ink">{SITE_TITLE}</strong>, la fuente
-				oficial y la fecha de corte siempre salen integradas en la imagen.
-			</p>
-		</div>
-	</div>
-
-	<TarjetaStudio client:load />
-
+	<header class="intro">
+		<h1>¿Qué quieres <span class="subrayado">contar</span>?</h1>
+		<p class="entrada">Elige la cifra que quieres compartir y el formato que te sirve. La fuente y la fecha de corte van siempre con el dato.</p>
+	</header>
+	<!-- El dato del enlace determina la vista previa y los controles desde la primera pantalla. -->
+	<TarjetaStudio {datos} client:load temaInicial="oscuro" />
 	<section
 		aria-label="Notas sobre las tarjetas compartibles"
-		class="mt-8 grid gap-4 rounded-2xl border border-border bg-surface p-5 sm:grid-cols-3 sm:p-6"
+		class="mt-section grid gap-10 sm:grid-cols-3"
 	>
 		<div class="space-y-1">
-			<h2 class="font-display text-sm font-semibold text-ink">Sin recortes fuera de contexto</h2>
-			<p class="text-xs leading-relaxed text-ink-muted">
+			<h2 class="font-display text-lg font-semibold text-ink">Sin recortes fuera de contexto</h2>
+			<p class="text-sm leading-relaxed text-ink-muted">
 				El pie fijo del SVG mantiene visible la entidad fuente y la fecha de corte en todos los
 				formatos (<span class="num">1:1</span>, <span class="num">9:16</span> y
 				<span class="num">16:9</span>).
 			</p>
 		</div>
 		<div class="space-y-1">
-			<h2 class="font-display text-sm font-semibold text-ink">Enlace verificable en cada dato</h2>
-			<p class="text-xs leading-relaxed text-ink-muted">
+			<h2 class="font-display text-lg font-semibold text-ink">Enlace verificable en cada dato</h2>
+			<p class="text-sm leading-relaxed text-ink-muted">
 				Usa <strong class="font-medium text-ink">Copiar enlace</strong> para compartir exactamente
-				la misma combinación de cifra, formato, tema y Modo Casa.
+				la misma combinación de cifra, formato, tema e ingreso mensual.
 			</p>
 		</div>
 		<div class="space-y-1">
-			<h2 class="font-display text-sm font-semibold text-ink">Cifras abiertas y trazables</h2>
-			<p class="text-xs leading-relaxed text-ink-muted">
-				Todos los datos provienen del corte base unificado (<span class="num">Dic 2026</span>).
+			<h2 class="font-display text-lg font-semibold text-ink">Cifras abiertas y trazables</h2>
+			<p class="text-sm leading-relaxed text-ink-muted">
+				Las tarjetas distinguen los datos de referencia de las simulaciones personalizadas.
 				Consulta las fórmulas y fuentes en
 				<a href="/metodologia" class="font-medium text-accent hover:underline">
 					Metodología y fuentes

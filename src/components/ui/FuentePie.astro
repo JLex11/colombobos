@@ -12,9 +12,9 @@ const { fuente, urlOficial, fechaCorte, nota } = Astro.props;
 const corteLegible = formatFechaCorte(fechaCorte);
 ---
 
-<div class="mt-auto border-t border-border pt-3 text-xs text-ink-subtle">
+<div class="mt-auto border-t border-border pt-3 text-[13px] text-ink-subtle">
 	<div class="flex flex-wrap items-center justify-between gap-2">
-		<span class="truncate">
+		<span class="min-w-0 wrap-anywhere">
 			Fuente: <span class="text-ink-muted">{fuente}</span>
 		</span>
 		<div class="flex shrink-0 items-center gap-2.5">
@@ -25,7 +25,7 @@ const corteLegible = formatFechaCorte(fechaCorte);
 				rel="noopener noreferrer"
 				class="inline-flex items-center gap-0.5 font-medium text-accent hover:underline"
 			>
-				<span>Ver dato</span>
+				<span>Ver fuente</span>
 				<svg
 					class="h-3 w-3"
 					viewBox="0 0 24 24"
@@ -40,7 +40,8 @@ const corteLegible = formatFechaCorte(fechaCorte);
 					<path d="M8 7h9v9"></path>
 				</svg>
 			</a>
+			<a class="vinculo" href="/metodologia">Metodología</a>
 		</div>
 	</div>
-	{nota && <p class="mt-1 text-[11px] leading-snug text-ink-subtle">{nota}</p>}
+	{nota && <p class="mt-2 leading-relaxed">{nota}</p>}
 </div>

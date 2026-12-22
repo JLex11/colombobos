@@ -84,12 +84,20 @@ export function formatPorcentaje(valor: number, opciones: FormatPorcentajeOpcion
 	return `${signo}${numero}%`;
 }
 
-export function formatPP(valor: number, opciones: FormatPorcentajeOpciones = {}): string {
+export function formatPresupuesto(valor: number): string {
+	if (valor < 1_000_000 || !Number.isFinite(valor)) return formatCOP(valor);
+	const millones = valor / 1_000_000;
+	return (valor % 100_000 ? '≈ ' : '') + '$' + formatearDecimalEsCO(millones, 1, true)
+		+ (Number(millones.toFixed(1)) === 1 ? ' millón' : ' millones');
+}
+
+export function formatPP(valor: number, opciones: FormatPorcentajeOpciones & { completo?: boolean } = {}): string {
 	if (!Number.isFinite(valor)) return '—';
 	const { conSigno = true, decimales = 1 } = opciones;
 	const signo = resolverSigno(valor, conSigno);
 	const numero = formatearDecimalEsCO(Math.abs(valor), decimales);
-	return `${signo}${numero} pp`;
+	const unidad = opciones.completo ? (Number(Math.abs(valor).toFixed(decimales)) === 1 ? 'punto porcentual' : 'puntos porcentuales') : 'pp';
+	return `${signo}${numero} ${unidad}`;
 }
 
 export function formatFechaCorte(iso: string): string {
