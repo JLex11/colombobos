@@ -53,8 +53,8 @@
 	});
 </script>
 
-<section class="@container space-y-5" aria-label="Ingresos y gastos">
-	<div class="flex flex-wrap items-center justify-between gap-2">
+<section class="@container" aria-label="Ingresos y gastos">
+	<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 		<h2 class="section-title grid">
 			<span class={['col-start-1 row-start-1', { invisible: !activo }]}>¿Y si fuera tu casa?</span>
 			<span class={['col-start-1 row-start-1', { invisible: activo }]}>Las cuentas del país</span>
@@ -68,25 +68,33 @@
 		</button>
 	</div>
 	{#if activo}
-		<IngresoHogar bind:ingreso gasto={resultado.gasto} deficitPct={resultado.deficitPct} />
-		<p class="text-sm text-ink-muted">Por cada $100 que entran, saldrían ${(100 + resultado.deficitPct).toFixed(2).replace('.', ',')}.</p>
+		<div class="mt-7 space-y-5">
+			<IngresoHogar bind:ingreso gasto={resultado.gasto} deficitPct={resultado.deficitPct} />
+			<p class="text-sm leading-relaxed text-ink-muted">Por cada $100 que entran, saldrían ${(100 + resultado.deficitPct).toFixed(2).replace('.', ',')}.</p>
+		</div>
 	{:else}
-		<div class="flex justify-between">Ingreso <strong>{formatPorcentaje(ingresosPctPib)} del PIB</strong></div>
-		<div class="track -mt-3"><span class="bg-accent" style:width={anchoPaisIngresoPct + '%'}></span></div>
-		<div class="flex justify-between">Gasto <strong>{formatPorcentaje(gastosPctPib)} del PIB</strong></div>
-		<div class="track -mt-3 flex" aria-hidden="true">
-			<span class="bg-night" style:width={anchoPaisIngresoPct + '%'}></span>
-			<span class="grow bg-coral"></span>
+		<div class="mt-7 space-y-5">
+			<div class="flex justify-between">Ingreso <strong>{formatPorcentaje(ingresosPctPib)} del PIB</strong></div>
+			<div class="track -mt-3"><span class="bg-accent" style:width={anchoPaisIngresoPct + '%'}></span></div>
+			<div class="flex justify-between">Gasto <strong>{formatPorcentaje(gastosPctPib)} del PIB</strong></div>
+			<div class="track -mt-3 flex" aria-hidden="true">
+				<span class="bg-night" style:width={anchoPaisIngresoPct + '%'}></span>
+				<span class="grow bg-coral"></span>
+			</div>
 		</div>
 	{/if}
-	<p class="font-display text-2xl font-semibold tracking-tight text-alert @max-[21rem]:min-h-[2lh]" aria-live="polite">
-		{#if activo}Faltarían <CifraAnimada valor={resultado.deficitMensual} formato={formatCOP} /> al mes.{:else}Déficit de {formatPorcentaje(deficitPct)} del PIB.{/if}
-	</p>
+	<div class="mt-7 border-t border-border pt-6">
+		<p class="font-display text-2xl font-semibold tracking-tight text-alert @max-[21rem]:min-h-[2lh]" aria-live="polite">
+			{#if activo}Faltarían <CifraAnimada valor={resultado.deficitMensual} formato={formatCOP} /> al mes.{:else}Déficit de {formatPorcentaje(deficitPct)} del PIB.{/if}
+		</p>
+		{#if activo}
+			<p class="relato mt-3 @max-[25rem]:min-h-[2lh]">En doce meses, el faltante sumaría <strong class="alerta">{formatCOP(ingreso * 12 * resultado.deficitPct / 100)}</strong>.</p>
+		{/if}
+	</div>
 	{#if activo}
-		<p class="relato @max-[25rem]:min-h-[2lh]">En doce meses, el faltante sumaría <strong class="alerta">{formatCOP(ingreso * 12 * resultado.deficitPct / 100)}</strong>.</p>
-		<div>
+		<div class="mt-8 border-t border-border pt-6">
 			<h3 class="text-lg font-semibold">¿Cómo podrías cuadrar las cuentas?</h3>
-			<div class="mt-3 flex justify-between text-sm font-medium">
+			<div class="mt-5 flex justify-between gap-3 text-sm font-medium">
 				<span class="text-accent">Gastar menos · {recorte}%</span>
 				<span>Ganar más · {100 - recorte}%</span>
 			</div>
@@ -101,9 +109,9 @@
 					</button>
 				{/each}
 			</div>
-			<p class="relato @max-[38rem]:min-h-[2lh] @max-[20rem]:min-h-[3lh]" aria-live="polite">Cada mes tendrías que {#if ahorro}gastar <strong class="dato">{formatCOP(ahorro)} menos</strong>{/if}{#if recorte > 0 && recorte < 100}{' y '}{/if}{#if recorte < 100}ganar <strong class="dato">{formatCOP(resultado.deficitMensual - ahorro)} más</strong>{/if}.</p>
+			<p class="relato mt-4 @max-[38rem]:min-h-[2lh] @max-[20rem]:min-h-[3lh]" aria-live="polite">Cada mes tendrías que {#if ahorro}gastar <strong class="dato">{formatCOP(ahorro)} menos</strong>{/if}{#if recorte > 0 && recorte < 100}{' y '}{/if}{#if recorte < 100}ganar <strong class="dato">{formatCOP(resultado.deficitMensual - ahorro)} más</strong>{/if}.</p>
 		</div>
-		<details class="text-sm leading-relaxed text-ink-muted">
+		<details class="mt-7 text-sm leading-relaxed text-ink-muted">
 			<summary class="cursor-pointer py-2">Es una analogía. <span class="vinculo">¿Qué cambia en un país?</span></summary>
 			<p>El faltante equivale al {formatPorcentaje(deficitPct)} del PIB y al {formatPorcentaje(resultado.deficitPct)} de los ingresos. Multiplicamos tu ingreso por {formatPorcentaje(gastosPctPib)} ÷ {formatPorcentaje(ingresosPctPib)}. {resultado.notaLimite}</p>
 		</details>
