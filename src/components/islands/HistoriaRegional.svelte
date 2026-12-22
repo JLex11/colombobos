@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { anios } from '../../lib/departamentos';
-	import { mostrar, type Zona } from '../../lib/territorios';
+	import { mostrar, type Zona } from '../../lib/indicadoresMunicipales';
 	type Valores = (number | null)[];
 	const { activo, serie, regional, nacional }: {
 		activo: Zona; serie: Record<string,number>; regional: Valores; nacional: Valores;

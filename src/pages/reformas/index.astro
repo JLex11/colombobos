@@ -61,7 +61,7 @@ const perfiles = [
 						{activa ? 'En trámite / ' + data.pasos[data.pasoActual - 1] : data.estadoLegislativo}
 					</p>
 					<h2 class="section-title mt-2 w-fit" id={'guia-' + id}>
-						<a class="hover:underline" href={'/reformas/' + id}>{data.titulo}</a>
+						<a class="hover:underline" href={'/reformas/' + id + '/'}>{data.titulo}</a>
 					</h2>
 					<p class="my-4 text-lg leading-relaxed">{data.subtitulo}</p>
 					<p class="relato mb-4 text-sm">
@@ -72,9 +72,9 @@ const perfiles = [
 					</p>
 					<div class="flex flex-wrap items-center gap-x-6 gap-y-3">
 						<a class="font-semibold text-accent hover:underline"
-							href={'/reformas/' + id}>{activa ? 'Explorar la propuesta' : 'Leer guía'} →</a>
+							href={'/reformas/' + id + '/'}>{activa ? 'Explorar la propuesta' : 'Leer guía'} →</a>
 						{id === 'reforma-tributaria-2022-ley-2277' && (
-							<a class="vinculo" href={'/reformas/' + id + '#dia-a-dia'}>Simular gastos del día a día →</a>
+							<a class="vinculo" href={'/reformas/' + id + '/#dia-a-dia'}>Simular gastos del día a día →</a>
 						)}
 						<a href={data.urlOficial} class="text-sm text-ink-muted underline underline-offset-4" target="_blank" rel="noreferrer">
 							{data.fuente} · {formatFechaCorte(data.fechaCorte)} ↗

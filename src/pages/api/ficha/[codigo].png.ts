@@ -1,8 +1,8 @@
 import type { APIRoute } from 'astro';
 import { pngSocial } from '../../../lib/pngSocial';
-import { regiones, resumen } from '../../../lib/departamentos';
+import { resumen } from '../../../lib/departamentos';
 import { imagenFicha, imagenTerritorial } from '../../../lib/mapaSocial';
-import { porCodigo } from '../../../lib/territorios';
+import { porCodigo, regiones } from '../../../lib/territorios';
 
 export const prerender = false;
 

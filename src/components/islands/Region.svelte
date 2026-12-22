@@ -1,12 +1,15 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { regiones, principal, resumen, historico, type Series } from '../../lib/departamentos';
-	import { indicador, indicadores, mostrar, rutaFicha, type Indicador } from '../../lib/territorios';
+	import { principal, resumen, historico, type Series } from '../../lib/departamentos';
+	import { indicador, indicadores, mostrar, type Indicador, type Zona } from '../../lib/indicadoresMunicipales';
+	import { rutaMunicipal } from '../../lib/rutasMunicipales.mjs';
 	import { formatPorcentaje } from '../../lib/format';
 	import HistoriaRegional from './HistoriaRegional.svelte';
 
-	const { id, series, nacional }: { id: string; series: Series; nacional: (number | null)[] } = $props();
-	const grupo = $derived(regiones.find(d => d.id === id)!);
+	const { grupo, series, nacional }: {
+		grupo: { id: string; nombre: string; ciudades: Zona[] };
+		series: Series; nacional: (number | null)[];
+	} = $props();
 	const zonas = $derived(grupo.ciudades);
 	const r = $derived(resumen(zonas));
 	const historia = $derived(historico(zonas, series));
@@ -58,7 +61,7 @@
 	onMount(() => {
 		desdeEnlace();
 		const controller = new AbortController();
-		fetch('/territorios/' + id + '.json', { signal: controller.signal })
+		fetch('/territorios/' + grupo.id + '.json', { signal: controller.signal })
 			.then(res => {
 				if (!res.ok) throw Error();
 				return res.json();
@@ -107,7 +110,7 @@
 				{#if puesto >= 0}Puesto {puesto + 1} de {filas.length} con datos comparables{/if}
 				{#if elegido === '27493'}<p>Este municipio aún no tiene límites en el mapa.</p>{/if}
 			</div>
-			<a class="vinculo" href={rutaFicha(activo)}>Ver ficha de {activo.nombre} →</a>
+			<a class="vinculo" href={rutaMunicipal(grupo.nombre, activo.nombre)}>Ver ficha de {activo.nombre} →</a>
 			<p class="mt-3 text-sm text-ink-muted">Elige otro municipio en el mapa o la lista para actualizar los gráficos.</p>
 		</div>
 	</div>

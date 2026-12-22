@@ -17,8 +17,8 @@
 	--color-alert: #BC343B;
 	--color-ambar: #FFB627;
 	--color-coral: #F26157;
-	--font-sans: var(--font-inter), system-ui, sans-serif;
-	--font-display: var(--font-geist), var(--font-inter), system-ui, sans-serif;
+	--font-sans: var(--font-inter-es), var(--font-inter), system-ui, sans-serif;
+	--font-display: var(--font-geist-es), var(--font-geist), var(--font-inter-es), var(--font-inter), system-ui, sans-serif;
 }
 
 :root {

@@ -1,6 +1,7 @@
 ---
 export const prerender = false;
 import { leerCifras } from '../lib/actualizar';
+import { precarga } from '../lib/precarga';
 import { macroPara, serie } from '../lib/cifras';
 import base from '../data/macro.json';
 const { carf, recaudoDIAN: plan } = base;
@@ -48,6 +49,9 @@ const mes = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric', t
 ---
 
 <BaseLayout title="¿Cómo van las cuentas del país? — Colombobos">
+	<Fragment slot="head">
+		{precarga('DeudaBarras').map(href => <link rel="modulepreload" fetchpriority="low" href={href} />)}
+	</Fragment>
 <article>
 	<header class="intro">
 		<h1>¿Cómo van las <span class="subrayado">cuentas</span> del país?</h1>
@@ -159,7 +163,7 @@ const mes = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric', t
 		<h2 class="section-title">Para seguir leyendo</h2>
 		<p><a href="/contratacion-directa" class="lectura">¿Cuántos contratos firmó cada entidad de forma directa? →</a></p>
 		<p><a href="/sin-cuento" class="lectura">¿Cuánto creció el presupuesto al descontar la inflación? →</a></p>
-		<p><a href="/reformas" class="lectura">¿Qué reformas siguen en discusión? →</a></p>
+		<p><a href="/reformas/" class="lectura">¿Qué reformas siguen en discusión? →</a></p>
 		<p><a href="/tu-ciudad" class="lectura">¿Cuánto invierte tu municipio por habitante? →</a></p>
 	</nav>
 </article>

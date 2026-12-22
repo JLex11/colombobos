@@ -110,8 +110,9 @@ Estos valores **existen actualmente en `src/`**, pero **no coinciden** con `@the
 
 ### 3.1 Familias cargadas (`astro.config.mjs`)
 
-- **Body (`--font-sans`):** `Inter` (Google Fonts vía Astro Fonts API), pesos `[400, 500, 600, 700]`, estilo `normal`, fallback `system-ui, sans-serif`, `preload: true`.
-- **Display (`--font-display`):** `Geist` (Google Fonts vía Astro Fonts API), pesos `[500, 600, 700]`, fallback `Inter, system-ui, sans-serif`, `preload: true`.
+- Astro precarga los subconjuntos locales en español de `src/assets/fonts/`. Los archivos conservan el rango variable 400–900 para mantener los anchos originales en los pesos usados. Las versiones latinas originales de Google Fonts quedan disponibles para otros caracteres. Para regenerar los subconjuntos después de compilar, usa `uv run scripts/fuentes.py` y vuelve a compilar para publicar los cambios.
+- **Body (`--font-sans`):** `Inter`, pesos `[400, 500, 600, 700]`, estilo `normal`, fallback `system-ui, sans-serif`.
+- **Display (`--font-display`):** `Geist`, pesos `[500, 600, 700]`, fallback `Inter, system-ui, sans-serif`.
   - *Nota:* en `global.css`, `.section-title` y `.dato`/`.hallazgo`/`.alerta` usan `font-weight: 650` (peso intermedio variable); `Deuda.astro` / `MapaMunicipios.astro` usan `750`. Las fuentes cargadas declaran pesos discretos (`500, 600, 700`); confirmar en navegador si se resuelve como variable font o si se ajusta a `600`/`700`.
 - **Monospace (`font-mono`):** usada solo puntualmente para IDs de dataset/contrato y fórmulas (`metodologia.astro`, `tu-ciudad/[municipio].astro`). **No hay fuente monospace custom declarada** (usa fallback del sistema/Tailwind).
 - **Sin serif.**

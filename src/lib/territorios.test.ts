@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { indicador, mediana, municipios, porCodigo, porDepartamento, similares } from './territorios';
+import { indicador, mediana, municipios, porCodigo, porDepartamento, resumenAtlas, similares } from './territorios';
 import colombia from '../data/colombia.json';
 
 test('directorio, polígonos y series se enlazan por DIVIPOLA', async () => {
@@ -15,6 +15,19 @@ test('directorio, polígonos y series se enlazan por DIVIPOLA', async () => {
 			if (m.id !== '27493') expect(mapa[m.id][0]).toStartWith('M');
 		}
 	}
+});
+
+test('el resumen nacional respeta el corte recibido y calcula con las bases disponibles', () => {
+	const a = { ...porCodigo.get('41001')!, inversion: 100, pagos: 80, habitantes: 10, propios: null };
+	const b = { ...porCodigo.get('41006')!, inversion: 300, pagos: 0, habitantes: 90, propios: 1, ingresos: 4 };
+	const huila = resumenAtlas([b, a]).find(d => d.id === '41');
+	expect(huila).toMatchObject({
+		total: 2,
+		inversion: { valor: 4, cobertura: 2 },
+		pago: { valor: 20, cobertura: 2 },
+		propios: { valor: 25, cobertura: 1 },
+		poblacion: { valor: 100, cobertura: 2 },
+	});
 });
 
 test('proporciones ponderadas, ceros y datos no comparables', () => {

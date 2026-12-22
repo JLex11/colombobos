@@ -1,6 +1,6 @@
 ---
 import '../styles/global.css';
-import { Font } from 'astro:assets';
+import { Font, fontData } from 'astro:assets';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 
 interface Props {
@@ -24,13 +24,14 @@ const canonicalURL = new URL(Astro.url.pathname.replace(/\/?$/, '/'), Astro.site
 const navItems = [
 	{ href: '/', label: 'Tu bolsillo', mobileLabel: 'Bolsillo', icon: 'wallet' },
 	{ href: '/sin-cuento', label: 'Sin cuento', mobileLabel: 'Sin cuento', icon: 'search' },
-	{ href: '/reformas', label: 'Reformas', mobileLabel: 'Reformas', icon: 'scale' },
+	{ href: '/reformas/', label: 'Reformas', mobileLabel: 'Reformas', icon: 'scale' },
 	{ href: '/tu-ciudad', label: 'Tu ciudad', mobileLabel: 'Tu ciudad', icon: 'pin' },
 ] as const;
 
 function isActive(href: string, current: string): boolean {
 	if (href === '/') return current === '/' || current === '';
-	return current.startsWith(href);
+	const base = href.replace(/\/$/, '');
+	return current === base || current.startsWith(base + '/');
 }
 ---
 
@@ -45,8 +46,24 @@ function isActive(href: string, current: string): boolean {
 		{noindex && <meta name="robots" content="noindex,follow" />}
 		<link rel="canonical" href={canonicalURL} />
 
-		<Font cssVariable="--font-inter" preload />
-		<Font cssVariable="--font-geist" preload />
+		<Font cssVariable="--font-inter-es" preload={activePath !== '/'} />
+		<Font cssVariable="--font-geist-es" preload={activePath !== '/'} />
+		{activePath === '/' && (['--font-inter-es', '--font-geist-es'] as const).map(variable =>
+			<link rel="preload" as="font" type="font/woff2" crossorigin="anonymous"
+				fetchpriority="low" href={fontData[variable][0].src[0].url} />
+		)}
+		<Font cssVariable="--font-inter" />
+		<Font cssVariable="--font-geist" />
+		<slot name="head" />
+		<script is:inline type="speculationrules">
+			{
+				"prefetch": [{
+					"source": "document",
+					"where": { "href_matches": "/reformas/*" },
+					"eagerness": "moderate"
+				}]
+			}
+		</script>
 
 		<title>{title}</title>
 		<meta name="description" content={description} />
@@ -200,5 +217,6 @@ function isActive(href: string, current: string): boolean {
 				}
 			</div>
 		</nav>
+		<slot name="fin" />
 	</body>
 </html>

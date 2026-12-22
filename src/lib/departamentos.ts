@@ -1,7 +1,6 @@
-import { indicador, mediana, porDepartamento, type Zona } from './territorios';
+import { indicador, mediana, type Zona } from './indicadoresMunicipales';
 import { formatBillones, formatPresupuesto } from './format';
 
-export const regiones = porDepartamento.filter(d => d.id !== '11');
 export const anios = Array.from({ length: 8 }, (_, i) => 2018 + i);
 export type Series = Record<string, Record<string, number>>;
 

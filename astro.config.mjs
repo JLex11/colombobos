@@ -44,6 +44,17 @@ export default defineConfig({
 	}), svelte()],
 
 	fonts: [
+		...['Inter', 'Geist'].map(name => ({
+			provider: fontProviders.local(),
+			name: name + ' ES',
+			cssVariable: /** @type {const} */ (`--font-${name.toLowerCase()}-es`),
+			fallbacks: [],
+			options: {
+				variants: (name === 'Inter' ? [400, 500, 600, 700] : [500, 600, 700]).map(weight => ({
+					src: [`./src/assets/fonts/${name}-es.woff2`], weight, style: 'normal',
+				})),
+			},
+		})),
 		{
 			provider: fontProviders.google(),
 			name: 'Inter',
@@ -65,6 +76,32 @@ export default defineConfig({
 	adapter: cloudflare(),
 
 	vite: {
+		build: {
+			// Los estilos de portada y Tendencias caben en el HTML. El CSS común se cachea aparte.
+			assetsInlineLimit(file, content) {
+				if (file.endsWith('.css')) return content.length < 6 * 1024;
+			},
+		},
+		environments: {
+			client: {
+				build: {
+					rolldownOptions: {
+						output: {
+							codeSplitting: {
+								groups: [{
+									name: 'svelte',
+									test: /\/node_modules\/svelte\//,
+									priority: 2,
+								}, {
+									name: 'cifras-ui',
+									test: /\/src\/(components\/islands\/CifraAnimada\.svelte|lib\/(tween\.svelte|hitos|format)\.ts|consts\.ts)$/,
+								}],
+							},
+						},
+					},
+				},
+			},
+		},
 		plugins: [tailwindcss(), {
 			name: 'exclude-bun-tests-from-dependency-scan',
 			// Astro escanea src completo, pero bun:test solo existe en el ejecutor de Bun.

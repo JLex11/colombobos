@@ -5,18 +5,33 @@
 	import capitales from '../../data/municipios.json';
 	import nacional from '../../data/colombia.json';
 	import { capa, encuadrar, proyectar, type Encuadre } from '../../lib/encuadreMunicipal';
-	import { departamentos, municipios as locales, agruparPorDepartamento, normalizar, indicadores,
-		rutaFicha, indicador, mostrar, mediana, similares, type Indicador, type Zona } from '../../lib/territorios';
+	import { indicadores, indicador, mostrar, mediana, type Indicador, type Zona } from '../../lib/indicadoresMunicipales';
 	import { formatCOP, formatPP } from '../../lib/format';
 
-	const { cambios = [], codigo, con, indicadorInicial }: {
+	type Directorio = typeof import('../../lib/territorios');
+	const { cambios = [], codigo, con, indicadorInicial, resumen, directorio }: {
 		cambios?: Zona[]; codigo: string; con?: string; indicadorInicial: Indicador;
+		resumen: ReturnType<Directorio['resumenAtlas']>;
+		directorio?: Directorio;
 	} = $props();
+	let datos = $state.raw(untrack(() => directorio));
+	let falloDirectorio = $state(false);
+	let pendiente: Promise<void> | undefined;
+	function preparar() {
+		if (datos) return;
+		falloDirectorio = false;
+		return pendiente ??= import('../../lib/territorios')
+			.then(modulo => { datos = modulo; })
+			.catch(() => { falloDirectorio = true; pendiente = undefined; });
+	}
+	const departamentos = $derived(datos?.departamentos ?? {});
 	const municipios = $derived.by(() => {
+		if (!datos) return [];
+		if (!cambios.length) return datos.municipios;
 		const porId = new Map(cambios.map(z => [z.id,z]));
-		return locales.map(m => porId.get(m.id) ?? m);
+		return datos.municipios.map(m => porId.get(m.id) ?? m);
 	});
-	const porDepartamento = $derived(agruparPorDepartamento(municipios));
+	const porDepartamento = $derived(datos?.agruparPorDepartamento(municipios) ?? []);
 	const porCodigo = $derived(new Map(municipios.map(m=>[m.id,m])));
 
 	type Mapa = Record<string,[string,number,number]>;
@@ -60,22 +75,24 @@
 	let asc = $state(false);
 	let entrada: HTMLInputElement;
 	let dialogo: HTMLDialogElement;
+	let ampliado = $state(false);
 	let panel: HTMLDivElement;
 	let token = 0;
 	const paleta = ['#dbeafe','#afccff','#739ff3','#3864d9','#173580'];
 	const opciones = $derived([...porDepartamento,...municipios].map(m => ({
 		id:m.id, nombre:m.nombre, region:m.id === '11' ? 'Distrito Capital' : m.id.length === 5 ? departamentos[m.id.slice(0,2)] : 'Departamento',
-		clave:normalizar(m.nombre + ' ' + m.id)
+		clave:datos!.normalizar(m.nombre + ' ' + m.id)
 	})));
 	const resultados = $derived.by(()=>{
-		const q = normalizar(consulta);
+		const q = datos?.normalizar(consulta);
 		if (!q) return [];
 		return opciones.filter(m => (!comparando || (m.id.length===5 && m.id!==activo?.id)) && m.clave.includes(q))
 			.sort((a,b)=>Number(b.id===q)-Number(a.id===q) || Number(b.clave.startsWith(q))-Number(a.clave.startsWith(q))).slice(0,8);
 	});
 	const grupo = $derived(porDepartamento.find(m => m.id === depto));
-	const filas = $derived((grupo ? grupo.ciudades.map(m => ({...m,ciudades:[m]})) : porDepartamento)
-		.map(z => ({id:z.id, nombre:z.nombre,total:z.ciudades.length,...indicador(z.ciudades,tipo)}))
+	const filas = $derived((grupo
+		? grupo.ciudades.map(m => ({id:m.id, nombre:m.nombre, total:1, ...indicador([m],tipo)}))
+		: resumen.map(z => ({id:z.id, nombre:z.nombre, total:z.total, ...z[tipo]})))
 		.sort((a,b) => (b.valor ?? -1) - (a.valor ?? -1)));
 	const ordenadas = $derived(asc ? [...filas.filter(f => f.valor !== null).reverse(),...filas.filter(f => f.valor === null)] : filas);
 	const porId = $derived(new Map(filas.map((m,i)=>[m.id,{...m,i}])));
@@ -85,7 +102,7 @@
 	const vista = $derived(porId.get(foco) ?? porId.get(activo?.id ?? '') ?? filas[0]);
 	const base = $derived(activo ? indicador([activo],tipo).valor : null);
 	const par = $derived(otra ? indicador([otra],tipo).valor : null);
-	const cerca = $derived(activo ? similares(activo,municipios) : []);
+	const cerca = $derived(activo ? datos!.similares(activo,municipios) : []);
 	const valores = $derived(municipios.map(m => indicador([m],tipo).valor));
 	const contexto = $derived([
 		['Colombia', mediana(valores)],
@@ -198,33 +215,43 @@
 		)) throw Error('Límites inválidos');
 		return datos;
 	}
-	async function cargar(id:string) {
+	async function cargar(id:string, anticipado?: Promise<Mapa | null>) {
 		const turno = ++token;
 		error = false;
 		mapa = null;
 		if (!id) { mapa = nacional as Mapa; return; }
 		try {
-			const datos = await leerMapa(id);
+			const datos = await (anticipado ?? leerMapa(id));
+			if (!datos) throw Error('No se pudieron cargar los límites');
 			if (turno === token) mapa = datos;
 		} catch {
 			if (turno === token) { anterior = undefined; error = true; }
 		}
 	}
-	function elegir(id:string) {
+	let seleccion = 0;
+	async function elegir(id:string) {
+		const turno = ++seleccion;
+		const region = id.slice(0,2);
+		let anticipado: Promise<Mapa | null> | undefined;
+		if (id && !datos) {
+			// El código DANE ya identifica el mapa, incluso mientras llega el directorio.
+			anticipado = leerMapa(region).catch(() => null);
+			await preparar();
+			if (!datos || turno !== seleccion) return;
+		}
 		foco = consulta = '';
 		const ciudad = porCodigo.get(id);
 		if (comparando && ciudad && activo) {
 			if (ciudad.id !== activo.id) { cambiarPar(ciudad); entrada.blur(); }
 			return;
 		}
-		const region = id.slice(0,2);
 		if (ciudad && dialogo.open) dialogo.close();
 		if (region !== depto) {
 			anterior = mapa && (!region || !depto) && matchMedia('(prefers-reduced-motion: no-preference)').matches
 				? { region:region || depto, encuadre, trazos:Object.entries(mapa).map(([id,[d]]) => ({id,d,tono:color(id)})) }
 				: undefined;
 			depto = region;
-			cargar(region);
+			cargar(region, anticipado);
 			limite = 6;
 		} else if (mapa && ciudad) {
 			anterior = undefined;
@@ -241,7 +268,7 @@
 		}
 	}
 	async function desdeRanking(id: string) {
-		elegir(id);
+		await elegir(id);
 		await tick();
 		if (panel.getBoundingClientRect().top < 60) panel.scrollIntoView({block:'start'});
 	}
@@ -388,8 +415,11 @@
 {/snippet}
 
 <section id="atlas" class="scroll-mt-20">
-	<form class="relative flex items-center gap-2" onsubmit={e=>{e.preventDefault();if(resultados[0]) elegir(resultados[0].id)}}>
-		<input bind:this={entrada} type="search" bind:value={consulta} class="h-12 w-full min-w-0 border-b border-ink-muted"
+	{#if falloDirectorio}
+		<p role="alert">No se pudo cargar el directorio. <button class="vinculo" onclick={preparar}>Reintentar</button></p>
+	{/if}
+	<form class="relative flex items-center gap-2" onsubmit={async e=>{e.preventDefault();await preparar();if(resultados[0]) elegir(resultados[0].id)}}>
+		<input bind:this={entrada} onfocus={preparar} oninput={preparar} type="search" bind:value={consulta} class="h-12 w-full min-w-0 border-b border-ink-muted"
 			aria-label="Buscar municipio, departamento o código DANE"
 			placeholder={comparando ? 'Comparar con otro municipio…' : 'Municipio, departamento o código DANE'}
 			onkeydown={e=>{if(e.key==='Escape') consulta=''}}/>
@@ -400,7 +430,7 @@
 					<button type="button" class="block min-h-11 w-full px-3 py-2 text-left hover:bg-panel" onclick={()=>elegir(r.id)}>
 						{r.nombre} <small class="text-ink-muted">{r.region} · {r.id}</small>
 					</button>
-				{:else}<p class="p-3" role="status">Sin coincidencias. Prueba con el código DANE.</p>{/each}
+				{:else}<p class="p-3" role="status">{datos ? 'Sin coincidencias. Prueba con el código DANE.' : falloDirectorio ? 'Directorio no disponible.' : 'Buscando…'}</p>{/each}
 			</div>
 		{/if}
 	</form>
@@ -422,7 +452,7 @@
 		</select>
 	</div>
 	{#if grupo && !otra}
-		<a class="vinculo inline-block py-2" href={grupo.id === '11' ? rutaFicha(grupo.ciudades[0]) : rutaDepartamento(grupo.nombre)}>Ver ficha de {grupo.nombre} →</a>
+		<a class="vinculo inline-block py-2" href={grupo.id === '11' ? datos!.rutaFicha(grupo.ciudades[0]) : rutaDepartamento(grupo.nombre)}>Ver ficha de {grupo.nombre} →</a>
 	{/if}
 	<div class="mt-3 grid items-start gap-6 md:grid-cols-2 lg:gap-12">
 		<div class="min-w-0 scroll-mt-20 md:col-start-1" bind:this={panel}>
@@ -433,7 +463,7 @@
 				{:else}
 					<span class="flex items-center gap-1">Menor {#each paleta as tono}<i class="h-2.5 w-4" style:background={tono}></i>{/each} Mayor</span>
 				{/if}
-				<button class="vinculo min-h-11 text-sm" onclick={()=>dialogo.showModal()}>Ampliar ↗</button>
+				<button class="vinculo min-h-11 text-sm" onclick={() => { ampliado = true; dialogo.showModal(); }}>Ampliar ↗</button>
 			</div>
 			{#if !otra}<p class="text-sm text-ink-muted">Gris · Sin dato comparable. {depto ? 'Elige un municipio.' : 'Elige un departamento para ver sus municipios.'}</p>{/if}
 		</div>
@@ -488,8 +518,8 @@
 				</p>
 			{/if}
 			<div class="flex flex-wrap items-center gap-x-6 text-sm font-semibold text-accent">
-				<a class="py-3" id={'ficha-' + activo.id} href={rutaFicha(activo)}>Ver ficha e historia de <span class="inline-block">{activo.nombre}</span> ↗</a>
-				{#if otra}<a id={'ficha-' + otra.id} href={rutaFicha(otra)}>Ficha de <span class="inline-block">{otra.nombre}</span> ↗</a>{/if}
+				<a class="py-3" id={'ficha-' + activo.id} href={datos!.rutaFicha(activo)}>Ver ficha e historia de <span class="inline-block">{activo.nombre}</span> ↗</a>
+				{#if otra}<a id={'ficha-' + otra.id} href={datos!.rutaFicha(otra)}>Ficha de <span class="inline-block">{otra.nombre}</span> ↗</a>{/if}
 				{#each [activo,otra] as m}
 					{const ciudad = $derived(capitales.find(c=>c.codigoDane===m?.id))}
 					{#if ciudad}<a id={'contratos-' + ciudad.codigoDane} href={'/tu-ciudad/'+ciudad.slug}>Contratos recientes de <span class="inline-block">{ciudad.nombre}</span> ↗</a>{/if}
@@ -500,13 +530,13 @@
 		</div>
 	{/if}
 	</div>
-	<dialog aria-label="Mapa ampliado" bind:this={dialogo} class="m-auto max-h-[95dvh] w-[min(100%,90dvh)] p-4 backdrop:bg-black/30">
+	<dialog aria-label="Mapa ampliado" bind:this={dialogo} onclose={() => ampliado = false} class="m-auto max-h-[95dvh] w-[min(100%,90dvh)] p-4 backdrop:bg-black/30">
 		<div class="flex items-center justify-between gap-2">
 			{#if depto}<button class="vinculo min-h-11 shrink-0" onclick={()=>elegir('')}>← Colombia</button>{/if}
 			<strong>{otra ? indicadores[tipo] : grupo?.nombre ?? 'Colombia'}</strong>
 			<button class="vinculo min-h-11" onclick={()=>dialogo.close()}>Cerrar</button>
 		</div>
-		{@render dibujo()}
+		{#if ampliado}{@render dibujo()}{/if}
 	</dialog>
 </section>
 

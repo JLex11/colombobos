@@ -113,7 +113,7 @@ const equivalencias: Record<string, Record<string, string>> = {
 	<header class="intro">
 		<h1 class="w-fit" tabindex="-1" id={'guia-' + reforma.id}>{data.titulo}</h1>
 		<p class="entrada">{data.subtitulo}</p>
-		<p class="mt-5 text-sm text-ink-muted"><a href="/reformas" class="font-semibold text-accent hover:underline">Reformas</a> · {data.badgeEstado}</p>
+		<p class="mt-5 text-sm text-ink-muted"><a href="/reformas/" class="font-semibold text-accent hover:underline">Reformas</a> · {data.badgeEstado}</p>
 	</header>
 	<p class="relato mb-5">Al corte de {corteLegible}, {data.estadoLegislativo === 'archivada' ? 'la propuesta quedó archivada.' : data.estadoLegislativo === 'aprobada' ? 'la guía registra una ley aprobada. Consulta el contexto para conocer su aplicación.' : <>el proyecto estaba en <strong class="dato">{data.pasos[data.pasoActual - 1].toLowerCase()}</strong>. Su contenido aún podía cambiar.</>}</p>
 	<ol aria-label="Trámite legislativo" class="mb-6 grid gap-1 sm:gap-3 sm:grid-cols-5">

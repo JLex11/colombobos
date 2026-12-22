@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { regiones, resumen, principal, historico } from './departamentos';
+import { resumen, principal, historico } from './departamentos';
 import { rutaDepartamento } from './rutasMunicipales.mjs';
-import { rutaFicha } from './territorios';
+import { regiones, rutaFicha } from './territorios';
 import ciudades from '../data/municipios.json';
 
 test('32 rutas departamentales limpias, fuera de Bogotá y las páginas de contratos', () => {
