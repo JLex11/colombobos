@@ -1,0 +1,64 @@
+name: Revisar titulares fiscales
+on:
+  schedule:
+    - cron: '43 13 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+  id-token: write
+concurrency: debate-editorial
+jobs:
+  proponer:
+    if: github.repository == 'JLex11/colombobos' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Respetar la revisión en curso
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          abiertos=$(gh pr list --state open --head automatizacion/debate --json number --jq 'length')
+          echo "abiertos=$abiertos" >> "$GITHUB_OUTPUT"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        if: steps.revision.outputs.abiertos == '0'
+        with:
+          bun-version: 1.5.0
+      - name: Identificar afirmaciones y comprobar las cifras literales
+        if: steps.revision.outputs.abiertos == '0'
+        id: preparar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Solo borradores cerrados sin integrar durante la ventana de selección.
+          gh pr list --state closed --head automatizacion/debate --limit 20 --json closedAt,mergedAt,headRefOid |
+            jq -r '.[] | select(.mergedAt == null and (.closedAt | fromdateiso8601) > (now - 1209600)) | .headRefOid' > "$RUNNER_TEMP/cerrados"
+          while read -r sha; do
+            gh api "repos/$GITHUB_REPOSITORY/contents/src/data/debate.json?ref=$sha" --jq .content | base64 -d | jq -r '.[].titulo'
+          done < "$RUNNER_TEMP/cerrados" > "$RUNNER_TEMP/rechazadas"
+          bun install --frozen-lockfile --ignore-scripts
+          DEBATE_RECHAZADAS="$(cat "$RUNNER_TEMP/rechazadas")" bun scripts/debate.ts --proponer
+          if ! git diff --quiet -- src/data/debate.json; then
+            bun test
+            echo 'cambios=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        if: steps.preparar.outputs.cambios == 'true'
+        with:
+          base: main
+          branch: automatizacion/debate
+          draft: true
+          title: Revisar titulares para Sin cuento
+          commit-message: Proponer titulares fiscales para revisión editorial
+          add-paths: src/data/debate.json
+          body: |
+            La IA seleccionó candidatos. Al integrar se publicarán en «En el debate».
+            - [ ] Abrir cada enlace y cotejar el titular, la fuente, la fecha y el porcentaje.
+            - [ ] Revisar la pregunta de contexto y el periodo del hallazgo asociado.
+            - [ ] Quitar los registros dudosos y dejar hallazgo en null si no es comparable.
+            - [ ] Confirmar que ninguna afirmación de prensa se presenta como dato verificado.

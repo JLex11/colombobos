@@ -5,36 +5,12 @@ import { claveMunicipal, type CorteMunicipal } from '../src/lib/corteMunicipal';
 import { validarDatos, type Datos } from '../src/lib/cifras';
 import type { KvStoreLike } from '../src/lib/kv';
 
-const destino = 'https://colombobos.anime-api.workers.dev/api/sincronizar';
+import { identidad, remoto } from './kv-remoto';
 const tarea = process.argv[2];
 if (tarea !== 'nacional' && tarea !== 'municipios') throw Error('Indica nacional o municipios');
 const publicar = process.argv.includes('--publicar');
 const inicial = tarea === 'nacional' ? 'cifras:v2' : claveMunicipal;
 const token = process.env.SOCRATA_APP_TOKEN || undefined;
-
-async function identidad() {
-	const url = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL!);
-	url.searchParams.set('audience', destino);
-	const r = await fetch(url, {
-		headers: { Authorization: 'Bearer ' + process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN },
-		redirect: 'error', signal: AbortSignal.timeout(15000),
-	});
-	if (!r.ok) throw Error('GitHub OIDC HTTP ' + r.status);
-	const { value } = await r.json();
-	if (typeof value !== 'string' || !value) throw Error('Falta la identidad de GitHub');
-	console.log('::add-mask::' + value);
-	return value;
-}
-
-async function remoto(clave: string, jwt: string, body?: string) {
-	const method = body === undefined ? 'GET' : 'PUT';
-	const r = await fetch(destino + '?clave=' + encodeURIComponent(clave), {
-		method, body, redirect: 'error', signal: AbortSignal.timeout(30000),
-		headers: { Authorization: 'Bearer ' + jwt, 'Content-Type': 'application/json' },
-	});
-	if (r.status !== (body === undefined ? 200 : 204)) throw Error(method + ' ' + clave + ' HTTP ' + r.status);
-	return r;
-}
 
 // Leer antes de procesar. Una falla de acceso nunca se interpreta como un KV vacío.
 const previo = publicar ? await (await remoto(inicial, await identidad())).json() : null;

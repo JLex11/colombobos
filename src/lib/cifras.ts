@@ -32,6 +32,23 @@ export const sectores = [
 	['TRANSPORTE','Transporte'],
 ];
 
+const nombres = new Map<string, string>([
+	...sectores.map(([clave, nombre]) => [clave, nombre] as const),
+	['CONGRESO DE LA REPUBLICA', 'Congreso de la República'],
+	['DEPORTE Y RECREACION', 'Deporte y recreación'],
+	['EMPLEO PUBLICO', 'Empleo público'],
+	['FISCALIA', 'Fiscalía'],
+	['INCLUSION SOCIAL Y RECONCILIACION', 'Inclusión social y reconciliación'],
+	['INFORMACION ESTADISTICA', 'Información estadística'],
+	['MINAS Y ENERGIA', 'Minas y energía'],
+	['PLANEACION', 'Planeación'],
+	['PRESIDENCIA DE LA REPUBLICA', 'Presidencia de la República'],
+	['REGISTRADURIA', 'Registraduría'],
+]);
+export function nombreSector(sector: string) {
+	return nombres.get(sector) ?? sector[0] + sector.slice(1).toLowerCase();
+}
+
 function fecha(v: string) {
 	return typeof v === "string" && /^20\d\d-\d\d-\d\d$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10) === v && v <= new Date().toISOString().slice(0,10);
 }

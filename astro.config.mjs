@@ -12,9 +12,17 @@ import svelte from '@astrojs/svelte';
 import ciudades from './src/data/municipios.json' with { type: 'json' };
 import territorios from './src/data/territorios.json' with { type: 'json' };
 import fechas from './src/data/fechas-fichas.json' with { type: 'json' };
+import portada from './src/data/hallazgos/portada.json' with { type: 'json' };
+import { readFileSync } from 'node:fs';
 import { rutaDepartamento, rutaMunicipal } from './src/lib/rutasMunicipales.mjs';
 
 const site = origenPublico(process.env.PUBLIC_SITE_URL);
+const archivo = portada.anios.flatMap(anio => {
+	const ruta = new URL(`./src/data/hallazgos/${anio}.json`, import.meta.url);
+	/** @type {{historias: {slug: string}[]}} */
+	const lote = JSON.parse(readFileSync(ruta, 'utf8'));
+	return lote.historias.map(h => site + '/sin-cuento/' + h.slug + '/');
+});
 /** @type {Record<string, string>} */
 const cambios = fechas.cambios;
 const modificacion = new Map(territorios.municipios.map(([codigo, nombre]) => {
@@ -35,7 +43,7 @@ for (const [codigo] of territorios.municipios) {
 export default defineConfig({
 	site,
 	integrations: [mdx(), sitemap({
-		customPages: ciudades.map(m => site + '/tu-ciudad/' + m.slug + '/'),
+		customPages: [...ciudades.map(m => site + '/tu-ciudad/' + m.slug + '/'), site + '/sin-cuento/archivo/', ...archivo],
 		serialize(item) {
 			const fecha = modificacion.get(item.url);
 			if (fecha) item.lastmod = fecha;

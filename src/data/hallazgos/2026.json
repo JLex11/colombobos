@@ -1,0 +1,704 @@
+{
+	"version": 3,
+	"historias": [
+		{
+			"id": "etapas",
+			"tema": "ejecucion",
+			"titulos": [
+				"Ya se pagó el 78,3% del presupuesto nacional",
+				"Del presupuesto al pago hay varios pasos"
+			],
+			"resumen": "De $543,2 billones vigentes, salieron de caja $425,3 billones.",
+			"contexto": "El compromiso reserva recursos. La obligación reconoce lo que ya se debe pagar. Cada etapa incluye la siguiente, así que las barras no se suman.",
+			"fuentes": [
+				{
+					"fuente": "MinHacienda",
+					"fechaCorte": "2026-11-30",
+					"urlOficial": "https://www.datos.gov.co/d/5phs-yqfw"
+				}
+			],
+			"enlace": "/",
+			"accion": "Ver las cuentas del país",
+			"pie": "Porcentaje del presupuesto vigente",
+			"grafico": {
+				"tipo": "etapas",
+				"unidad": "porcentaje",
+				"filas": [
+					{
+						"nombre": "Vigente",
+						"valor": 100
+					},
+					{
+						"nombre": "Comprometido",
+						"valor": 87.10285298471089
+					},
+					{
+						"nombre": "Obligado",
+						"valor": 78.46594607446168
+					},
+					{
+						"nombre": "Pagado",
+						"valor": 78.28612885267411
+					}
+				]
+			},
+			"magnitud": 0.08816724132036761,
+			"slug": "etapas-2026-11",
+			"revision": 1,
+			"publicada": "2026-12-22"
+		},
+		{
+			"id": "concentracion",
+			"tema": "presupuesto",
+			"titulos": [
+				"Tres sectores reúnen el 47,9% del presupuesto",
+				"¿Dónde se concentra la plata del presupuesto?"
+			],
+			"resumen": "Servicio de la deuda · Educación · Salud y protección social. Juntos suman $260,2 billones.",
+			"contexto": "La participación se calcula sobre todo el presupuesto vigente. Es plata autorizada para gastar, incluso si todavía no se ha pagado.",
+			"fuentes": [
+				{
+					"fuente": "MinHacienda",
+					"fechaCorte": "2026-11-30",
+					"urlOficial": "https://www.datos.gov.co/d/5phs-yqfw"
+				}
+			],
+			"enlace": "/#ejecucion-por-sector",
+			"accion": "Ver los sectores",
+			"pie": "Participación de los tres sectores más grandes",
+			"grafico": {
+				"tipo": "waffle",
+				"porcentaje": 47.9050424374555,
+				"nombre": "del presupuesto"
+			},
+			"magnitud": 0.479050424374555,
+			"slug": "concentracion-2026-11",
+			"revision": 1,
+			"publicada": "2026-12-22"
+		},
+		{
+			"id": "menor-pago",
+			"tema": "ejecucion",
+			"titulos": [
+				"Los cinco sectores con menor porcentaje pagado",
+				"¿En qué sectores se ha pagado menos de lo previsto para el año?"
+			],
+			"resumen": "En Transporte se ha pagado el 25,8% del presupuesto del sector. En el país, el 78,3%.",
+			"contexto": "Cada sector tiene su propio calendario de pagos. Esta comparación por sí sola no determina si hay retrasos.",
+			"fuentes": [
+				{
+					"fuente": "MinHacienda",
+					"fechaCorte": "2026-11-30",
+					"urlOficial": "https://www.datos.gov.co/d/5phs-yqfw"
+				}
+			],
+			"enlace": "/#ejecucion-por-sector",
+			"accion": "Ver los sectores",
+			"pie": "Pagos sobre presupuesto vigente por sector",
+			"grafico": {
+				"tipo": "ranking",
+				"unidad": "porcentaje",
+				"filas": [
+					{
+						"nombre": "Transporte",
+						"valor": 25.760090457148642
+					},
+					{
+						"nombre": "Presidencia de la República",
+						"valor": 26.359093963472944
+					},
+					{
+						"nombre": "Ciencia, tecnología e innovación",
+						"valor": 36.75694050441794
+					},
+					{
+						"nombre": "Agricultura y desarrollo rural",
+						"valor": 59.03131288157223
+					},
+					{
+						"nombre": "Cultura",
+						"valor": 59.267935187080816
+					}
+				]
+			},
+			"magnitud": 0.63665002611775,
+			"slug": "menor-pago-2026-11",
+			"revision": 1,
+			"publicada": "2026-12-22"
+		},
+		{
+			"id": "brecha-pagos",
+			"tema": "ejecucion",
+			"titulos": [
+				"¿Dónde hay más distancia entre compromisos y pagos?",
+				"Cinco sectores con la mayor brecha entre compromisos y pagos"
+			],
+			"resumen": "En Presidencia de la República la diferencia llega a 71,6 puntos porcentuales.",
+			"contexto": "Restamos los pagos de los compromisos y dividimos por el presupuesto vigente de cada sector. Un compromiso puede tener pagos programados para más adelante.",
+			"fuentes": [
+				{
+					"fuente": "MinHacienda",
+					"fechaCorte": "2026-11-30",
+					"urlOficial": "https://www.datos.gov.co/d/5phs-yqfw"
+				}
+			],
+			"enlace": "/#ejecucion-por-sector",
+			"accion": "Ver los sectores",
+			"pie": "Diferencia en puntos porcentuales",
+			"grafico": {
+				"tipo": "ranking",
+				"unidad": "puntos",
+				"filas": [
+					{
+						"nombre": "Presidencia de la República",
+						"valor": 71.58804297997732
+					},
+					{
+						"nombre": "Transporte",
+						"valor": 49.64002489043442
+					},
+					{
+						"nombre": "Ciencia, tecnología e innovación",
+						"valor": 30.76445440834264
+					},
+					{
+						"nombre": "Comercio, industria y turismo",
+						"valor": 29.250618001750333
+					},
+					{
+						"nombre": "Cultura",
+						"valor": 26.727294251097295
+					}
+				]
+			},
+			"magnitud": 0.7158804297997732,
+			"slug": "brecha-pagos-2026-11",
+			"revision": 1,
+			"publicada": "2026-12-22"
+		},
+		{
+			"id": "poder-de-compra",
+			"tema": "presupuesto",
+			"titulos": [
+				"9 sectores perdieron poder de compra pese al aumento de presupuesto",
+				"9 sectores perdieron terreno frente a la inflación"
+			],
+			"resumen": "Los precios subieron 6,62% en un año. En Empleo público, el presupuesto subió 0,51%, pero alcanzó para menos.",
+			"contexto": "Comparamos el presupuesto vigente con el mismo mes del año anterior. Dividimos el factor de crecimiento por el de los precios. Hay 32 sectores con base comparable.",
+			"fuentes": [
+				{
+					"fuente": "MinHacienda",
+					"fechaCorte": "2026-11-30",
+					"urlOficial": "https://www.datos.gov.co/d/5phs-yqfw"
+				},
+				{
+					"fuente": "DANE",
+					"fechaCorte": "2026-11-30",
+					"urlOficial": "https://www.dane.gov.co/files/operaciones/IPC/nov2026/anex-IPC-nov2026.xlsx"
+				}
+			],
+			"enlace": "/#ejecucion-por-sector",
+			"accion": "Ver los sectores",
+			"pie": "Cambio anual antes y después de descontar la inflación",
+			"grafico": {
+				"tipo": "divergentes",
+				"filas": [
+					{
+						"nombre": "Empleo público",
+						"nominal": 0.505816447569243,
+						"real": -5.73455594863137
+					},
+					{
+						"nombre": "Rama judicial",
+						"nominal": 0.8076655556423691,
+						"real": -5.4514485503260435
+					},
+					{
+						"nombre": "Cultura",
+						"nominal": 0.9234365278020833,
+						"real": -5.342865758955084
+					},
+					{
+						"nombre": "Transporte",
+						"nominal": 1.8151895588981617,
+						"real": -4.506481374134152
+					},
+					{
+						"nombre": "Fiscalía",
+						"nominal": 2.1673924759054874,
+						"real": -4.176146617983967
+					},
+					{
+						"nombre": "Congreso de la República",
+						"nominal": 4.6439503665752335,
+						"real": -1.85335737518737
+					},
+					{
+						"nombre": "Deporte y recreación",
+						"nominal": 5.6068319176737305,
+						"real": -0.9502608162880066
+					},
+					{
+						"nombre": "Sistema integral de verdad, justicia, reparación y no repetición",
+						"nominal": 5.703645934252817,
+						"real": -0.8594579494908938
+					},
+					{
+						"nombre": "Trabajo",
+						"nominal": 6.041515578848369,
+						"real": -0.5425665176811312
+					}
+				]
+			},
+			"magnitud": 0.28125,
+			"slug": "poder-de-compra-2026-11",
+			"revision": 1,
+			"publicada": "2026-12-22"
+		},
+		{
+			"id": "crecimiento-real",
+			"tema": "presupuesto",
+			"titulos": [
+				"¿Dónde creció más el presupuesto en términos reales?",
+				"Los mayores aumentos una vez descontada la inflación"
+			],
+			"resumen": "El presupuesto de Presidencia de la República ganó 133,3% de poder de compra en un año.",
+			"contexto": "Comparamos el presupuesto vigente con el mismo mes del año anterior. Dividimos el factor de crecimiento por el de los precios. Hay 32 sectores con base comparable.",
+			"fuentes": [
+				{
+					"fuente": "MinHacienda",
+					"fechaCorte": "2026-11-30",
+					"urlOficial": "https://www.datos.gov.co/d/5phs-yqfw"
+				},
+				{
+					"fuente": "DANE",
+					"fechaCorte": "2026-11-30",
+					"urlOficial": "https://www.dane.gov.co/files/operaciones/IPC/nov2026/anex-IPC-nov2026.xlsx"
+				}
+			],
+			"enlace": "/#ejecucion-por-sector",
+			"accion": "Ver los sectores",
+			"pie": "Aumento anual ajustado por inflación",
+			"grafico": {
+				"tipo": "ranking",
+				"unidad": "porcentaje",
+				"filas": [
+					{
+						"nombre": "Presidencia de la República",
+						"valor": 133.3174815658551
+					},
+					{
+						"nombre": "Registraduría",
+						"valor": 28.535311754426075
+					},
+					{
+						"nombre": "Planeación",
+						"valor": 26.52299660125328
+					},
+					{
+						"nombre": "Ciencia, tecnología e innovación",
+						"valor": 17.08886829466161
+					},
+					{
+						"nombre": "Salud y protección social",
+						"valor": 10.024206194981456
+					}
+				]
+			},
+			"magnitud": 1,
+			"slug": "crecimiento-real-2026-11",
+			"revision": 1,
+			"publicada": "2026-12-22"
+		},
+		{
+			"id": "meta-dian",
+			"tema": "impuestos",
+			"titulos": [
+				"El recaudo bruto equivale al 82,8% de la meta anual",
+				"¿Cuánto lleva recaudado la DIAN frente a la meta del año?"
+			],
+			"resumen": "La DIAN registró $261,8 billones frente a una meta anual de $316,2 billones.",
+			"contexto": "El recaudo es acumulado desde enero, antes de devoluciones. Para evaluar el ritmo haría falta la meta acumulada al mismo mes.",
+			"fuentes": [
+				{
+					"fuente": "DIAN",
+					"fechaCorte": "2026-10-31",
+					"urlOficial": "https://www.dian.gov.co/dian/cifras/EstadisticasRecaudo/Recaudo-bruto-por-seccionales-y-tipo-de-impuesto-2005-2026.xlsx"
+				},
+				{
+					"fuente": "Plan Financiero vía CARF",
+					"fechaCorte": "2026-08-31",
+					"urlOficial": "https://www.carf.gov.co/documents/d/guest/seguimiento-fiscal-noviembre#page=9"
+				}
+			],
+			"enlace": "/recaudo",
+			"accion": "Explorar el recaudo",
+			"pie": "Recaudo acumulado frente a la meta anual",
+			"grafico": {
+				"tipo": "ranking",
+				"unidad": "porcentaje",
+				"filas": [
+					{
+						"nombre": "Recaudo",
+						"valor": 82.80183036932827
+					},
+					{
+						"nombre": "Meta",
+						"valor": 100
+					}
+				]
+			},
+			"magnitud": 0.8280183036932827,
+			"slug": "meta-dian-2026-10",
+			"revision": 1,
+			"publicada": "2026-12-22"
+		},
+		{
+			"id": "principal-concepto",
+			"tema": "impuestos",
+			"titulos": [
+				"El 41,3% del recaudo corresponde a «Retenciones en la fuente»",
+				"¿Qué concepto pesa más en el recaudo de la DIAN?"
+			],
+			"resumen": "Por cada $100 de recaudo bruto, unos $41 corresponden a «Retenciones en la fuente».",
+			"contexto": "El anexo de la DIAN agrupa impuestos y mecanismos de cobro. Las retenciones, por ejemplo, pueden corresponder a varios impuestos.",
+			"fuentes": [
+				{
+					"fuente": "DIAN",
+					"fechaCorte": "2026-10-31",
+					"urlOficial": "https://www.dian.gov.co/dian/cifras/EstadisticasRecaudo/Recaudo-bruto-por-seccionales-y-tipo-de-impuesto-2005-2026.xlsx"
+				}
+			],
+			"enlace": "/recaudo",
+			"accion": "Explorar el recaudo",
+			"pie": "Retenciones en la fuente",
+			"grafico": {
+				"tipo": "waffle",
+				"porcentaje": 41.25735927297076,
+				"nombre": "del recaudo bruto"
+			},
+			"magnitud": 0.4125735927297076,
+			"slug": "principal-concepto-2026-10",
+			"revision": 1,
+			"publicada": "2026-12-22"
+		},
+		{
+			"id": "seccionales",
+			"tema": "impuestos",
+			"titulos": [
+				"Cinco seccionales registran el 82,6% del recaudo",
+				"¿Dónde se registra la mayor parte del recaudo nacional?"
+			],
+			"resumen": "La DIAN reporta 48 seccionales. Solo la primera reúne el 49,4% del total.",
+			"contexto": "La seccional identifica dónde se registró el pago. El contribuyente y su actividad económica pueden estar en otro lugar.",
+			"fuentes": [
+				{
+					"fuente": "DIAN",
+					"fechaCorte": "2026-10-31",
+					"urlOficial": "https://www.dian.gov.co/dian/cifras/EstadisticasRecaudo/Recaudo-bruto-por-seccionales-y-tipo-de-impuesto-2005-2026.xlsx"
+				}
+			],
+			"enlace": "/recaudo",
+			"accion": "Explorar el recaudo",
+			"pie": "Participación en el recaudo bruto nacional",
+			"grafico": {
+				"tipo": "ranking",
+				"unidad": "porcentaje",
+				"filas": [
+					{
+						"nombre": "OPERATIVA GRANDES CONTRIBUYENTES",
+						"valor": 49.370780414886674
+					},
+					{
+						"nombre": "IMPUESTOS BOGOTA",
+						"valor": 17.17838321696871
+					},
+					{
+						"nombre": "MEDELLIN",
+						"valor": 6.183746908374454
+					},
+					{
+						"nombre": "BUENAVENTURA",
+						"valor": 5.492608919379802
+					},
+					{
+						"nombre": "ADUANAS CARTAGENA",
+						"valor": 4.376304043835327
+					}
+				]
+			},
+			"magnitud": 0.8260182350344497,
+			"slug": "seccionales-2026-10",
+			"revision": 1,
+			"publicada": "2026-12-22"
+		},
+		{
+			"id": "directa",
+			"tema": "contratacion",
+			"titulos": [
+				"El 79,7% de los contratos de SECOP II se firmó por contratación directa",
+				"¿Cuánto pesa la contratación directa en SECOP II?"
+			],
+			"resumen": "De 1.009.871 contratos registrados, 804.990 fueron directos. Cada contrato cuenta una vez, sin importar su valor.",
+			"contexto": "Contamos contratos firmados desde enero con valor positivo, incluidos los directos con ofertas. Una proporción alta no demuestra irregularidades.",
+			"fuentes": [
+				{
+					"fuente": "SECOP II",
+					"fechaCorte": "2026-11-30",
+					"urlOficial": "https://www.datos.gov.co/d/jbjy-vk9h"
+				}
+			],
+			"enlace": "/contratacion-directa",
+			"accion": "Consultar una entidad",
+			"pie": "Contratos directos sobre el total de contratos",
+			"grafico": {
+				"tipo": "waffle",
+				"porcentaje": 79.71216125623965,
+				"nombre": "por contratación directa"
+			},
+			"magnitud": 0.7971216125623966,
+			"slug": "directa-2026-11",
+			"revision": 1,
+			"publicada": "2026-12-22"
+		},
+		{
+			"id": "entidades-directa",
+			"tema": "contratacion",
+			"titulos": [
+				"¿En cuántas entidades predominan los contratos directos?",
+				"La contratación directa vista entidad por entidad"
+			],
+			"resumen": "En 1.237 de 1.432 entidades con al menos 100 contratos, más de la mitad fueron directos.",
+			"contexto": "Contamos contratos firmados desde enero con valor positivo, incluidos los directos con ofertas. Una proporción alta no demuestra irregularidades. Usamos un mínimo de 100 contratos para evitar porcentajes basados en pocos casos. Cada entidad pesa lo mismo.",
+			"fuentes": [
+				{
+					"fuente": "SECOP II",
+					"fechaCorte": "2026-11-30",
+					"urlOficial": "https://www.datos.gov.co/d/jbjy-vk9h"
+				}
+			],
+			"enlace": "/contratacion-directa",
+			"accion": "Consultar una entidad",
+			"pie": "Entidades con al menos 100 contratos",
+			"grafico": {
+				"tipo": "waffle",
+				"porcentaje": 86.38268156424581,
+				"nombre": "con mayoría de directos"
+			},
+			"magnitud": 0.8638268156424581,
+			"slug": "entidades-directa-2026-11",
+			"revision": 1,
+			"publicada": "2026-12-22"
+		},
+		{
+			"id": "deficit",
+			"tema": "deuda",
+			"titulos": [
+				"El CARF proyecta un déficit mayor que la meta del Gobierno",
+				"¿Qué distancia hay entre la meta de déficit y la proyección del CARF?"
+			],
+			"resumen": "Para 2026, la diferencia es de 0,6 puntos porcentuales del PIB.",
+			"contexto": "La meta es el objetivo del Gobierno. La proyección es una estimación del CARF. Ambas se refieren al año completo y pueden cambiar antes del cierre.",
+			"fuentes": [
+				{
+					"fuente": "CARF · Seguimiento fiscal",
+					"fechaCorte": "2026-09-30",
+					"urlOficial": "https://www.carf.gov.co/documents/d/guest/seguimiento-fiscal-noviembre#page=22"
+				}
+			],
+			"enlace": "/",
+			"accion": "Consultar el balance",
+			"pie": "Déficit anual como porcentaje del PIB",
+			"grafico": {
+				"tipo": "puntos",
+				"gobierno": 7.2,
+				"carf": 7.8
+			},
+			"magnitud": 0.08333333333333329,
+			"slug": "deficit-2026-09",
+			"revision": 1,
+			"publicada": "2026-12-22"
+		},
+		{
+			"id": "directa-concentracion",
+			"tema": "contratacion",
+			"titulos": [
+				"¿Qué entidades firmaron más contratos directos?",
+				"Cinco entidades concentran el 8,1% de los contratos directos"
+			],
+			"resumen": "Estas cinco entidades firmaron 65.090 de los 804.990 contratos directos registrados en SECOP II.",
+			"contexto": "Contamos contratos firmados desde enero con valor positivo, incluidos los directos con ofertas. Una proporción alta no demuestra irregularidades. Comparamos entidades con al menos 100 contratos. Dividimos sus contratos directos por todos los directos del país, sin ponderar por monto.",
+			"fuentes": [
+				{
+					"fuente": "SECOP II",
+					"fechaCorte": "2026-11-30",
+					"urlOficial": "https://www.datos.gov.co/d/jbjy-vk9h"
+				}
+			],
+			"enlace": "/contratacion-directa",
+			"accion": "Consultar una entidad",
+			"pie": "Participación en el total nacional de contratos directos",
+			"grafico": {
+				"tipo": "ranking",
+				"unidad": "porcentaje",
+				"filas": [
+					{
+						"nombre": "INSTITUCIÓN UNIVERSITARIA ITM · 17.715",
+						"valor": 2.2006484552603136
+					},
+					{
+						"nombre": "DISTRITO ESPECIAL INDUSTRIAL Y PORTUARIO DE BARRANQUILLA · 14.325",
+						"valor": 1.7795252114933104
+					},
+					{
+						"nombre": "ALCALDÍA DEL DISTRITO TURÍSTICO Y CULTURAL DE CARTAGENA DE INDIAS · 12.827",
+						"valor": 1.5934359433036436
+					},
+					{
+						"nombre": "(Secretaría Distrital de Integración Social) · 10.523",
+						"valor": 1.3072212077168661
+					},
+					{
+						"nombre": "AGENCIA NACIONAL DE TIERRAS - ANT · 9.700",
+						"valor": 1.2049839128436377
+					}
+				]
+			},
+			"magnitud": 0.08085814730617771,
+			"slug": "directa-concentracion-2026-11",
+			"revision": 1,
+			"publicada": "2026-12-22"
+		},
+		{
+			"id": "directa-distribucion",
+			"tema": "contratacion",
+			"titulos": [
+				"¿Qué tan frecuente es contratar casi todo directamente?",
+				"Así se reparten las entidades según su uso de la contratación directa"
+			],
+			"resumen": "En el 71,6% de las 1.432 entidades con al menos 100 contratos, más de tres de cada cuatro fueron directos.",
+			"contexto": "Contamos contratos firmados desde enero con valor positivo, incluidos los directos con ofertas. Una proporción alta no demuestra irregularidades. Agrupamos a las entidades por el porcentaje de sus contratos que fueron directos. Cada barra muestra qué parte de las entidades cayó en ese rango.",
+			"fuentes": [
+				{
+					"fuente": "SECOP II",
+					"fechaCorte": "2026-11-30",
+					"urlOficial": "https://www.datos.gov.co/d/jbjy-vk9h"
+				}
+			],
+			"enlace": "/contratacion-directa",
+			"accion": "Consultar una entidad",
+			"pie": "Entidades por proporción de contratos directos",
+			"grafico": {
+				"tipo": "ranking",
+				"unidad": "porcentaje",
+				"filas": [
+					{
+						"nombre": "Hasta el 25% · 180 entidades",
+						"valor": 12.569832402234637
+					},
+					{
+						"nombre": "Más del 25% al 50% · 15 entidades",
+						"valor": 1.047486033519553
+					},
+					{
+						"nombre": "Más del 50% al 75% · 212 entidades",
+						"valor": 14.804469273743017
+					},
+					{
+						"nombre": "Más del 75% · 1.025 entidades",
+						"valor": 71.57821229050279
+					}
+				]
+			},
+			"magnitud": 0.7157821229050279,
+			"slug": "directa-distribucion-2026-11",
+			"revision": 1,
+			"publicada": "2026-12-22"
+		},
+		{
+			"id": "directa-ofertas",
+			"tema": "contratacion",
+			"titulos": [
+				"¿Cuántos contratos directos figuran con ofertas?",
+				"La contratación directa también tiene una modalidad con ofertas"
+			],
+			"resumen": "SECOP II clasifica 5.361 de 804.990 contratos directos como «con ofertas».",
+			"contexto": "Contamos contratos firmados desde enero con valor positivo, incluidos los directos con ofertas. Una proporción alta no demuestra irregularidades. La etiqueta de la modalidad no indica cuántos proponentes participaron.",
+			"fuentes": [
+				{
+					"fuente": "SECOP II",
+					"fechaCorte": "2026-11-30",
+					"urlOficial": "https://www.datos.gov.co/d/jbjy-vk9h"
+				}
+			],
+			"enlace": "/contratacion-directa",
+			"accion": "Consultar una entidad",
+			"pie": "Contratación directa con ofertas sobre el total de directos",
+			"grafico": {
+				"tipo": "waffle",
+				"porcentaje": 0.6659710058510043,
+				"nombre": "de los directos con ofertas"
+			},
+			"magnitud": 0.006659710058510043,
+			"slug": "directa-ofertas-2026-11",
+			"revision": 1,
+			"publicada": "2026-12-22"
+		},
+		{
+			"id": "crecimiento-real",
+			"tema": "presupuesto",
+			"titulos": [
+				"¿Dónde creció más el presupuesto en términos reales?",
+				"Los mayores aumentos una vez descontada la inflación"
+			],
+			"resumen": "El presupuesto de Presidencia de la República ganó 133,3% de poder de compra en un año.",
+			"contexto": "Comparamos el presupuesto vigente con el mismo mes del año anterior. Dividimos el factor de crecimiento por el de los precios. Hay 32 sectores con base comparable. En Presidencia de la República pasó de $3.876.353.328.650 a $9.642.936.662.551 en pesos corrientes. Representa el 1,78% del presupuesto. Una base pequeña puede amplificar el aumento.",
+			"fuentes": [
+				{
+					"fuente": "MinHacienda",
+					"fechaCorte": "2026-11-30",
+					"urlOficial": "https://www.datos.gov.co/d/5phs-yqfw"
+				},
+				{
+					"fuente": "DANE",
+					"fechaCorte": "2026-11-30",
+					"urlOficial": "https://www.dane.gov.co/files/operaciones/IPC/nov2026/anex-IPC-nov2026.xlsx"
+				}
+			],
+			"enlace": "/#ejecucion-por-sector",
+			"accion": "Ver los sectores",
+			"pie": "Aumento anual ajustado por inflación",
+			"grafico": {
+				"tipo": "ranking",
+				"unidad": "porcentaje",
+				"filas": [
+					{
+						"nombre": "Presidencia de la República",
+						"valor": 133.3174815658551
+					},
+					{
+						"nombre": "Registraduría",
+						"valor": 28.535311754426075
+					},
+					{
+						"nombre": "Planeación",
+						"valor": 26.52299660125328
+					},
+					{
+						"nombre": "Ciencia, tecnología e innovación",
+						"valor": 17.08886829466161
+					},
+					{
+						"nombre": "Salud y protección social",
+						"valor": 10.024206194981456
+					}
+				]
+			},
+			"magnitud": 1,
+			"desdeVersion": 3,
+			"slug": "crecimiento-real-2026-11-r2",
+			"revision": 2,
+			"publicada": "2026-12-22"
+		}
+	]
+}

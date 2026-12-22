@@ -70,7 +70,6 @@ function normalizarFechaRss(raw: string, fallbackISO: string): string {
  */
 export function parsearRssItems(xml: string, limit = 6): RssNoticiaItem[] {
 	if (!xml || limit <= 0) return [];
-	const fallbackISO = new Date().toISOString().slice(0, 10);
 	const items: RssNoticiaItem[] = [];
 	const regex = /<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi;
 
@@ -93,12 +92,13 @@ export function parsearRssItems(xml: string, limit = 6): RssNoticiaItem[] {
 			titulo = tituloBruto.slice(0, sepIdx).trim();
 		}
 
-		const fechaISO = normalizarFechaRss(extraerTag(bloque, 'pubDate'), fallbackISO);
+		const fechaISO = normalizarFechaRss(extraerTag(bloque, 'pubDate'), '');
+		if (!fechaISO || !fuente || !enlace) continue;
 
 		items.push({
 			titulo,
-			enlace: enlace || 'https://news.google.com/',
-			fuente: fuente || 'Prensa colombiana',
+			enlace,
+			fuente,
 			fechaISO,
 		});
 	}
@@ -164,7 +164,7 @@ export function generarVerificacionesOficiales(macro: MacroSnapshot): Verificaci
 	]);
 }
 
-function extraerTextoRespuestaAi(respuesta: unknown): string {
+export function extraerTextoRespuestaAi(respuesta: unknown): string {
 	if (typeof respuesta === 'string') return respuesta;
 	if (typeof respuesta !== 'object' || respuesta === null) return '';
 

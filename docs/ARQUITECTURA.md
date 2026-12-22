@@ -53,6 +53,84 @@ No existe routing condicional en cliente ni vistas tipo SPA. Cada sección del p
 
 > **Nota de configuración Astro + Cloudflare:** `astro.config.mjs` usa `@astrojs/cloudflare`. En rutas estáticas declara explícitamente `export const prerender = true;` y en rutas dinámicas/API `export const prerender = false;`. La programación está en `.github/workflows/datos.yml` y el binding de KV en `cloudflare.config.ts`. Consulta [el proceso de actualización](FUENTES_DE_DATOS.md#actualización-y-recuperación).
 
+## Hallazgos en Sin cuento
+
+`/sin-cuento?tema=presupuesto` filtra en el servidor. El motor en `src/lib/hallazgos` combina el corte validado de `cifras:v2` con SECOP II, CARF y BanRep de la rama principal. Cada regla produce el titular, los datos del gráfico, las fuentes y las limitaciones en conjunto. El cálculo de poder de compra usa el presupuesto comparable con el IPC del mismo mes. Si falta el desglose se conservan las historias sobre totales.
+
+El destacado rota a medianoche en Bogotá. Durante los tres primeros días civiles de publicación da prioridad a cortes nuevos y revisiones vigentes. El titular destacado cambia en cada vuelta completa por las historias del tema. El resto alterna temas y favorece gráficos distintos. La fecha visible corresponde al corte. Los mapas y la serie histórica se identifican como contexto histórico. Los gráficos de Astro se sirven como HTML y SVG. Las cinco verificaciones que alimentan el comprobador y las tarjetas siguen en `/api/verificaciones`.
+
+Cada nueva publicación guarda `desdeVersion`. Si KV sirve el año antes del índice, la lectura omite las revisiones aún no habilitadas. En el orden inverso completa el archivo con las historias de portada. El respaldo local conserva los registros históricos sin ese campo. La generación compara cada regla con su último corte archivado aun si ya salió de portada. La publicación compara el contenido normalizado de las versiones y rechaza conflictos con HTTP 409. El flujo de escritura sigue serializado por GitHub Actions.
+
+`/sin-cuento/archivo/` filtra por año de corte y tema. Muestra la última revisión de cada regla y mes, con doce entradas por página. `/sin-cuento/[slug]/` conserva el primer titular de la publicación y enlaza las otras revisiones. El sitemap incluye las rutas del respaldo al compilar.
+
+```mermaid
+sequenceDiagram
+    participant A as datos.yml / scripts/hallazgos.ts
+    participant W as Worker /api/sincronizar
+    participant G as Git main
+    participant K as DATA_KV
+    participant S as Astro SSR
+    loop Cada seis horas tras la sincronización
+        A->>W: GET ?clave=cifras:v2 (OIDC)
+        W->>K: get(cifras:v2)
+        K-->>W: Datos
+        W-->>A: Datos
+        A->>A: Validar, calcular y comparar con archivo
+        opt Cambios y pruebas superadas
+            A->>G: Guardar cortes, años y portada
+        end
+        loop Años modificados y luego portada
+            A->>W: PUT ?clave=… (OIDC, version, historias, anios en portada)
+            W->>K: put sin vencimiento
+            W-->>A: 204
+        end
+    end
+    S->>K: get(hallazgos:v1)
+    opt Archivo o detalle
+        S->>K: get(hallazgos:archivo:v1:AAAA)
+    end
+    alt Datos ausentes, inválidos o atrasados
+        S->>S: Usar respaldo incluido en el despliegue
+    else Datos válidos
+        S->>S: Renderizar el corte publicado
+    end
+```
+
+### Regiones y debate público
+
+Los mapas de `Mapa.astro` usan la geometría departamental del atlas y los valores guardados con la publicación. La tabla de cada mapa conserva la cobertura municipal por departamento. Las tres reglas territoriales y las distribuciones de SECOP II se calculan en Actions junto con las demás historias, sin enviar las bases de contratos o municipios al navegador.
+
+La selección de prensa se mantiene fuera del archivo fiscal. La lectura de titulares y la inferencia se ejecutan una vez al día, sin peticiones desde el navegador.
+
+```mermaid
+sequenceDiagram
+    participant GH as debate.yml
+    participant RSS as Google News RSS
+    participant W as POST /api/debate
+    participant AI as Workers AI
+    participant R as Revisión editorial
+    participant S as Astro /sin-cuento
+    loop Cada día sin PR pendiente
+        GH->>RSS: GET búsqueda fiscal Colombia
+        RSS-->>GH: XML con titulares y enlaces
+        opt Hay titulares elegibles
+            GH->>W: OIDC y hasta 12 registros de titulo, enlace, fechaISO y fuente
+            W->>AI: Índices y titulares
+            AI-->>W: Lista de indice, porcentaje e indicador
+            W-->>GH: JSON o error 502
+            GH->>GH: Validar porcentaje literal y asociar contexto
+            opt Hay candidatos válidos
+                GH->>R: PR borrador de src/data/debate.json
+                alt Integrar después de revisar
+                    R->>S: Despliegue con la selección revisada
+                else Descartar
+                    R->>R: Cerrar sin publicar
+                end
+            end
+        end
+    end
+```
+
 ## Estrategia de islas Svelte 5 (`src/components/islands/`)
 
 Mantener cada isla pequeña, aislada y con el nivel de hidratación más tardío posible.

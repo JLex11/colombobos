@@ -1,0 +1,138 @@
+---
+import type { Grafico } from '../../lib/hallazgos/modelo';
+import Mapa from './Mapa.astro';
+import { formatPorcentaje as pct, formatPP } from '../../lib/format';
+
+interface Props { grafico: Grafico; pie: string }
+const { grafico: g, pie } = Astro.props;
+const cambio = (n: number) => pct(n, { conSigno: true, decimales: 2 });
+function precision(valores: number[]) {
+	const distintos = new Set(valores);
+	return [1,2,3,4].find(d => new Set([...distintos].map(n => n.toFixed(d))).size === distintos.size &&
+		valores.every(n => !n || Number(n.toFixed(d)) > 0)) ?? 4;
+}
+---
+
+<figure class="tabular-nums" data-grafico={g.tipo}>
+	<figcaption class="mb-4 text-sm font-medium text-night">{pie}</figcaption>
+	{g.tipo === 'mapa' && <Mapa grafico={g} />}
+	{(g.tipo === 'ranking' || g.tipo === 'etapas') && (() => {
+		const max = g.tipo === 'etapas' ? 100 : Math.max(1, ...g.filas.map(f => f.valor));
+		const decimales = precision(g.filas.map(f => f.valor));
+		return <ol class="space-y-3">
+			{g.filas.map((f, i) => (
+				<li>
+					<div class="flex items-end justify-between gap-3 text-sm">
+						<span class="nombre">{f.nombre}</span>
+						<strong class="shrink-0">{g.unidad === 'puntos' ? formatPP(f.valor, { conSigno: false, decimales }) : pct(f.valor, { decimales })}</strong>
+					</div>
+					<div aria-hidden="true" class:list={['mt-1 rounded-sm', g.tipo === 'etapas' ? 'h-4 bg-border' : 'h-2']}>
+						<div class:list={['h-full rounded-sm', g.tipo === 'etapas' && i < 3 ? 'bg-night' : 'bg-accent']}
+							style={{ width: f.valor / max * 100 + '%' }}></div>
+					</div>
+				</li>
+			))}
+		</ol>;
+	})()}
+	{g.tipo === 'divergentes' && (() => {
+		const max = Math.max(...g.filas.flatMap(f => [Math.abs(f.real), f.nominal]));
+		return <>
+			<div class="flex justify-between text-xs font-semibold">
+				<span class="text-alert">Con inflación descontada</span><span class="text-accent">Sin descontar</span>
+			</div>
+			{[g.filas.slice(0,5), g.filas.slice(5)].map((grupo,i) => {
+				const Grupo = i ? 'details' : 'div';
+				return grupo.length > 0 && <Grupo>
+				{i > 0 && <summary class="mt-4 text-sm font-medium text-accent">Ver los demás sectores ({grupo.length})</summary>}
+				{grupo.map(f => (
+				<div class="mt-3 text-center text-sm">
+					{f.nombre}
+					<div class="flex items-center gap-2 text-xs font-semibold">
+						<span class="w-15 text-left text-alert">{cambio(f.real)}</span>
+						<div class="eje relative h-2 grow" aria-hidden="true">
+							<div class="absolute right-1/2 h-full rounded-l-sm bg-coral" style={{width: -50 * f.real / max + '%'}}></div>
+							<div class="absolute left-1/2 h-full rounded-r-sm bg-accent" style={{width: 50 * f.nominal / max + '%'}}></div>
+						</div>
+						<span class="w-15 text-right text-accent">{cambio(f.nominal)}</span>
+					</div>
+				</div>
+				))}
+				</Grupo>;
+			})}
+		</>;
+	})()}
+	{g.tipo === 'waffle' && (
+		<div class="flex items-center justify-center gap-[8%] py-3">
+			<svg viewBox="0 0 100 100" class="w-[46%] max-w-44" aria-hidden="true">
+				{Array.from({length: 100}, (_, i) => (
+					<rect x={i % 10 * 10 + 1} y={Math.floor(i / 10) * 10 + 1} width="8" height="8" rx="2"
+						class={i < Math.floor(g.porcentaje) ? 'fill-accent' : 'fill-ink-muted/20'} />
+				))}
+				{g.porcentaje % 1 > 0 && <rect x={Math.floor(g.porcentaje) % 10 * 10 + 1}
+					y={Math.floor(g.porcentaje / 10) * 10 + 1} width={8 * (g.porcentaje % 1)} height="8" class="fill-accent" />}
+			</svg>
+			<p class="w-[46%] text-sm text-ink-muted">
+				<strong class="block font-display text-[clamp(1.5rem,3.5vw,2.6rem)] leading-tight tracking-tight text-accent">{g.porcentaje > 0 && g.porcentaje < 0.01 ? '< 0,01%' : pct(g.porcentaje, {decimales: g.porcentaje < 0.5 ? 2 : 1})}</strong>
+				{g.nombre}
+				<span class="mt-3 block text-xs">Cada cuadro completo equivale al 1%.</span>
+			</p>
+		</div>
+	)}
+	{g.tipo === 'puntos' && (() => {
+		const min = Math.min(g.gobierno, g.carf);
+		const max = Math.max(g.gobierno, g.carf);
+		const margen = (max - min) / 2;
+		const decimales = precision([min,max]);
+		const izq = Math.max(0, min - margen);
+		const der = max + margen;
+		const x = (n: number) => 100 * (n - izq) / (der - izq);
+		return <div class="py-3">
+			<div class="flex items-center gap-2 text-sm font-medium">
+				<span class="size-3 rounded-full bg-night"></span>Meta del Gobierno
+				<strong class="ml-auto font-display text-3xl tracking-tight text-night">{pct(g.gobierno,{decimales})}</strong>
+			</div>
+			<div class="relative mt-7 mb-9 h-0.5 bg-border" aria-hidden="true">
+				<div class="absolute h-full bg-accent" style={{left: x(min)+'%', width: x(max)-x(min)+'%'}}></div>
+				{[g.gobierno, g.carf].map((v,i) => <span style={{left: x(v)+'%'}}
+					class:list={['absolute top-1/2 size-5 -translate-1/2 rounded-full ring-4 ring-white', i ? 'bg-accent' : 'bg-night']}></span>)}
+				<span class="absolute top-2 left-0 text-xs text-ink-muted">{pct(izq, {decimales: 2})}</span>
+				<span class="absolute top-2 right-0 text-xs text-ink-muted">{pct(der, {decimales: 2})}</span>
+			</div>
+			<div class="flex items-center gap-2 text-sm font-medium">
+				<span class="size-3 rounded-full bg-accent"></span>Proyección del CARF
+				<strong class="ml-auto font-display text-3xl tracking-tight text-accent">{pct(g.carf,{decimales})}</strong>
+			</div>
+		</div>;
+	})()}
+	{g.tipo === 'serie' && (() => {
+		const max = Math.max(...g.puntos.map(p => p.deudaPctPib));
+		const fin = g.puntos.at(-1)!;
+		const xy = g.puntos.map((p,i) => ({ x: 12 + 336 * i / (g.puntos.length - 1), y: 152 - 132 * p.deudaPctPib / max }));
+		const linea = xy.map(p => `${p.x},${p.y}`).join(' ');
+		return <>
+			<svg class="w-full" viewBox="0 0 360 180" aria-hidden="true">
+				{[20,86,152].map(y => <path d={`M12 ${y}h336`} class="stroke-border" stroke-dasharray="4 3" />)}
+				<polygon points={`12,152 ${linea} 348,152`} class="fill-accent/10" />
+				<polyline points={linea} fill="none" class="stroke-accent" stroke-width="3" stroke-linejoin="round"/>
+				{xy.map((p,i) => <circle cx={p.x} cy={p.y} r={g.puntos[i].deudaPctPib === max ? 6 : 3}
+					class={g.puntos[i].deudaPctPib === max ? 'fill-night stroke-white' : 'fill-accent'}><title>{g.puntos[i].anio} · {pct(g.puntos[i].deudaPctPib)}</title></circle>)}
+				{[0, Math.floor(g.puntos.length/2), g.puntos.length-1].map(i =>
+					<text x={xy[i].x} y="174" text-anchor="middle" font-size="12" class="fill-ink-muted">{g.puntos[i].anio}</text>)}
+			</svg>
+			<p class="flex justify-between text-sm">
+				<span>{g.puntos[0].anio} · {pct(g.puntos[0].deudaPctPib)}</span>
+				<strong class="text-accent">{fin.anio} · {pct(fin.deudaPctPib)}</strong>
+			</p>
+			<details class="mt-2 text-sm">
+				<summary class="text-accent">Ver datos por año</summary>
+				{g.puntos.map(p => <p class="flex justify-between"><span>{p.anio}</span>{pct(p.deudaPctPib)}</p>)}
+			</details>
+		</>;
+	})()}
+</figure>
+
+<style>
+	figure { background: var(--color-surface); border-radius: 1rem; padding: clamp(1rem, 3vw, 1.6rem); }
+	.eje::before { content: ''; position: absolute; inset: -.28rem 50% -.28rem auto; width: 1px; background: var(--color-ink-muted); }
+	.nombre { overflow-wrap: anywhere; }
+</style>

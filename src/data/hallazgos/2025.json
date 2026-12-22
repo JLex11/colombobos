@@ -1,0 +1,865 @@
+{
+	"version": 2,
+	"historias": [
+		{
+			"id": "deuda-historica",
+			"tema": "deuda",
+			"titulos": [
+				"¿Cuándo pesó más la deuda desde 2010?",
+				"La deuda bruta cerró 2025 en 62,9% del PIB"
+			],
+			"resumen": "El máximo de esta serie fue 62,9% del PIB en 2025. El último cierre preliminar es de 2025.",
+			"contexto": "Comparamos la deuda bruta del Gobierno Nacional Central al cierre de cada año con lo que produjo el país ese año. El porcentaje puede cambiar por cualquiera de las dos cifras.",
+			"fuentes": [
+				{
+					"fuente": "Banco de la República · Cuadro 6",
+					"fechaCorte": "2025-12-31",
+					"urlOficial": "https://www.banrep.gov.co/sites/default/files/paginas/bie.pdf#page=15"
+				}
+			],
+			"enlace": "#serie-historica",
+			"accion": "Comparar los años",
+			"pie": "Deuda bruta anual como porcentaje del PIB",
+			"grafico": {
+				"tipo": "serie",
+				"puntos": [
+					{
+						"anio": 2010,
+						"deudaPctPib": 37.32127011628592
+					},
+					{
+						"anio": 2011,
+						"deudaPctPib": 34.723518127307784
+					},
+					{
+						"anio": 2012,
+						"deudaPctPib": 32.70066337348739
+					},
+					{
+						"anio": 2013,
+						"deudaPctPib": 35.8
+					},
+					{
+						"anio": 2014,
+						"deudaPctPib": 38.48947349137434
+					},
+					{
+						"anio": 2015,
+						"deudaPctPib": 42.04598729082422
+					},
+					{
+						"anio": 2016,
+						"deudaPctPib": 43.89900513878844
+					},
+					{
+						"anio": 2017,
+						"deudaPctPib": 44.91031400182769
+					},
+					{
+						"anio": 2018,
+						"deudaPctPib": 48.60613023687944
+					},
+					{
+						"anio": 2019,
+						"deudaPctPib": 48.42051008356049
+					},
+					{
+						"anio": 2020,
+						"deudaPctPib": 60.468704165795316
+					},
+					{
+						"anio": 2021,
+						"deudaPctPib": 60.948180904534134
+					},
+					{
+						"anio": 2022,
+						"deudaPctPib": 58.49593092610752
+					},
+					{
+						"anio": 2023,
+						"deudaPctPib": 54.439805094763145
+					},
+					{
+						"anio": 2024,
+						"deudaPctPib": 56.38796881964928
+					},
+					{
+						"anio": 2025,
+						"deudaPctPib": 62.90735694685171
+					}
+				]
+			},
+			"magnitud": 1,
+			"slug": "deuda-historica-2025-12",
+			"revision": 1,
+			"publicada": "2026-12-22"
+		},
+		{
+			"id": "regiones-inversion",
+			"tema": "regiones",
+			"titulos": [
+				"¿Dónde se presupuestó más inversión por habitante?",
+				"La inversión por habitante cambia de un departamento a otro"
+			],
+			"resumen": "En San Andrés y Providencia se presupuestaron $11.921.094 por persona en proyectos de inversión, la cifra más alta del grupo.",
+			"contexto": "Dividimos el presupuesto de proyectos ubicados en los municipios por su población proyectada. Incluye distintas entidades y puede diferir del presupuesto de la gobernación. Incluimos 1102 municipios con datos comparables en 32 departamentos. Bogotá se consulta por separado.",
+			"fuentes": [
+				{
+					"fuente": "DNP · MapaInversiones",
+					"fechaCorte": "2025-12-31",
+					"urlOficial": "https://www.datos.gov.co/d/u3qu-swda"
+				},
+				{
+					"fuente": "DANE",
+					"fechaCorte": "2025-12-31",
+					"urlOficial": "https://www.dane.gov.co/index.php/estadisticas-por-tema/demografia-y-poblacion/proyecciones-de-poblacion"
+				}
+			],
+			"enlace": "/tu-ciudad",
+			"accion": "Explorar el atlas",
+			"pie": "Presupuesto de proyectos por habitante",
+			"grafico": {
+				"tipo": "mapa",
+				"indicador": "inversion",
+				"filas": [
+					{
+						"nombre": "San Andrés y Providencia",
+						"valor": 11921094,
+						"id": "88",
+						"cobertura": 2,
+						"total": 2
+					},
+					{
+						"nombre": "Vaupés",
+						"valor": 5247099,
+						"id": "97",
+						"cobertura": 3,
+						"total": 3
+					},
+					{
+						"nombre": "Casanare",
+						"valor": 4702420,
+						"id": "85",
+						"cobertura": 19,
+						"total": 19
+					},
+					{
+						"nombre": "Putumayo",
+						"valor": 4400018,
+						"id": "86",
+						"cobertura": 12,
+						"total": 13
+					},
+					{
+						"nombre": "Guaviare",
+						"valor": 4337717,
+						"id": "95",
+						"cobertura": 4,
+						"total": 4
+					},
+					{
+						"nombre": "Caldas",
+						"valor": 3328455,
+						"id": "17",
+						"cobertura": 27,
+						"total": 27
+					},
+					{
+						"nombre": "Vichada",
+						"valor": 3172606,
+						"id": "99",
+						"cobertura": 4,
+						"total": 4
+					},
+					{
+						"nombre": "Amazonas",
+						"valor": 3164885,
+						"id": "91",
+						"cobertura": 2,
+						"total": 2
+					},
+					{
+						"nombre": "Meta",
+						"valor": 3046690,
+						"id": "50",
+						"cobertura": 29,
+						"total": 29
+					},
+					{
+						"nombre": "Bolívar",
+						"valor": 3031442,
+						"id": "13",
+						"cobertura": 46,
+						"total": 46
+					},
+					{
+						"nombre": "Antioquia",
+						"valor": 2962419,
+						"id": "05",
+						"cobertura": 125,
+						"total": 125
+					},
+					{
+						"nombre": "Norte de Santander",
+						"valor": 2792187,
+						"id": "54",
+						"cobertura": 40,
+						"total": 40
+					},
+					{
+						"nombre": "Caquetá",
+						"valor": 2782077,
+						"id": "18",
+						"cobertura": 16,
+						"total": 16
+					},
+					{
+						"nombre": "Risaralda",
+						"valor": 2771366,
+						"id": "66",
+						"cobertura": 14,
+						"total": 14
+					},
+					{
+						"nombre": "Nariño",
+						"valor": 2741489,
+						"id": "52",
+						"cobertura": 64,
+						"total": 64
+					},
+					{
+						"nombre": "Arauca",
+						"valor": 2634080,
+						"id": "81",
+						"cobertura": 7,
+						"total": 7
+					},
+					{
+						"nombre": "Huila",
+						"valor": 2473860,
+						"id": "41",
+						"cobertura": 37,
+						"total": 37
+					},
+					{
+						"nombre": "Tolima",
+						"valor": 2448265,
+						"id": "73",
+						"cobertura": 47,
+						"total": 47
+					},
+					{
+						"nombre": "Santander",
+						"valor": 2249807,
+						"id": "68",
+						"cobertura": 87,
+						"total": 87
+					},
+					{
+						"nombre": "Chocó",
+						"valor": 2220565,
+						"id": "27",
+						"cobertura": 31,
+						"total": 31
+					},
+					{
+						"nombre": "Valle del Cauca",
+						"valor": 2112546,
+						"id": "76",
+						"cobertura": 42,
+						"total": 42
+					},
+					{
+						"nombre": "La Guajira",
+						"valor": 1963329,
+						"id": "44",
+						"cobertura": 15,
+						"total": 15
+					},
+					{
+						"nombre": "Atlántico",
+						"valor": 1918729,
+						"id": "08",
+						"cobertura": 23,
+						"total": 23
+					},
+					{
+						"nombre": "Cauca",
+						"valor": 1874429,
+						"id": "19",
+						"cobertura": 42,
+						"total": 42
+					},
+					{
+						"nombre": "Cundinamarca",
+						"valor": 1754746,
+						"id": "25",
+						"cobertura": 116,
+						"total": 116
+					},
+					{
+						"nombre": "Cesar",
+						"valor": 1687378,
+						"id": "20",
+						"cobertura": 25,
+						"total": 25
+					},
+					{
+						"nombre": "Quindio",
+						"valor": 1661585,
+						"id": "63",
+						"cobertura": 12,
+						"total": 12
+					},
+					{
+						"nombre": "Boyacá",
+						"valor": 1588390,
+						"id": "15",
+						"cobertura": 123,
+						"total": 123
+					},
+					{
+						"nombre": "Guainía",
+						"valor": 1458386,
+						"id": "94",
+						"cobertura": 2,
+						"total": 2
+					},
+					{
+						"nombre": "Córdoba",
+						"valor": 1381303,
+						"id": "23",
+						"cobertura": 30,
+						"total": 30
+					},
+					{
+						"nombre": "Magdalena",
+						"valor": 1236144,
+						"id": "47",
+						"cobertura": 30,
+						"total": 30
+					},
+					{
+						"nombre": "Sucre",
+						"valor": 1018592,
+						"id": "70",
+						"cobertura": 26,
+						"total": 26
+					}
+				]
+			},
+			"magnitud": 0.9145554929774062,
+			"slug": "regiones-inversion-2025-12",
+			"revision": 1,
+			"publicada": "2026-12-22"
+		},
+		{
+			"id": "regiones-pago",
+			"tema": "regiones",
+			"titulos": [
+				"¿Qué parte de la inversión ya se pagó en cada departamento?",
+				"Los pagos de proyectos de inversión en las regiones"
+			],
+			"resumen": "En Arauca se pagó el 68,4% del presupuesto de proyectos con datos comparables, el mayor porcentaje del grupo.",
+			"contexto": "Sumamos pagos y presupuestos antes de dividir. Excluimos registros en revisión y pagos que superan el presupuesto. El pago por sí solo no mide el avance físico. Incluimos 1040 municipios con datos comparables en 32 departamentos. Bogotá se consulta por separado.",
+			"fuentes": [
+				{
+					"fuente": "DNP · MapaInversiones",
+					"fechaCorte": "2025-12-31",
+					"urlOficial": "https://www.datos.gov.co/d/u3qu-swda"
+				}
+			],
+			"enlace": "/tu-ciudad",
+			"accion": "Explorar el atlas",
+			"pie": "Pagos sobre el presupuesto de proyectos",
+			"grafico": {
+				"tipo": "mapa",
+				"indicador": "pago",
+				"filas": [
+					{
+						"nombre": "Arauca",
+						"valor": 68.44972958512633,
+						"id": "81",
+						"cobertura": 7,
+						"total": 7
+					},
+					{
+						"nombre": "Valle del Cauca",
+						"valor": 57.576341381826346,
+						"id": "76",
+						"cobertura": 40,
+						"total": 42
+					},
+					{
+						"nombre": "Córdoba",
+						"valor": 56.99459026879925,
+						"id": "23",
+						"cobertura": 27,
+						"total": 30
+					},
+					{
+						"nombre": "Norte de Santander",
+						"valor": 56.080748315228746,
+						"id": "54",
+						"cobertura": 40,
+						"total": 40
+					},
+					{
+						"nombre": "Sucre",
+						"valor": 55.837245521758675,
+						"id": "70",
+						"cobertura": 23,
+						"total": 26
+					},
+					{
+						"nombre": "Casanare",
+						"valor": 55.21990099335774,
+						"id": "85",
+						"cobertura": 19,
+						"total": 19
+					},
+					{
+						"nombre": "San Andrés y Providencia",
+						"valor": 54.88347935762782,
+						"id": "88",
+						"cobertura": 2,
+						"total": 2
+					},
+					{
+						"nombre": "Amazonas",
+						"valor": 54.4603274114513,
+						"id": "91",
+						"cobertura": 2,
+						"total": 2
+					},
+					{
+						"nombre": "Caldas",
+						"valor": 54.090842917456264,
+						"id": "17",
+						"cobertura": 27,
+						"total": 27
+					},
+					{
+						"nombre": "Risaralda",
+						"valor": 54.076671457165894,
+						"id": "66",
+						"cobertura": 14,
+						"total": 14
+					},
+					{
+						"nombre": "Caquetá",
+						"valor": 53.43019915662342,
+						"id": "18",
+						"cobertura": 16,
+						"total": 16
+					},
+					{
+						"nombre": "Guaviare",
+						"valor": 52.794501652219715,
+						"id": "95",
+						"cobertura": 4,
+						"total": 4
+					},
+					{
+						"nombre": "Bolívar",
+						"valor": 52.18774196160345,
+						"id": "13",
+						"cobertura": 41,
+						"total": 46
+					},
+					{
+						"nombre": "Cesar",
+						"valor": 49.83320552088661,
+						"id": "20",
+						"cobertura": 25,
+						"total": 25
+					},
+					{
+						"nombre": "Nariño",
+						"valor": 49.350779399793446,
+						"id": "52",
+						"cobertura": 60,
+						"total": 64
+					},
+					{
+						"nombre": "Cauca",
+						"valor": 46.71571261323271,
+						"id": "19",
+						"cobertura": 42,
+						"total": 42
+					},
+					{
+						"nombre": "Vaupés",
+						"valor": 41.7617768742276,
+						"id": "97",
+						"cobertura": 3,
+						"total": 3
+					},
+					{
+						"nombre": "Santander",
+						"valor": 41.31484557847684,
+						"id": "68",
+						"cobertura": 80,
+						"total": 87
+					},
+					{
+						"nombre": "Putumayo",
+						"valor": 40.86927523613906,
+						"id": "86",
+						"cobertura": 12,
+						"total": 13
+					},
+					{
+						"nombre": "La Guajira",
+						"valor": 40.08989318984487,
+						"id": "44",
+						"cobertura": 15,
+						"total": 15
+					},
+					{
+						"nombre": "Atlántico",
+						"valor": 40.033676263966385,
+						"id": "08",
+						"cobertura": 23,
+						"total": 23
+					},
+					{
+						"nombre": "Boyacá",
+						"valor": 39.67163368760901,
+						"id": "15",
+						"cobertura": 107,
+						"total": 123
+					},
+					{
+						"nombre": "Magdalena",
+						"valor": 38.94382054398638,
+						"id": "47",
+						"cobertura": 27,
+						"total": 30
+					},
+					{
+						"nombre": "Huila",
+						"valor": 38.490809954420385,
+						"id": "41",
+						"cobertura": 35,
+						"total": 37
+					},
+					{
+						"nombre": "Meta",
+						"valor": 38.01456260628681,
+						"id": "50",
+						"cobertura": 27,
+						"total": 29
+					},
+					{
+						"nombre": "Quindio",
+						"valor": 37.49706208745134,
+						"id": "63",
+						"cobertura": 12,
+						"total": 12
+					},
+					{
+						"nombre": "Chocó",
+						"valor": 35.189920831589596,
+						"id": "27",
+						"cobertura": 28,
+						"total": 31
+					},
+					{
+						"nombre": "Guainía",
+						"valor": 31.410789024973656,
+						"id": "94",
+						"cobertura": 2,
+						"total": 2
+					},
+					{
+						"nombre": "Tolima",
+						"valor": 31.308892851602604,
+						"id": "73",
+						"cobertura": 46,
+						"total": 47
+					},
+					{
+						"nombre": "Cundinamarca",
+						"valor": 28.693486251403932,
+						"id": "25",
+						"cobertura": 114,
+						"total": 116
+					},
+					{
+						"nombre": "Antioquia",
+						"valor": 27.97295523315586,
+						"id": "05",
+						"cobertura": 116,
+						"total": 125
+					},
+					{
+						"nombre": "Vichada",
+						"valor": 26.912177121351494,
+						"id": "99",
+						"cobertura": 4,
+						"total": 4
+					}
+				]
+			},
+			"magnitud": 0.6068329665512757,
+			"slug": "regiones-pago-2025-12",
+			"revision": 1,
+			"publicada": "2026-12-22"
+		},
+		{
+			"id": "regiones-propios",
+			"tema": "regiones",
+			"titulos": [
+				"¿Dónde pesan más los ingresos propios municipales?",
+				"La plata que recaudan los municipios por su cuenta"
+			],
+			"resumen": "En los municipios de Cundinamarca, el 43,5% de los ingresos provino de tributos y otros ingresos propios.",
+			"contexto": "Sumamos los ingresos tributarios y no tributarios municipales y dividimos por los ingresos totales. El resto puede incluir transferencias y otras fuentes. Incluimos 1102 municipios con datos comparables en 32 departamentos. Bogotá se consulta por separado.",
+			"fuentes": [
+				{
+					"fuente": "DNP · CIFFIT",
+					"fechaCorte": "2025-12-31",
+					"urlOficial": "https://ciffit.dnp.gov.co/ciffit/OEC"
+				}
+			],
+			"enlace": "/tu-ciudad",
+			"accion": "Explorar el atlas",
+			"pie": "Ingresos propios sobre ingresos totales",
+			"grafico": {
+				"tipo": "mapa",
+				"indicador": "propios",
+				"filas": [
+					{
+						"nombre": "Cundinamarca",
+						"valor": 43.47080276675697,
+						"id": "25",
+						"cobertura": 116,
+						"total": 116
+					},
+					{
+						"nombre": "Valle del Cauca",
+						"valor": 41.919822165957235,
+						"id": "76",
+						"cobertura": 42,
+						"total": 42
+					},
+					{
+						"nombre": "Atlántico",
+						"valor": 41.128816591420815,
+						"id": "08",
+						"cobertura": 23,
+						"total": 23
+					},
+					{
+						"nombre": "Antioquia",
+						"valor": 38.84413116527357,
+						"id": "05",
+						"cobertura": 125,
+						"total": 125
+					},
+					{
+						"nombre": "Santander",
+						"valor": 36.39663382359468,
+						"id": "68",
+						"cobertura": 87,
+						"total": 87
+					},
+					{
+						"nombre": "Risaralda",
+						"valor": 35.35261932611948,
+						"id": "66",
+						"cobertura": 14,
+						"total": 14
+					},
+					{
+						"nombre": "Meta",
+						"valor": 34.99411945501203,
+						"id": "50",
+						"cobertura": 29,
+						"total": 29
+					},
+					{
+						"nombre": "Casanare",
+						"valor": 34.26332113509006,
+						"id": "85",
+						"cobertura": 19,
+						"total": 19
+					},
+					{
+						"nombre": "Quindio",
+						"valor": 32.660678973707476,
+						"id": "63",
+						"cobertura": 12,
+						"total": 12
+					},
+					{
+						"nombre": "Amazonas",
+						"valor": 31.281637030924163,
+						"id": "91",
+						"cobertura": 2,
+						"total": 2
+					},
+					{
+						"nombre": "Bolívar",
+						"valor": 28.988409499729656,
+						"id": "13",
+						"cobertura": 46,
+						"total": 46
+					},
+					{
+						"nombre": "Caldas",
+						"valor": 28.042508198505228,
+						"id": "17",
+						"cobertura": 27,
+						"total": 27
+					},
+					{
+						"nombre": "Boyacá",
+						"valor": 26.509921241682605,
+						"id": "15",
+						"cobertura": 123,
+						"total": 123
+					},
+					{
+						"nombre": "Tolima",
+						"valor": 24.043972786022138,
+						"id": "73",
+						"cobertura": 47,
+						"total": 47
+					},
+					{
+						"nombre": "Magdalena",
+						"valor": 22.030579841954946,
+						"id": "47",
+						"cobertura": 30,
+						"total": 30
+					},
+					{
+						"nombre": "Cesar",
+						"valor": 21.39071428694678,
+						"id": "20",
+						"cobertura": 25,
+						"total": 25
+					},
+					{
+						"nombre": "Huila",
+						"valor": 19.97716919866655,
+						"id": "41",
+						"cobertura": 37,
+						"total": 37
+					},
+					{
+						"nombre": "Guaviare",
+						"valor": 17.957875054142125,
+						"id": "95",
+						"cobertura": 4,
+						"total": 4
+					},
+					{
+						"nombre": "Norte de Santander",
+						"valor": 17.801191717819627,
+						"id": "54",
+						"cobertura": 40,
+						"total": 40
+					},
+					{
+						"nombre": "Sucre",
+						"valor": 17.227045281832428,
+						"id": "70",
+						"cobertura": 26,
+						"total": 26
+					},
+					{
+						"nombre": "Caquetá",
+						"valor": 16.888069745940854,
+						"id": "18",
+						"cobertura": 16,
+						"total": 16
+					},
+					{
+						"nombre": "Cauca",
+						"valor": 16.620931723168276,
+						"id": "19",
+						"cobertura": 42,
+						"total": 42
+					},
+					{
+						"nombre": "Arauca",
+						"valor": 16.05112433816272,
+						"id": "81",
+						"cobertura": 7,
+						"total": 7
+					},
+					{
+						"nombre": "Córdoba",
+						"valor": 15.676689191992093,
+						"id": "23",
+						"cobertura": 30,
+						"total": 30
+					},
+					{
+						"nombre": "Putumayo",
+						"valor": 14.454339568069882,
+						"id": "86",
+						"cobertura": 13,
+						"total": 13
+					},
+					{
+						"nombre": "Vichada",
+						"valor": 12.251750041384089,
+						"id": "99",
+						"cobertura": 4,
+						"total": 4
+					},
+					{
+						"nombre": "Vaupés",
+						"valor": 12.067053099287143,
+						"id": "97",
+						"cobertura": 3,
+						"total": 3
+					},
+					{
+						"nombre": "Nariño",
+						"valor": 11.690562979166799,
+						"id": "52",
+						"cobertura": 64,
+						"total": 64
+					},
+					{
+						"nombre": "Guainía",
+						"valor": 10.857693144871678,
+						"id": "94",
+						"cobertura": 2,
+						"total": 2
+					},
+					{
+						"nombre": "Chocó",
+						"valor": 10.12223144467163,
+						"id": "27",
+						"cobertura": 31,
+						"total": 31
+					},
+					{
+						"nombre": "La Guajira",
+						"valor": 8.94206935415918,
+						"id": "44",
+						"cobertura": 15,
+						"total": 15
+					},
+					{
+						"nombre": "San Andrés y Providencia",
+						"valor": 6.02130353708438,
+						"id": "88",
+						"cobertura": 1,
+						"total": 2
+					}
+				]
+			},
+			"magnitud": 0.8614862585033972,
+			"slug": "regiones-propios-2025-12",
+			"revision": 1,
+			"publicada": "2026-12-22"
+		}
+	]
+}

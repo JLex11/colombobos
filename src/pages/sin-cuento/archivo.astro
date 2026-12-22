@@ -1,0 +1,68 @@
+---
+export const prerender = false;
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { temas } from '../../lib/hallazgos/modelo';
+import { rutaHistoria, slugDe } from '../../lib/hallazgos/archivo';
+import { leerAnio, leerPortada } from '../../lib/hallazgos/lectura';
+import { formatFechaCorte } from '../../lib/format';
+
+const indice = await leerPortada(Astro.locals);
+const params = Astro.url.searchParams;
+const anio = indice.anios.find(a => a === params.get('anio')) ?? indice.anios[0];
+const tema = Object.keys(temas).find(t => t === params.get('tema'));
+const registros = await leerAnio(Astro.locals, indice, anio);
+const ultimas = new Map<string, string>();
+for (const h of registros) {
+	const clave = slugDe(h,1);
+	if (!ultimas.has(clave)) ultimas.set(clave, h.slug);
+}
+const filtradas = registros.filter(h => (!tema || h.tema === tema) && h.slug === ultimas.get(slugDe(h,1)))
+	.sort((a,b) => b.fuentes[0].fechaCorte.localeCompare(a.fuentes[0].fechaCorte) || a.titulos[0].localeCompare(b.titulos[0],'es'));
+const paginas = Math.max(1, Math.ceil(filtradas.length / 12));
+const pagina = Math.min(paginas, Math.max(1, Math.floor(Number(params.get('pagina'))) || 1));
+const visibles = filtradas.slice((pagina-1)*12, pagina*12);
+const enlace = (n:number) => `/sin-cuento/archivo/?anio=${anio}&tema=${tema ?? ''}&pagina=${n}`;
+---
+<BaseLayout title="Archivo de hallazgos · Sin cuento — Colombobos"
+	description="Consulta los hallazgos por tema y año de corte, con sus gráficos, fuentes y revisiones." noindex={!!Astro.url.search}>
+	<a class="vinculo text-sm" href="/sin-cuento">← Sin cuento</a>
+	<h1 class="mt-6!">Archivo de <span class="subrayado">hallazgos</span></h1>
+	<p class="entrada">Busca una historia por el año de sus datos. Cada enlace conserva las cifras de ese corte.</p>
+	<form method="get" class="mt-8 mb-10 flex flex-wrap items-end gap-4">
+		<label>Año de corte
+			<select name="anio">{indice.anios.map(a => <option selected={a === anio}>{a}</option>)}</select>
+		</label>
+		<label>Tema
+			<select name="tema">
+				<option value="">Todos los temas</option>
+				{Object.entries(temas).map(([id,nombre]) => <option value={id} selected={tema === id}>{nombre}</option>)}
+			</select>
+		</label>
+		<button class="action" type="submit">Filtrar</button>
+	</form>
+	<p class="mb-3 text-sm text-ink-muted">{filtradas.length === 1 ? '1 hallazgo' : `${filtradas.length} hallazgos`} · {anio}</p>
+	{!filtradas.length && <p>No hay hallazgos para este tema en {anio}. <a class="vinculo" href={`?anio=${anio}`}>Ver todos los temas</a></p>}
+	{visibles.map(h =>
+		<article class="grid gap-3 border-t border-border py-6 sm:grid-cols-[10rem_1fr]">
+			<div class="text-sm text-ink-muted">
+				<p class="eyebrow">{temas[h.tema]}</p>
+				<time datetime={h.fuentes[0].fechaCorte}>{formatFechaCorte(h.fuentes[0].fechaCorte)}</time>
+				{h.revision > 1 && <p>Versión {h.revision}</p>}
+			</div>
+			<div>
+				<h2 class="text-xl leading-tight font-semibold sm:text-2xl"><a href={rutaHistoria(h.slug)} class="hover:text-accent">{h.titulos[0]} <span class="text-accent">→</span></a></h2>
+				<p class="mt-2 text-pretty text-ink-muted">{h.resumen}</p>
+				<p class="mt-3 text-xs text-ink-muted">{h.fuentes.map((f,i) => <>{i > 0 && ' · '}<a class="underline" href={f.urlOficial}>{f.fuente} ↗</a> {formatFechaCorte(f.fechaCorte)}</>)}</p>
+			</div>
+		</article>
+	)}
+	{paginas > 1 && <nav class="mt-5 flex justify-between gap-4" aria-label="Páginas del archivo">
+		{pagina > 1 && <a class="vinculo" href={enlace(pagina-1)}>← Anterior</a>}
+		<span>{pagina} de {paginas}</span>
+		{pagina < paginas && <a class="vinculo" href={enlace(pagina+1)}>Siguiente →</a>}
+	</nav>}
+</BaseLayout>
+<style>
+	label { font-size: .875rem; font-weight: 600; }
+	select { display: block; min-height: 44px; padding: .5rem 1rem; margin-top: .35rem; border: 1px solid var(--color-border); border-radius: .55rem; font-weight: 400; }
+</style>

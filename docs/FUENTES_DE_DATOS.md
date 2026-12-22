@@ -93,7 +93,7 @@ export interface DatoFiscal<T = number> {
 
 El flujo [datos.yml](../.github/workflows/datos.yml) se ejecuta cada seis horas (00:23, 06:23, 12:23 y 18:23 UTC) y permite ejecución manual en main. Las tareas nacional y municipal son independientes. El Worker conserva el binding `DATA_KV`, sin disparadores programados. El único secreto opcional de Actions es `SOCRATA_APP_TOKEN`.
 
-La ruta `/api/sincronizar?clave=…` acepta GET y PUT autenticados mediante [OIDC de GitHub](https://docs.github.com/en/actions/reference/security/oidc). El Worker verifica emisor, audiencia, firma, vigencia, repositorio, rama, archivo de flujo y evento. Solo admite las nueve claves de datos. Si cambia el dominio del Worker o la ubicación del repositorio, revisar `scripts/sincronizar.ts` y `src/lib/publicacion.ts`. Nunca enviar credenciales en la URL.
+La ruta `/api/sincronizar?clave=…` acepta GET y PUT autenticados mediante [OIDC de GitHub](https://docs.github.com/en/actions/reference/security/oidc). El Worker verifica emisor, audiencia, firma, vigencia, repositorio, rama, archivo de flujo y evento. Admite las nueve claves de datos, la portada y los archivos anuales de hallazgos. Si cambia el dominio del Worker o la ubicación del repositorio, revisar `scripts/kv-remoto.ts` y `src/lib/publicacion.ts`. Nunca enviar credenciales en la URL.
 
 Para probar sin publicar, ejecutar `bun scripts/sincronizar.ts nacional` o `bun scripts/sincronizar.ts municipios`. La ejecución real usa `--publicar` desde Actions. Desplegar primero el Worker y después ejecutar el flujo. Revisar los registros de cada tarea y la cabecera `X-Colombobos-Source` de las API tras la propagación. Los fallos parciales se señalan en rojo aunque las fuentes sanas hayan actualizado sus claves. El flujo programa hasta 33 escrituras habituales por día, más ejecuciones manuales y reintentos.
 
@@ -102,6 +102,36 @@ Para probar sin publicar, ejecutar `bun scripts/sincronizar.ts nacional` o `bun 
 - [DIAN](https://www.dian.gov.co/dian/cifras/Paginas/EstadisticasRecaudo.aspx) aporta recaudo bruto por seccionales en millones. La suma debe coincidir con el total anual acumulado. Al cambiar la vigencia, confirmar el archivo en `cifras.ts` y la meta del [Plan Financiero vía CARF](https://www.carf.gov.co/documents/d/guest/seguimiento-fiscal-noviembre#page=9) en `macro.json`. Se rechaza un año sin meta compatible.
 - `secop:v2:<slug>` guarda contratos trazables de seis ciudades por sede de la entidad. `secop:v2:latest` reúne hasta veinte cuando todas responden. El [atlas municipal](territorios.md) tiene su propio proceso y año de comparación.
 - Si falla una fuente, se conserva el último registro válido sin vencimiento. Si falla KV se usa el respaldo. `/api/macro` indica el origen en `X-Colombobos-Source`. Las verificaciones se calculan a partir de estos datos. Las noticias sin revisión quedan fuera del flujo.
+
+### Publicación de Sin cuento
+
+El trabajo `hallazgos` de `datos.yml` usa el último corte nacional válido, incluso si falla una consulta municipal. `bun scripts/hallazgos.ts` simula la generación desde los respaldos locales. `--local` guarda el resultado en disco. En Actions, `--desde-kv` lee el corte nacional autenticado y guarda los archivos. El flujo prueba y respalda en Git antes de ejecutar `--publicar`, que solo envía diferencias. Para activar, desplegar el Worker con las nuevas claves y ejecutar el flujo o esperar su siguiente turno.
+
+- `src/data/hallazgos/portada.json` y `hallazgos:v1` conservan las historias activas, la versión y los años disponibles. Cada archivo `AAAA.json` se replica en `hallazgos:archivo:v1:AAAA`. Si falla la publicación se puede reintentar desde Git. Una divergencia con una publicación histórica de KV detiene las escrituras.
+- El mes pertenece a la primera fuente. Una revisión de contenido para el mismo indicador y mes genera un sufijo `-r2`, `-r3`, etc. Una rotación del titular no cambia el registro. La fecha de publicación se calcula en Bogotá y queda separada de la fecha del dato.
+- `historico/AAAA-MM/` guarda los insumos mensuales de PGN, referencia DANE, DIAN y contratación directa fuera del Worker. Las correcciones del mismo mes permanecen en el historial de Git. Los informes del CARF y los cierres de BanRep siguen su revisión habitual en `macro.json` y `series.json`.
+
+### Controles de Sin cuento
+
+La alerta diaria de `antiguedad.yml` compara el corte y los gráficos con `/api/macro` y los respaldos aprobados, revisa la cabecera `X-Hallazgos-Version` y recorre hasta 24 enlaces históricos por día en rotación. Revisa las últimas cuatro ejecuciones completadas por flujo. Avisa si pasan 18 horas sin generación o publicación exitosa, si el archivo anual alcanza el 80% del límite, si fallan dos preparaciones de titulares consecutivas o si un borrador lleva siete días abierto. La primera comprobación requiere que el nuevo flujo de datos ya haya corrido. Las historias retiradas generan advertencias en el trabajo de generación.
+
+La portada señala cortes antiguos al superar 75 días para impuestos, 120 para déficit y 90 para otras cifras de seguimiento. En pagos del PGN y proporciones de contratación directa, entidades con mayoría directa y contratos directos con ofertas, se compara el acumulado con el último mes archivado de la misma vigencia a partir de 0,05 puntos porcentuales. Los mapas uniformes se omiten y se advierte cuando el departamento destacado cubre menos del 80% del directorio.
+
+### Hallazgos regionales y contratación
+
+El mapa usa el [directorio territorial](territorios.md) de la vigencia de `claveMunicipal`. Suma numeradores y denominadores de los municipios comparables antes de dividir. Bogotá se consulta por separado y los registros en revisión se excluyen de inversión y pagos. El porcentaje de ingresos propios no permite deducir cuánto proviene de transferencias. La escala de color va del mínimo al máximo de cada mapa.
+
+Los hallazgos adicionales de contratación usan cantidades de contratos con valor positivo. La concentración compara las cinco entidades con más directos entre las que firmaron al menos 100 contratos y usa como denominador todos los directos del país. La distribución aplica el mismo mínimo y cuenta una vez cada entidad, con intervalos cerrados por arriba en 25%, 50%, 75% y 100%. El porcentaje con ofertas usa todos los contratos directos. Las anomalías monetarias de SECOP II impiden extrapolar estas proporciones al valor contratado.
+
+### Titulares con revisión editorial
+
+`bun scripts/debate.ts` consulta el RSS de Google News Colombia sin usar IA ni escribir archivos. El flujo `debate.yml` corre a las 8:43 a. m. de Colombia y admite ejecución manual. Si ya hay un borrador abierto en `automatizacion/debate`, conserva los cambios del revisor. El modo `--proponer` requiere el Worker desplegado, el binding `AI` y la identidad OIDC del flujo en main. La audiencia de `/api/debate` es distinta de la de sincronización y no da permiso de escritura en KV.
+
+De los primeros 100 registros se toman hasta 12 con fuente, enlace RSS válido, fecha de los últimos 14 días y porcentaje explícito. Se deduplican por título y enlace. Workers AI recibe solo índices y titulares. El código acepta hasta tres propuestas con índice válido, porcentaje literal del titular y categoría conocida. La pregunta y el enlace de contexto provienen de plantillas y hallazgos archivados. Una tarifa no se compara automáticamente con el recaudo.
+
+Antes de integrar el PR, abrir cada medio, confirmar fecha, cifra, unidad y periodo, revisar la pregunta y retirar las referencias que no apliquen. Integrar el cambio publica la selección tras el despliegue. La sección «En el debate» muestra hasta tres titulares de los últimos 30 días en la vista sin filtro. Si no hay titulares aprobados recientes, se oculta. Un fallo de IA no afecta la publicación de hallazgos oficiales.
+
+Se excluyen rangos ambiguos, titulares con varios porcentajes y menciones de puntos porcentuales. Se conserva el signo literal incluso si va separado del número. El enlace automático exige coincidencia del año mencionado o, en su ausencia, del año de publicación. El flujo consulta hasta 20 PR cerrados de la rama editorial para excluir títulos descartados al cerrar sin integrar en los últimos 14 días. La página omite registros inválidos de forma individual.
 
 ### Recaudo por impuesto y seccional
 

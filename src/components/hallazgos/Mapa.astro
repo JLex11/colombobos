@@ -1,0 +1,41 @@
+---
+import mapa from '../../data/colombia.json';
+import { mostrar } from '../../lib/indicadoresMunicipales';
+import type { Grafico } from '../../lib/hallazgos/modelo';
+
+interface Props { grafico: Extract<Grafico, { tipo: 'mapa' }> }
+const { filas, indicador } = Astro.props.grafico;
+const porId = new Map(filas.map(f => [f.id, f]));
+const min = Math.min(...filas.map(f => f.valor));
+const max = Math.max(...filas.map(f => f.valor));
+function color(id: string) {
+	const f = porId.get(id);
+	if (!f) return 'var(--color-border)';
+	const escala = (f.valor - min) / (max - min || 1);
+	return `color-mix(in srgb, var(--color-accent) ${18 + 82 * escala}%, white)`;
+}
+---
+<svg class="mx-auto w-full max-w-80" viewBox="0 0 480 430" aria-hidden="true">
+	{Object.entries(mapa).map(([id,[d]]) => {
+		const f = porId.get(id);
+		return <path d={String(d)} fill={color(id)} fill-rule="evenodd" stroke="white" stroke-width="1.4">
+			<title>{f ? f.nombre + ' · ' + mostrar(f.valor, indicador) : 'Sin comparación'}</title>
+		</path>;
+	})}
+	<circle cx={mapa['88'][1]} cy={mapa['88'][2]} r="7" fill={color('88')} stroke="var(--color-night)" />
+	<text x="6" y="56" font-size="18" class="fill-ink-muted">San Andrés</text>
+</svg>
+{min === max ? <p class="mb-4 text-sm">Todos los departamentos comparables registran {mostrar(min, indicador)}.</p> : <div class="mb-4 flex items-center gap-3 text-xs">
+	{mostrar(min, indicador)}
+	<span class="h-2 grow rounded-full bg-linear-to-r from-accent/20 to-accent"></span>
+	{mostrar(max, indicador)}
+</div>}
+<details class="text-sm">
+	<summary class="font-semibold text-accent">Ver cifras y cobertura por departamento</summary>
+	<p class="my-2 text-xs text-ink-muted">Municipios incluidos sobre el total del directorio. En gris, fuera de la comparación.</p>
+	{filas.map(f => <p class="flex items-center justify-between gap-3 border-t border-border py-2">
+		<span>{f.nombre} <small class="text-ink-muted">({f.cobertura}/{f.total})</small></span>
+		<strong>{mostrar(f.valor, indicador)}</strong>
+	</p>)}
+</details>
+<p class="mt-3 text-xs text-ink-muted">Límites de 2019 · <a class="underline" href="https://data.humdata.org/dataset/cod-ab-col">DANE vía OCHA · CC BY-IGO</a></p>

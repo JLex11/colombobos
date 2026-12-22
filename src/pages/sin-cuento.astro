@@ -14,20 +14,73 @@ import RetosCifras from '../components/islands/RetosCifras.svelte';
 import trucosRaw from '../data/trucos.json';
 import { parseTrucos } from '../lib/schemas';
 import { calcularVerificacionCard } from '../lib/verificaciones';
+import Historia from '../components/hallazgos/Historia.astro';
+import { leerPortada } from '../lib/hallazgos/lectura';
+import { temas } from '../lib/hallazgos/modelo';
+import { seleccionar } from '../lib/hallazgos/seleccion';
+import titulares from '../data/debate.json';
+import { leerAprobadas, visibles } from '../lib/hallazgos/debate';
+import { rutaHistoria } from '../lib/hallazgos/archivo';
 
+const { historias, version } = await leerPortada(Astro.locals);
+Astro.response.headers.set('X-Hallazgos-Version', String(version));
+const { tema, seleccion } = seleccionar(historias, Astro.url.searchParams.get('tema'));
+const [principal, ...otras] = seleccion;
+const cantidad = Object.keys(temas).length - 1;
+const noticias = tema ? [] : visibles(leerAprobadas(titulares));
+const fechaMedio = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'UTC' });
 const trucos = parseTrucos(trucosRaw);
 const verificaciones = verificacionesPara(datos).map(calcularVerificacionCard);
 ---
 
 <BaseLayout
-	title="Lo que no te dicen — Colombobos"
-	description="Comprueba cifras del debate público con inflación (IPC), tamaño de la economía (% del PIB), ejecución real y series históricas desde 2010."
+	title="Sin cuento · Lo que revelan las cifras — Colombobos"
+	description="Explora el presupuesto, el recaudo, la contratación, la deuda y la inversión regional de Colombia. Revisa las fuentes y comprueba tus propias cifras."
+	noindex={!!tema}
 >
-	<header class="intro">
-		<h1>¿Cuánto subió <span class="subrayado">de verdad</span>?</h1>
-		<p class="entrada">Si te dicen que el presupuesto creció, vale la pena preguntar cuánto alcanza a comprar. Compara dos cifras y mira qué pasa al descontar la inflación.</p>
+	<header class="mb-7">
+		<h1>Lo que revelan <span class="subrayado">las cifras</span></h1>
+		<div class="mt-5 flex flex-wrap items-baseline justify-between gap-3">
+			<p class="text-ink-muted">Cada día destacamos una historia con datos oficiales de Colombia.</p>
+			<div class="flex flex-wrap gap-5 text-sm">
+				<a class="vinculo" href="/sin-cuento/archivo/">Archivo de hallazgos →</a>
+				<a class="vinculo" href="#comprobador-libre">Comprobar una cifra ↓</a>
+			</div>
+		</div>
 	</header>
-	<section id="comprobador-libre" tabindex="-1" aria-label="Calculadora libre de cifras">
+	<nav id="hallazgos" aria-label="Filtrar hallazgos por tema" class="mb-4 flex flex-wrap gap-2 text-sm font-medium">
+		<a href="/sin-cuento#hallazgos" aria-current={!tema ? 'page' : undefined}>Todos</a>
+		{Object.entries(temas).map(([clave, nombre]) => historias.some(h => h.tema === clave) &&
+			<a href={`/sin-cuento?tema=${clave}#hallazgos`} aria-current={tema === clave ? 'page' : undefined}>{nombre}</a>)}
+	</nav>
+	{principal && <Historia historia={principal} destacada />}
+	<div class="grid gap-x-12 md:grid-cols-2">
+		{otras.slice(0,cantidad).map(historia => <Historia {historia} />)}
+	</div>
+	{otras.length > cantidad && <details class="group">
+		<summary class="mx-auto w-fit list-none rounded-full bg-panel px-5 py-3 text-sm font-semibold text-accent hover:underline">
+			<span class="group-open:hidden">Ver {otras.length - cantidad} hallazgos más ↓</span>
+			<span class="hidden group-open:inline">Mostrar menos ↑</span>
+		</summary>
+		<div class="mt-6 grid gap-x-12 md:grid-cols-2">
+			{otras.slice(cantidad).map(historia => <Historia {historia} />)}
+		</div>
+	</details>}
+	{noticias.length > 0 && <section class="mt-section" aria-labelledby="debate">
+		<h2 id="debate" class="section-title">En el debate</h2>
+		<p class="mt-2 mb-6 text-ink-muted">Titulares de prensa seleccionados para revisar sus cifras. Las preguntas ayudan a leerlos y no confirman lo que dicen.</p>
+		{noticias.map(n => <article class="grid gap-4 border-t border-border py-6 md:grid-cols-2 md:gap-12">
+			<header>
+				<p class="text-sm text-ink-muted">{n.fuente} · <time datetime={n.fechaISO}>{fechaMedio.format(new Date(n.fechaISO))}</time></p>
+				<h3 class="mt-2 text-xl leading-tight font-semibold"><a href={n.enlace} class="hover:text-accent" rel="noopener noreferrer">«{n.titulo}» ↗</a></h3>
+			</header>
+			<div>
+				<p class="relato">{n.lectura}</p>
+				{n.hallazgo && <a class="vinculo mt-3 block text-sm" href={rutaHistoria(n.hallazgo)}>Ver el contexto oficial · {n.hallazgo.match(/\d{4}-\d{2}/)?.[0]} →</a>}
+			</div>
+		</article>)}
+	</section>}
+	<section id="comprobador-libre" class="mt-section" tabindex="-1" aria-label="Calculadora libre de cifras">
 		<ComprobadorCifras {datos} client:visible />
 	</section>
 	<p class="mt-4 text-sm text-ink-muted">
@@ -52,3 +105,9 @@ const verificaciones = verificacionesPara(datos).map(calcularVerificacionCard);
 		<RetosCifras client:visible {trucos} />
 	</section>
 </BaseLayout>
+
+<style>
+	#hallazgos a { border-radius: 2rem; padding: .55rem .9rem; background: var(--color-surface); color: var(--color-ink-muted); }
+	#hallazgos a:hover { background: var(--color-panel); color: var(--color-accent); }
+	#hallazgos a[aria-current] { background: var(--color-night); color: white; }
+</style>

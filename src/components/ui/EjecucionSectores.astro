@@ -1,5 +1,5 @@
 ---
-import { ejecucionPorSector, sectores, type Presupuesto } from '../../lib/cifras';
+import { ejecucionPorSector, nombreSector as nombre, type Presupuesto } from '../../lib/cifras';
 import { formatBillones, formatCOP, formatFechaCorte, formatPorcentaje } from '../../lib/format';
 
 interface Props { pgn: Presupuesto }
@@ -8,22 +8,6 @@ const filas = ejecucionPorSector(pgn);
 const grupos = [filas.slice(0, 7), filas.slice(7)].filter(grupo => grupo.length);
 const anioAnterior = Number(pgn.fecha.slice(0, 4)) - 1;
 const corteAnterior = formatFechaCorte(anioAnterior + pgn.fecha.slice(4));
-const nombres = new Map<string, string>([
-	...sectores.map(([clave, nombre]) => [clave, nombre] as const),
-	['CONGRESO DE LA REPUBLICA', 'Congreso de la República'],
-	['DEPORTE Y RECREACION', 'Deporte y recreación'],
-	['EMPLEO PUBLICO', 'Empleo público'],
-	['FISCALIA', 'Fiscalía'],
-	['INCLUSION SOCIAL Y RECONCILIACION', 'Inclusión social y reconciliación'],
-	['INFORMACION ESTADISTICA', 'Información estadística'],
-	['MINAS Y ENERGIA', 'Minas y energía'],
-	['PLANEACION', 'Planeación'],
-	['PRESIDENCIA DE LA REPUBLICA', 'Presidencia de la República'],
-	['REGISTRADURIA', 'Registraduría'],
-]);
-function nombre(sector: string) {
-	return nombres.get(sector) ?? sector[0] + sector.slice(1).toLowerCase();
-}
 ---
 
 {filas.length > 0 && (

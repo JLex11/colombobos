@@ -1,0 +1,40 @@
+---
+export const prerender = false;
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Historia from '../../components/hallazgos/Historia.astro';
+import CopiarHallazgo from '../../components/islands/CopiarHallazgo.svelte';
+import { anioDe, rutaHistoria, slugDe } from '../../lib/hallazgos/archivo';
+import { leerAnio, leerPortada } from '../../lib/hallazgos/lectura';
+import { formatFechaCorte } from '../../lib/format';
+
+const slug = Astro.params.slug ?? '';
+const anio = anioDe(slug);
+const registros = anio ? await leerAnio(Astro.locals, await leerPortada(Astro.locals), anio) : [];
+const actual = registros.find(h => h.slug === slug);
+if (!actual) return new Response('Hallazgo no encontrado', { status: 404 });
+const versiones = registros.filter(h => slugDe(h,1) === slugDe(actual,1)).sort((a,b) => b.revision-a.revision);
+const relacionados = registros.filter(h => h.tema === actual.tema && h.id !== actual.id &&
+	h.fuentes[0].fechaCorte === actual.fuentes[0].fechaCorte);
+const mismos = [...new Map(relacionados.reverse().map(h => [h.id,h])).values()];
+const fecha = new Intl.DateTimeFormat('es-CO', { dateStyle: 'long', timeZone: 'UTC' });
+---
+<BaseLayout title={`${actual.titulos[0]} · ${formatFechaCorte(actual.fuentes[0].fechaCorte)} — Colombobos`} description={actual.resumen}>
+	<nav class="mb-6 flex flex-wrap justify-between gap-3 text-sm" aria-label="Hallazgos">
+		<a class="vinculo" href="/sin-cuento">← Sin cuento</a>
+		<a class="vinculo" href={`/sin-cuento/archivo/?anio=${anio}`}>Archivo de {anio} →</a>
+	</nav>
+	{versiones[0].slug !== slug && <p class="mb-6 bg-panel p-4">Estás viendo una versión anterior. <a class="vinculo" href={rutaHistoria(versiones[0].slug)}>Leer la revisión más reciente →</a></p>}
+	<Historia historia={{ ...actual, titular: actual.titulos[0] }} destacada individual />
+	<div class="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-5 text-sm">
+		<p class="text-ink-muted">Publicado el <time datetime={actual.publicada}>{fecha.format(new Date(actual.publicada))}</time> · Versión {actual.revision}</p>
+		<CopiarHallazgo client:idle />
+	</div>
+	{versiones.length > 1 && <details class="mt-6">
+		<summary class="font-semibold">Historial de revisiones</summary>
+		{versiones.map(h => <p class="mt-2"><a href={rutaHistoria(h.slug)} class="vinculo">Versión {h.revision} · {fecha.format(new Date(h.publicada))}</a>{h.slug === slug && ' · Estás aquí'}</p>)}
+	</details>}
+	{mismos.length > 0 && <section class="mt-12">
+		<h2 class="section-title mb-4">Del mismo corte</h2>
+		{mismos.map(h => <p class="py-2"><a class="vinculo" href={rutaHistoria(h.slug)}>{h.titulos[0]} →</a></p>)}
+	</section>}
+</BaseLayout>

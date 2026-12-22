@@ -48,3 +48,35 @@ jobs:
           git commit -m 'Actualizar datos de las fichas municipales'
           gh auth setup-git
           git push origin HEAD:main
+
+  hallazgos:
+    needs: sincronizar
+    if: ${{ !cancelled() && github.repository == 'JLex11/colombobos' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Generar hallazgos
+        run: bun scripts/hallazgos.ts --desde-kv
+      - run: bun test
+      - name: Respaldar las publicaciones y sus cortes antes de actualizar KV
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -- src/data/hallazgos historico
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Archivar hallazgos de Sin cuento y sus cortes'
+            gh auth setup-git
+            git push origin HEAD:main
+          fi
+      - name: Publicar hallazgos
+        run: bun scripts/hallazgos.ts --publicar
