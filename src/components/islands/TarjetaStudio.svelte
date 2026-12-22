@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SITE_ORIGIN } from '../../consts';
 	import { untrack } from 'svelte';
 	import CifraEditable from './CifraEditable.svelte';
 	import type { TarjetaFormato, TarjetaTema } from '../../lib/schemas';
@@ -129,6 +130,7 @@
 		return params.toString();
 	});
 
+	const enlacePublico = $derived(SITE_ORIGIN + '/tarjeta?' + queryParams);
 	const apiSvgUrl = $derived(`/api/tarjeta.svg?${queryParams}`);
 
 	const archivoBase = $derived(
@@ -257,7 +259,7 @@
 
 	async function copiarEnlace() {
 		copiaManual = false;
-		const url = `${window.location.origin}/tarjeta?${queryParams}`;
+		const url = enlacePublico;
 		try {
 			if (navigator.clipboard?.writeText) {
 				await navigator.clipboard.writeText(url);
@@ -616,7 +618,7 @@
 		{#if copiaManual}
 			<label class="text-sm text-ink-muted">
 				Copia este enlace para compartir tu tarjeta
-				<input readonly class="mt-2 w-full rounded-lg bg-panel p-3" value={window.location.origin + '/tarjeta?' + queryParams} onfocus={(e) => e.currentTarget.select()} />
+				<input readonly class="mt-2 w-full rounded-lg bg-panel p-3" value={enlacePublico} onfocus={(e) => e.currentTarget.select()} />
 			</label>
 		{/if}
 	</section>

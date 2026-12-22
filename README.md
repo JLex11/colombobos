@@ -27,6 +27,12 @@ bun run preview             # Probar el build localmente
 bun run generate-types      # Generar tipos de Cloudflare Workers
 ```
 
+## Dominio público
+
+El sitio usa `https://colombobos.anime-api.workers.dev` por defecto. Al conectar el dominio propio, configura `PUBLIC_SITE_URL` como variable de **compilación** en Cloudflare Workers Builds y vuelve a desplegar. Usa un origen HTTPS sin ruta. Para probarlo localmente ejecuta `PUBLIC_SITE_URL=https://ejemplo.test bun run build`.
+
+Astro usa ese origen para el sitemap, las canónicas, las vistas previas sociales y los enlaces compartidos. Las tarjetas muestran el dominio sin protocolo. Mantén disponible el endpoint de sincronización en workers.dev, que tiene su propia configuración de autenticación en [Fuentes de datos](docs/FUENTES_DE_DATOS.md).
+
 ## Documentación
 
 - [AGENTS.md](AGENTS.md) — Reglas obligatorias para agentes y colaboradores (JS mínimo, islas Svelte 5, rutas reales, `bun test`, rigor editorial).

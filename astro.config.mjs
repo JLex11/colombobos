@@ -1,5 +1,6 @@
 // @ts-check
 
+import { origenPublico } from './src/site.mjs';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import { defineConfig, fontProviders } from 'astro/config';
@@ -10,7 +11,7 @@ import svelte from '@astrojs/svelte';
 
 // https://astro.build/config
 export default defineConfig({
-	site: 'https://colombobos.co',
+	site: origenPublico(process.env.PUBLIC_SITE_URL),
 	integrations: [mdx(), sitemap(), svelte()],
 
 	fonts: [

@@ -1,3 +1,4 @@
+import { SITE_ORIGIN } from '../consts';
 import { describe, expect, test } from 'bun:test';
 import {respaldo, verificacionesPara} from './cifras';
 const verificacionesRaw=verificacionesPara(respaldo);
@@ -95,7 +96,7 @@ describe('verificaciones', () => {
 		expect(cardDian.cifraContextoLabel).toBe('$261,8 B (82,8%)');
 		expect(cardDian.brechaLabel).toBe('Faltan $54,4 B');
 
-		const url = new URL(`https://colombobos.co${cardDian.enlaceTarjeta}`);
+		const url = new URL(cardDian.enlaceTarjeta, SITE_ORIGIN);
 		expect(url.pathname).toBe('/tarjeta');
 		expect(url.searchParams.get('tema')).toBe('claro');
 		expect(url.searchParams.get('nominal')).toBe('Meta $316,2 B');

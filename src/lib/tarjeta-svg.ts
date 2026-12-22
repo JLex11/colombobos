@@ -1,3 +1,4 @@
+import { SITE_HOST, SITE_ORIGIN } from '../consts';
 import type { TarjetaFormato, TarjetaPayload, TarjetaTema } from './schemas';
 import { formatBillones, formatCOP, formatPP, formatFechaCorte, formatPorcentaje } from './format';
 import { comparaciones, macroPara, respaldo, serie as serieTarjeta, verificacionesPara, type Datos } from './cifras';
@@ -49,7 +50,7 @@ function presets(datos:Datos): readonly TarjetaPreset[] {
 	const real=variacionRealPct(c.nominalPct,c.inflacionPct);
 	const pct=(n:number)=>formatPorcentaje(n,{conSigno:true,decimales:2});
 	const barra=(etiqueta:string,n:number,porcentaje=n):TarjetaBarra=>({etiqueta,valorTexto:formatPorcentaje(n),porcentaje});
-	const meta=(v:typeof p|typeof r|typeof d|typeof f)=>({fuente:v.fuente,fechaCorte:formatFechaCorte(v.fechaCorte),rutaCorta:'colombobos.co/',badge:'OJO AL DATO'});
+	const meta=(v:typeof p|typeof r|typeof d|typeof f)=>({fuente:v.fuente,fechaCorte:formatFechaCorte(v.fechaCorte),rutaCorta:SITE_HOST,badge:'OJO AL DATO'});
 	const antes=serieTarjeta.puntos.find(p=>p.anio===2022)!;
 	const pico=serieTarjeta.puntos.reduce((a,b)=>a.deudaPctPib>b.deudaPctPib?a:b);
 	const escala=Math.max(Math.abs(c.nominalPct),Math.abs(real),0.01);
@@ -58,7 +59,7 @@ function presets(datos:Datos): readonly TarjetaPreset[] {
 			titulo:'¿Cuánto cambió el presupuesto vigente?',cifraPrincipal:pct(c.nominalPct),cifraComparada:pct(real),
 			brechaLabel:formatPP(real-c.nominalPct)+' por inflación',
 			contexto:'Frente al mismo mes del año anterior. IPC anual de '+formatPorcentaje(c.inflacionPct,{decimales:2})+'.',
-			fuente:'MinHacienda PGN · DANE IPC',fechaCorte:formatFechaCorte(c.fechaCorte),rutaCorta:'colombobos.co/sin-cuento',
+			fuente:'MinHacienda PGN · DANE IPC',fechaCorte:formatFechaCorte(c.fechaCorte),rutaCorta:SITE_HOST + '/sin-cuento',
 			barras:[{etiqueta:'Nominal',valorTexto:pct(c.nominalPct),porcentaje:100*Math.abs(c.nominalPct)/escala,tono:'muted'},
 				{etiqueta:'Real',valorTexto:pct(real),porcentaje:100*Math.abs(real)/escala,tono:real<0?'alert':'ok'}]},
 		{...meta(f),id:'deficit-fiscal',etiquetaCorta:'Balance fiscal',tonoBadge:'alert',titulo:'Balance del Gobierno Nacional Central',
@@ -179,7 +180,7 @@ export const TARJETA_CORTE_PERSONALIZADA = 'Sin corte oficial';
 // Los enlaces se pueden editar. Solo atribuimos a una entidad el contenido íntegro del corte local.
 const referencias = (datos:Datos)=>verificacionesPara(datos).map((v) => ({
 	dato: v,
-	params: new URL(calcularVerificacionCard(v).enlaceTarjeta, 'https://colombobos.co').searchParams,
+	params: new URL(calcularVerificacionCard(v).enlaceTarjeta, SITE_ORIGIN).searchParams,
 }));
 
 export interface OpcionesTarjetaPersonalizada {
@@ -332,7 +333,7 @@ export function construirPayloadPersonalizado(
 		formato,
 		tema,
 		barras,
-		rutaCorta: 'colombobos.co/sin-cuento',
+		rutaCorta: SITE_HOST + '/sin-cuento',
 	};
 }
 
@@ -377,7 +378,7 @@ export function construirPayloadTarjeta(opciones: {
 			contexto: `En ${etiqueta(base)}, la deuda equivalía al ${formatPorcentaje(base.deudaPctPib)} del PIB.`,
 			fuente: serieTarjeta.fuente, fechaCorte: formatFechaCorte(serieTarjeta.fechaCorte),
 			barras: [base, punto].map(p => ({ etiqueta: etiqueta(p), porcentaje: p.deudaPctPib, valorTexto: formatPorcentaje(p.deudaPctPib) })),
-			rutaCorta: 'colombobos.co/',
+			rutaCorta: SITE_HOST,
 		};
 	}
 
@@ -630,7 +631,7 @@ function renderLayoutCuadrado(payload: TarjetaSvgInput, paleta: PaletaTema): str
 	const footerDividerY = 918;
 	const tonoBadge = resolverTonoBadge(payload);
 	const coloresTono = colorDeTono(paleta, tonoBadge);
-	const rutaCorta = payload.rutaCorta ?? 'colombobos.co';
+	const rutaCorta = payload.rutaCorta ?? SITE_HOST;
 
 	const tituloLineas = envolverTexto(payload.titulo, 31, 3);
 	const tituloY = 186;
@@ -723,7 +724,7 @@ function renderLayoutVertical(payload: TarjetaSvgInput, paleta: PaletaTema): str
 	const footerDividerY = 1660;
 	const tonoBadge = resolverTonoBadge(payload);
 	const coloresTono = colorDeTono(paleta, tonoBadge);
-	const rutaCorta = payload.rutaCorta ?? 'colombobos.co';
+	const rutaCorta = payload.rutaCorta ?? SITE_HOST;
 
 	const tituloLineas = envolverTexto(payload.titulo, 24, 4);
 	const tituloY = 340;
@@ -819,7 +820,7 @@ function renderLayoutHorizontal(payload: TarjetaSvgInput, paleta: PaletaTema): s
 	const footerDividerY = 524;
 	const tonoBadge = resolverTonoBadge(payload);
 	const coloresTono = colorDeTono(paleta, tonoBadge);
-	const rutaCorta = payload.rutaCorta ?? 'colombobos.co';
+	const rutaCorta = payload.rutaCorta ?? SITE_HOST;
 
 	const leftW = 590;
 	const rightX = 684;

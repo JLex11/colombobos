@@ -1,3 +1,4 @@
+import { SITE_ORIGIN, SITE_HOST } from '../consts';
 import { describe, expect, test } from 'bun:test';
 import { parseVerificaciones } from './schemas';
 import { calcularVerificacionCard } from './verificaciones';
@@ -21,7 +22,7 @@ import {
 
 test('conserva la fuente de cada verificación y descarta la atribución al modificar el enlace', () => {
 	for (const v of parseVerificaciones(verificaciones)) {
-		const enlace = new URL(calcularVerificacionCard(v).enlaceTarjeta, 'https://colombobos.co');
+		const enlace = new URL(calcularVerificacionCard(v).enlaceTarjeta, SITE_ORIGIN);
 		const params = Object.fromEntries(enlace.searchParams);
 		const tarjeta = construirPayloadPersonalizado(params);
 		expect(tarjeta.fuente).toBe(v.fuente);
@@ -114,6 +115,7 @@ describe('construirTarjetaSvg — integridad auditable obligatoria', () => {
 					construirPayloadTarjeta({ dato: preset.id, formato, tema: 'claro', incluirCasa: false }),
 				);
 				expect(svg).toContain('Colombobos');
+				expect(svg).toContain('>' + SITE_HOST + (preset.id === 'inflacion-presupuesto' ? '/sin-cuento' : '') + '</text>');
 				expect(svg).toContain(`Fuente: ${escaparXml(preset.fuente)}`);
 				expect(svg).toContain(`Corte: ${escaparXml(preset.fechaCorte)}`);
 				expect(svg).not.toContain('Cuentas Claras Colombia');

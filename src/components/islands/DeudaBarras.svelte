@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SITE_ORIGIN } from '../../consts';
 	import { onMount } from 'svelte';
 	import CifraAnimada from './CifraAnimada.svelte';
 	import { etiquetaHito, periodosPresidenciales } from '../../lib/hitos';
@@ -77,7 +78,7 @@
 	}
 
 	async function compartir() {
-		const url = new URL(location.pathname, location.origin);
+		const url = new URL(location.pathname, SITE_ORIGIN);
 		url.searchParams.set('deuda', String(actual.anio));
 		if (referencia !== null) url.searchParams.set('comparar', String(base.anio));
 		url.hash = 'deuda';

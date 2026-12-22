@@ -11,8 +11,8 @@ import { comparacionMunicipal, indicadorCompartido } from '../../lib/comparacion
 const corte = await leerCorteMunicipal(Astro.locals);
 const par = comparacionMunicipal(Astro.url.searchParams,corte?.zonas ?? directorio);
 const preview = par && {
-	url:new URL('/tu-ciudad?'+par.consulta,Astro.url),
-	imagen:new URL('/api/comparacion.png?'+par.consulta,Astro.url),
+	url:new URL('/tu-ciudad?'+par.consulta,Astro.site),
+	imagen:new URL('/api/comparacion.png?'+par.consulta,Astro.site),
 	alt:par.descripcion,
 };
 const cambios = corte?.zonas.filter((m,i) => JSON.stringify(m) !== JSON.stringify(directorio[i]));

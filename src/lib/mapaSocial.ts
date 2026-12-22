@@ -1,3 +1,4 @@
+import { SITE_HOST } from '../consts';
 import nacional from '../data/colombia.json';
 import { capa, encuadrar, proyectar, type Encuadre } from './encuadreMunicipal';
 import type { ComparacionMunicipal } from './comparacionMunicipal';
@@ -63,6 +64,7 @@ export function imagenComparacion(par:ComparacionMunicipal, primera:Limites, seg
 				<text x="34" y="99" font-size="60" letter-spacing="-1" fill="${color}">${escaparXml(m.cifra)}</text>
 			</g>`;
 		}).join('')}
+		<text x="48" y="557" font-size="18" fill="${azul}">${escaparXml(SITE_HOST)}/tu-ciudad</text>
 		<text x="48" y="590" font-size="19" fill="#526480">2025 · ${fuente} · Mapa DANE vía OCHA</text>
 	</svg>`;
 }

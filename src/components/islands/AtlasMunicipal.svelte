@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SITE_ORIGIN } from '../../consts';
 	import { onMount, tick, untrack } from 'svelte';
 	import capitales from '../../data/municipios.json';
 	import nacional from '../../data/colombia.json';
@@ -31,7 +32,7 @@
 	let manual = $state('');
 	const enlace = $derived.by(() => {
 		if (!activo || !otra || typeof location === 'undefined') return '';
-		const url = new URL(location.pathname, location.origin);
+		const url = new URL('/tu-ciudad', SITE_ORIGIN);
 		url.search = new URLSearchParams({ municipio:activo.id, con:otra.id, indicador:tipo }).toString();
 		url.hash = 'atlas';
 		return url.href;
