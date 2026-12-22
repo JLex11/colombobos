@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { macroPara, respaldo, verificacionesPara } from './cifras';
-const macroRaw=macroPara(respaldo);
+import { noviembre2026 } from '../../tests/corteNacional';
+const macroRaw=macroPara(noviembre2026);
 const verificacionesRaw=verificacionesPara(respaldo);
 import {
 	combinarVerificaciones,

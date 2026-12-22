@@ -18,5 +18,263 @@
 	],
 	"educacionAnterior": 81643604329295,
 	"educacionPagos": 78893274380404,
-	"educacionCompromisos": 82458186039415
+	"educacionCompromisos": 82458186039415,
+	"detalleSectores": [
+		{
+			"sector": "AGRICULTURA Y DESARROLLO RURAL",
+			"vigente": 3742333056915,
+			"compromisos": 3152486738324,
+			"obligaciones": 2215414955458,
+			"pagos": 2209148335898,
+			"anterior": 5259547065000
+		},
+		{
+			"sector": "AMBIENTE Y DESARROLLO SOSTENIBLE",
+			"vigente": 1430103504613,
+			"compromisos": 1249749579531,
+			"obligaciones": 961370433360,
+			"pagos": 960222798335,
+			"anterior": 1785795762287
+		},
+		{
+			"sector": "CIENCIA, TECNOLOGÍA E INNOVACIÓN",
+			"vigente": 374351137330,
+			"compromisos": 252767109797,
+			"obligaciones": 137600024826,
+			"pagos": 137600024826,
+			"anterior": 299864373124
+		},
+		{
+			"sector": "COMERCIO, INDUSTRIA Y TURISMO",
+			"vigente": 1706008476406,
+			"compromisos": 1532554629735,
+			"obligaciones": 1035993352236,
+			"pagos": 1033536607224,
+			"anterior": 1582211655136
+		},
+		{
+			"sector": "CONGRESO DE LA REPUBLICA",
+			"vigente": 1634304443273,
+			"compromisos": 1460204473573,
+			"obligaciones": 1316679146613,
+			"pagos": 1315933322013,
+			"anterior": 1561776325863
+		},
+		{
+			"sector": "CULTURA",
+			"vigente": 1116123785163,
+			"compromisos": 959813209865,
+			"obligaciones": 662028095255,
+			"pagos": 661503521598,
+			"anterior": 1105911395373
+		},
+		{
+			"sector": "DEFENSA Y POLICIA",
+			"vigente": 68911268276600,
+			"compromisos": 60502964756110,
+			"obligaciones": 55275158696940,
+			"pagos": 55101598517656,
+			"anterior": 61862781890167
+		},
+		{
+			"sector": "DEPORTE Y RECREACION",
+			"vigente": 493818281681,
+			"compromisos": 449543294960,
+			"obligaciones": 370735729059,
+			"pagos": 370735729059,
+			"anterior": 467600696578
+		},
+		{
+			"sector": "EDUCACION",
+			"vigente": 88222747858476,
+			"compromisos": 82458186039415,
+			"obligaciones": 79079494115683,
+			"pagos": 78893274380404,
+			"anterior": 81643604329295
+		},
+		{
+			"sector": "EMPLEO PUBLICO",
+			"vigente": 626842427473,
+			"compromisos": 488801572448,
+			"obligaciones": 406263408180,
+			"pagos": 402833612720,
+			"anterior": 623687712442
+		},
+		{
+			"sector": "FISCALIA",
+			"vigente": 7299165229020,
+			"compromisos": 6127602206624,
+			"obligaciones": 5699318388300,
+			"pagos": 5695520800754,
+			"anterior": 7144319779661
+		},
+		{
+			"sector": "HACIENDA",
+			"vigente": 27301897139599,
+			"compromisos": 20036239296558,
+			"obligaciones": 17347845755482,
+			"pagos": 17346275843417,
+			"anterior": 29099234630949
+		},
+		{
+			"sector": "IGUALDAD Y EQUIDAD",
+			"vigente": 11787617474114,
+			"compromisos": 11274903003667,
+			"obligaciones": 10155257952144,
+			"pagos": 10154985685921,
+			"anterior": 12119866031945
+		},
+		{
+			"sector": "INCLUSION SOCIAL Y RECONCILIACION",
+			"vigente": 12736515953445,
+			"compromisos": 11626423837364,
+			"obligaciones": 8779568151547,
+			"pagos": 8774269554579,
+			"anterior": 11120152438418
+		},
+		{
+			"sector": "INFORMACION ESTADISTICA",
+			"vigente": 766637081264,
+			"compromisos": 678604174336,
+			"obligaciones": 585936237997,
+			"pagos": 585934347242,
+			"anterior": 1177225472035
+		},
+		{
+			"sector": "INTELIGENCIA",
+			"vigente": 164105289009,
+			"compromisos": 121476380859,
+			"obligaciones": 116243728405,
+			"pagos": 116204498800,
+			"anterior": 193820000000
+		},
+		{
+			"sector": "INTERIOR",
+			"vigente": 4602300644507,
+			"compromisos": 4397416361750,
+			"obligaciones": 3234274664648,
+			"pagos": 3228708616171,
+			"anterior": 5441434282703
+		},
+		{
+			"sector": "JUSTICIA Y DEL DERECHO",
+			"vigente": 5019661923142,
+			"compromisos": 4542580265900,
+			"obligaciones": 3831185346512,
+			"pagos": 3792695191334,
+			"anterior": 5573578953403
+		},
+		{
+			"sector": "MINAS Y ENERGIA",
+			"vigente": 13030254398784,
+			"compromisos": 11091709448576,
+			"obligaciones": 9820150200753,
+			"pagos": 9779276033004,
+			"anterior": 11216320518018
+		},
+		{
+			"sector": "ORGANISMOS DE CONTROL",
+			"vigente": 4959894588441,
+			"compromisos": 4268214445639,
+			"obligaciones": 3717494323237,
+			"pagos": 3640520071633,
+			"anterior": 4444016144917
+		},
+		{
+			"sector": "PLANEACION",
+			"vigente": 1731961350221,
+			"compromisos": 1520901429748,
+			"obligaciones": 1186603212278,
+			"pagos": 1182157146101,
+			"anterior": 1283896599959
+		},
+		{
+			"sector": "PRESIDENCIA DE LA REPUBLICA",
+			"vigente": 9642936662551,
+			"compromisos": 9444980378239,
+			"obligaciones": 2546823008838,
+			"pagos": 2541790735720,
+			"anterior": 3876353328650
+		},
+		{
+			"sector": "RAMA JUDICIAL",
+			"vigente": 11108446852568,
+			"compromisos": 8517437114824,
+			"obligaciones": 8104685623678,
+			"pagos": 8101766859240,
+			"anterior": 11019446578134
+		},
+		{
+			"sector": "REGISTRADURIA",
+			"vigente": 6320548176744,
+			"compromisos": 5258392103327,
+			"obligaciones": 5017614736669,
+			"pagos": 5017438147800,
+			"anterior": 4612045812001
+		},
+		{
+			"sector": "RELACIONES EXTERIORES",
+			"vigente": 1951787705523,
+			"compromisos": 1627500090308,
+			"obligaciones": 1402547239651,
+			"pagos": 1399163296953,
+			"anterior": 2097337930347
+		},
+		{
+			"sector": "SALUD Y PROTECCION SOCIAL",
+			"vigente": 78822261242286,
+			"compromisos": 72082752357137,
+			"obligaciones": 66538944511123,
+			"pagos": 66525456047367,
+			"anterior": 67192680651601
+		},
+		{
+			"sector": "SERVICIO DE LA DEUDA PUBLICA NACIONAL",
+			"vigente": 93191505905792,
+			"compromisos": 80609360228993,
+			"obligaciones": 80571054042132,
+			"pagos": 80379723063332,
+			"anterior": 109828422000000
+		},
+		{
+			"sector": "SISTEMA INTEGRAL DE VERDAD, JUSTICIA, REPARACIÓN Y NO REPETICIÓN",
+			"vigente": 996076909439,
+			"compromisos": 899235696886,
+			"obligaciones": 837016661773,
+			"pagos": 836880624303,
+			"anterior": 942329756590
+		},
+		{
+			"sector": "TECNOLOGÍAS DE LA INFORMACIÓN Y LAS COMUNICACIONES",
+			"vigente": 2184600833579,
+			"compromisos": 1898859336086,
+			"obligaciones": 1577773027340,
+			"pagos": 1532611706725,
+			"anterior": 2743012114968
+		},
+		{
+			"sector": "TRABAJO",
+			"vigente": 56469811047585,
+			"compromisos": 44911252122620,
+			"obligaciones": 43980922842671,
+			"pagos": 43972114385253,
+			"anterior": 53252549946437
+		},
+		{
+			"sector": "TRANSPORTE",
+			"vigente": 17707184473233,
+			"compromisos": 13351237517627,
+			"obligaciones": 4714718044979,
+			"pagos": 4561386737719,
+			"anterior": 17391495856313
+		},
+		{
+			"sector": "VIVIENDA, CIUDAD Y TERRITORIO",
+			"vigente": 7181004631133,
+			"compromisos": 6378230042209,
+			"obligaciones": 5027042070763,
+			"pagos": 5025663060796,
+			"anterior": 8753082773056
+		}
+	]
 }

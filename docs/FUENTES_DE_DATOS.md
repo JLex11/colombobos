@@ -29,6 +29,8 @@ Verificación ejecutada el `2026-12-21` contra la API pública de Socrata (`http
 
 ### 1. `5phs-yqfw` — MinHacienda (Gastos del PGN)
 
+El campo `pgn.detalleSectores` de `/api/macro` agrupa las fuentes de cada sector del mes actual. Conserva en pesos el presupuesto vigente, compromisos, obligaciones, pagos y el presupuesto vigente del mismo mes del año anterior. El cruce usa el nombre oficial exacto. La ejecución es pagos / vigente y la variación nominal es (vigente − anterior) / anterior, ambas en porcentaje. Si falta el sector en el año anterior o el denominador es cero, se muestra «Sin base». Los cortes antiguos sin detalle siguen siendo válidos y la sección aparece tras la siguiente sincronización nacional exitosa.
+
 - **Estado:** `HTTP 200`, `27` columnas, `rowsUpdatedAt: 2026-12-04`, cobertura `2019–2026`.
 - **Último corte `2026` disponible:** **Noviembre 2026** (`vigencia = 'VigenciaActual'`: apropiación vigente `$543,23 B`, compromisos `$473,17 B`, obligaciones `$426,25 B`, pagos `$425,28 B`).
 - **Columnas clave exactas:** `anio`, `nombremes`, `fuente`, `sector`, `situacion`, `codigoentidad`, `nombreentidad`, `codigotipogasto`, `nombretipogasto`, `vigencia`, `apropiacioninicial`, `adiciones`, `reducciones`, `apropiacionvigente`, `compromisos`, `obligaciones`, `pagos`.
@@ -47,6 +49,14 @@ Verificación ejecutada el `2026-12-21` contra la API pública de Socrata (`http
   - **Inconsistencias de texto:** `estado_contrato` mezcla capitalizaciones (`"En ejecución"`, `"Modificado"`, `"terminado"`, `"cedido"`); los faltantes llegan como `"No Definido"`, `"No definido"` o `"Sin Descripcion"`; `nombre_entidad` puede incluir sufijos sucios (ej. `"//"`). Normalizar en `src/lib/fuentes.ts`.
   - **Prórrogas vs. sobrecostos:** `dias_adicionados` (string numérico) alimenta directamente el badge `Pidió más plazo`. `jbjy-vk9h` no expone valor inicial vs. adición monetaria, por lo que no se debe calcular ni inventar `% de sobrecosto` usando solo este dataset.
   - **`valor_pagado = "0"` frecuente en contratos en ejecución:** mostrar una nota aclaratoria indicando que los pagos efectivos suelen reportarse en SIIF/CHIP y no siempre se actualizan en SECOP II.
+
+#### Contratación directa por entidad
+
+La ruta `/contratacion-directa` usa el corte nacional de `src/data/directa.json`. El [flujo semanal](../.github/workflows/directa.yml) ejecuta `bun scripts/directa.ts` los miércoles a las 04:17 de Colombia o manualmente en `main`. Publica el archivo solo si concilian los datos y pasan las pruebas. El buscador usa parámetros GET y no consulta SECOP II al recibir visitas.
+
+Se cuentan los registros de contratos firmados desde enero hasta el último mes completo de Colombia con valor mayor a cero, en todos los estados. En enero se usa el año anterior completo. Las modalidades «Contratación directa» y «Contratación Directa (con ofertas)» forman el numerador. Todas las modalidades forman el denominador. Los porcentajes son por cantidad. El régimen especial no se incluye entre los directos.
+
+Cada código de entidad conserva su NIT y sus nombres históricos, con el más frecuente como principal. Se concilian cantidades y valores contra una segunda consulta agrupada por modalidad. Los valores se redondean a pesos después de sumar. Un contrato de 100 billones de pesos o más activa un aviso editorial de valor atípico. Este umbral no es una regla de SECOP ni una acusación de irregularidad. El enlace por entidad reproduce la consulta oficial.
 
 ### 3. `p6dx-8zbt` — Colombia Compra Eficiente (SECOP II Procesos de Contratación)
 
@@ -92,6 +102,57 @@ Para probar sin publicar, ejecutar `bun scripts/sincronizar.ts nacional` o `bun 
 - [DIAN](https://www.dian.gov.co/dian/cifras/Paginas/EstadisticasRecaudo.aspx) aporta recaudo bruto por seccionales en millones. La suma debe coincidir con el total anual acumulado. Al cambiar la vigencia, confirmar el archivo en `cifras.ts` y la meta del [Plan Financiero vía CARF](https://www.carf.gov.co/documents/d/guest/seguimiento-fiscal-noviembre#page=9) en `macro.json`. Se rechaza un año sin meta compatible.
 - `secop:v2:<slug>` guarda contratos trazables de seis ciudades por sede de la entidad. `secop:v2:latest` reúne hasta veinte cuando todas responden. El [atlas municipal](territorios.md) tiene su propio proceso y año de comparación.
 - Si falla una fuente, se conserva el último registro válido sin vencimiento. Si falla KV se usa el respaldo. `/api/macro` indica el origen en `X-Colombobos-Source`. Las verificaciones se calculan a partir de estos datos. Las noticias sin revisión quedan fuera del flujo.
+
+### Recaudo por impuesto y seccional
+
+La página `/recaudo` y `/api/macro` usan el mismo corte de la DIAN. En `dian.detalle`, cada posición de `seccionales[].porImpuesto` corresponde al mismo índice de `impuestos`. Los nombres siguen el catálogo de [columnas de la DIAN](../src/lib/dian.ts). Conservamos por separado aduanas, impuestos y Grandes Contribuyentes. La seccional identifica el registro del pago, no su origen económico.
+
+La primera hoja contiene el acumulado de enero al mes de corte. Se convierten las columnas C a Y de millones a pesos y se verifican contra Z en cada fila y contra la fila anual en cada columna. Ante encabezados distintos, valores ausentes o descuadres se conserva el último corte válido. Los cortes anteriores sin `detalle` conservan el total sin mezclar meses.
+
+### Alertas diarias de antigüedad
+
+[Antigüedad de los datos](../.github/workflows/antiguedad.yml) se programa todos los días a las 06:17 de Colombia (11:17 UTC). Se puede ejecutar desde Actions en `main` o con `bun scripts/antiguedad.ts`. Lee las API públicas sin credenciales ni escrituras. El resumen muestra cada fecha, su antigüedad y el límite. Una alerta genera una anotación de error y marca la ejecución como fallida. Los avisos dependen de las preferencias de notificación de GitHub Actions.
+
+Los límites se ajustan en `limites` de [antiguedad.ts](../scripts/antiguedad.ts). Se alerta solo al excederlos.
+
+| Fuente | Qué se revisa | Límite |
+| --- | --- | --- |
+| PGN y DIAN | Fechas de corte de `/api/macro` en días calendario de Colombia | 90 y 75 días respectivamente |
+| IPC comparable | Antigüedad de la referencia cuando su mes es anterior al PGN. Si coinciden se aplica solo el control del PGN | 45 días |
+| SECOP II | Última consulta del resumen y de cada ciudad en `/api/secop` | 48 horas |
+| Municipios | Última consulta del lote nacional que expone `/api/municipio/05002` | 72 horas |
+
+Una API inaccesible, una fecha ausente o inválida y una respuesta sin origen `kv` también generan alertas. Revisar primero el último flujo de sincronización y la cabecera `X-Colombobos-Source`. Si las consultas funcionan pero el corte sigue vencido, comprobar la publicación oficial. La fecha de firma de un contrato y la vigencia del atlas no indican cuándo se consultó la fuente.
+
+### Detección de nuevas vigencias
+
+El flujo [Antigüedad y vigencias](../.github/workflows/antiguedad.yml) ejecuta dos tareas independientes cada día a las 06:17 de Colombia. La tarea `vigencias` también se puede reproducir con `bun scripts/vigencias.ts`. Solo lee las fuentes y genera un informe en Actions. No modifica el repositorio, KV, las tarifas ni las metas.
+
+| Control | Señal y revisión |
+| --- | --- |
+| PGN | Compara el año del respaldo con el último de `VigenciaActual`. La sincronización nacional ya busca el año más reciente. Verificar el mes comparable y el IPC. |
+| Recaudo y meta | Busca el anexo por seccionales en el [catálogo DIAN](https://www.dian.gov.co/dian/cifras/Paginas/EstadisticasRecaudo.aspx). Comprobar la hoja, el corte y los totales antes de actualizar `urlDian`. Confirmar aparte la meta del Plan Financiero, la fuente y la fecha en `macro.json`. El enlace de la meta identifica la referencia configurada. |
+| UVT | Contrasta el valor y el año del [artículo 1.2.1](https://normograma.dian.gov.co/dian/compilacion/docs/resolucion_dian_0227_2025.htm#1.2.1) con el simulador. Revisar la resolución modificatoria, los ejemplos de reformas, la metodología y el glosario. |
+| Salario mínimo y bebidas | Avisos de calendario para comprobar el decreto y las tarifas aplicables. No se infiere la publicación de una norma por el cambio de año. Al actualizar los ejemplos y sus pruebas, ajustar también los años e importaciones de `vigentes` en [vigencias.ts](../scripts/vigencias.ts). |
+| Atlas municipal | Cruza el último anexo municipal con regalías del [DNP](https://ciffit.dnp.gov.co/CIFFIT/OEC) con las vigencias terminadas que tienen proyectos. Una coincidencia es candidata y requiere validar el año dentro del Excel y la [cobertura territorial](territorios.md) antes de cambiar la clave KV. |
+
+**Preparar** genera una advertencia sin fallar, por ejemplo en diciembre para las referencias del año siguiente. **Revisar** marca la tarea como fallida cuando hay un cambio que requiere intervención o ya empezó el año sin actualizar las referencias anuales. **Error** indica que la fuente no se pudo verificar. Los demás controles conservan sus resultados. Tras ajustar las referencias, ejecutar las pruebas y repetir el control. BanRep mantiene su propia comprobación de cierres y detiene el PR ante una vigencia nueva.
+
+### Respaldos nacionales semanales
+
+[Respaldos nacionales](../.github/workflows/respaldos.yml) se programa los lunes a las 04:47 de Colombia (09:47 UTC). También se puede ejecutar desde Actions en `main`. Comparte el grupo de concurrencia con `datos.yml` para evitar que los dos flujos publiquen al tiempo. Consulta las fuentes en memoria, sin leer ni escribir KV. Reutiliza el secreto opcional `SOCRATA_APP_TOKEN`.
+
+Si hay cambios, ejecuta `bun test` con los respaldos nuevos y usa `GITHUB_TOKEN` con permiso de escritura para subir un único commit a `main`. Solo incluye los archivos modificados entre `pgn.json`, `dian.json`, `referencias.json` y `secop.json` de `src/data/`. SECOP conserva la fecha de cada ciudad mientras sus cinco contratos sigan iguales.
+
+Si falla una fuente, falta el IPC del mes del PGN, alguna ciudad tiene menos de cinco contratos válidos o fallan las pruebas, el repositorio conserva el respaldo anterior. Para reintentar, revisar el registro y ejecutar el flujo manualmente. Si la rama avanzó durante el envío, el push se rechaza sin sobrescribir los cambios.
+
+### Revisiones de BanRep
+
+[Auditar cierres fiscales](../.github/workflows/cierres.yml) compara el cuadro 6 los días 1 y 15 a las 07:17 de Colombia y también se puede ejecutar manualmente en `main`. El resumen de Actions muestra las diferencias por indicador y año, en porcentaje del PIB. Sin diferencias no se abre un PR.
+
+Para revisiones de años existentes, el flujo ejecuta las pruebas y abre o actualiza un único PR en borrador desde `automatizacion/cierres-banrep`. La rama queda reservada al bot. Solo incluye cambios en `src/data/series.json` y `src/data/macro.json`. Contrastar la tabla del PR con la hoja `Pag_14` antes de aprobar y fusionar. Si el banco retira la revisión, cerrar el borrador pendiente tras comprobar el nuevo informe.
+
+El flujo usa `GITHUB_TOKEN` con permisos de escritura en contenidos y PR. GitHub debe permitir a Actions crear PR. La aprobación y la fusión siguen siendo manuales. Un nuevo año, un cambio de estructura o un fallo de validación detienen la publicación.
 
 ### Reproducir el corte
 

@@ -12,6 +12,7 @@ import FlujoGastoToggle from '../components/islands/FlujoGastoToggle.svelte';
 import Deuda from '../components/ui/Deuda.astro';
 import Tendencias from '../components/ui/Tendencias.astro';
 import RecorridoPresupuesto from '../components/islands/RecorridoPresupuesto.svelte';
+import EjecucionSectores from '../components/ui/EjecucionSectores.astro';
 import { formatCOP, formatBillones, formatPorcentaje, formatFechaCorte } from '../lib/format';
 
 const { deficitFiscal, ejecucionPGN, recaudoDIAN, flujoGasto } = macroPara(datos);
@@ -103,6 +104,8 @@ const mes = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric', t
 				<a href={dato.urlOficial} target="_blank" rel="noreferrer" class="block text-[13px] text-ink-muted underline underline-offset-3 hover:text-accent">
 					{dato.fuente} · {formatFechaCorte(dato.fechaCorte)} ↗
 				</a>
+				{dato === recaudoDIAN && datos.dian.detalle &&
+					<a href="/recaudo" class="vinculo block text-sm">Ver por impuesto y seccional →</a>}
 				<details>
 					<summary class="py-3 text-sm font-medium text-accent">{pregunta}</summary>
 					<div class="space-y-2 text-sm">
@@ -126,6 +129,7 @@ const mes = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric', t
 	<section class="mb-section" id="reparto">
 		<h2 class="section-title">¿De dónde viene la plata y <span class="subrayado">cómo se reparte</span>?</h2>
 		<RecorridoPresupuesto client:visible flujo={flujoGasto} />
+		<EjecucionSectores pgn={datos.pgn} />
 		<FuentePie {...flujoGasto} />
 	</section>
 
@@ -151,6 +155,7 @@ const mes = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric', t
 	<Tendencias {serie} />
 	<nav aria-label="Seguir leyendo" class="mt-section max-w-3xl space-y-5">
 		<h2 class="section-title">Para seguir leyendo</h2>
+		<p><a href="/contratacion-directa" class="lectura">¿Cuántos contratos firmó cada entidad de forma directa? →</a></p>
 		<p><a href="/sin-cuento" class="lectura">¿Cuánto creció el presupuesto al descontar la inflación? →</a></p>
 		<p><a href="/reformas" class="lectura">¿Qué reformas siguen en discusión? →</a></p>
 		<p><a href="/tu-ciudad" class="lectura">¿Cuánto invierte tu municipio por habitante? →</a></p>

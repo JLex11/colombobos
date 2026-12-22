@@ -1,6 +1,7 @@
 import { SITE_ORIGIN } from '../consts';
 import { describe, expect, test } from 'bun:test';
 import {respaldo, verificacionesPara} from './cifras';
+import { noviembre2026 } from '../../tests/corteNacional';
 const verificacionesRaw=verificacionesPara(respaldo);
 import { parseVerificaciones } from './schemas';
 import { calcularVerificacionCard } from './verificaciones';
@@ -81,7 +82,7 @@ describe('verificaciones', () => {
 	});
 
 	test('calcularVerificacionCard calcula modo ejecucion con y sin etiquetas de meta', () => {
-		const items = parseVerificaciones(verificacionesRaw);
+		const items = verificacionesPara(noviembre2026);
 		const pgn = items.find((i) => i.id === 'ejecucion-pgn-caja')!;
 		const cardPgn = calcularVerificacionCard(pgn);
 
@@ -107,7 +108,10 @@ describe('verificaciones', () => {
 	test('calcularVerificacionCard calcula modo pib usando hitos del dato', () => {
 		const items = parseVerificaciones(verificacionesRaw);
 		const deuda = items.find((i) => i.id === 'deuda-publica-pib')!;
-		const card = calcularVerificacionCard(deuda);
+		const card = calcularVerificacionCard({
+			...deuda, pibAntesAnio: 2022, pibAntesPct: 58.5, pibActualPct: 62.90735695,
+			pibPicoAnio: 2025, pibPicoPct: 62.90735695,
+		});
 
 		expect(card.lenteSugerida).toBe('pib');
 		expect(card.pibAntesAnio).toBe(2022);

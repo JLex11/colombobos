@@ -1,0 +1,109 @@
+---
+export const prerender = false;
+import BaseLayout from '../layouts/BaseLayout.astro';
+import FuentePie from '../components/ui/FuentePie.astro';
+import { buscarEntidades, fuenteEntidad, urlContratos } from '../lib/directa';
+import { formatCOP, formatPorcentaje } from '../lib/format';
+import { entidades, fechaCorte } from '../data/directa.json';
+
+const { q, porcentaje, pagina, paginas, encontrados, filas } = buscarEntidades(entidades, Astro.url.searchParams);
+const total = entidades.reduce((s,e) => s + e.contratos, 0);
+const directos = entidades.reduce((s,e) => s + e.directos, 0);
+const conOfertas = entidades.reduce((s,e) => s + e.conOfertas, 0);
+const numero = new Intl.NumberFormat('es-CO').format;
+const mes = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(fechaCorte));
+const ruta = '/contratacion-directa';
+function enlace(n: number) {
+	const params = new URLSearchParams({ pagina: String(n) });
+	if (q) params.set('q', q);
+	if (porcentaje) params.set('orden', 'porcentaje');
+	return ruta + '?' + params + '#entidades';
+}
+---
+
+<BaseLayout title="Contratación directa por entidad en SECOP II — Colombobos"
+	description="Busca una entidad por nombre, NIT o código SECOP II y compara cuántos contratos firmó por contratación directa."
+	noindex={!!Astro.url.search}>
+	<header class="intro tabular-nums">
+		<a href="/" class="vinculo text-sm">← Tu bolsillo</a>
+		<h1 class="mt-5">¿Cuánto se contrata <span class="subrayado">de forma directa</span>?</h1>
+		<p class="entrada">De enero a {mes}, las {numero(entidades.length)} entidades del corte firmaron <strong class="dato">{numero(directos)}</strong> de {numero(total)} contratos por esta modalidad en SECOP II.</p>
+	</header>
+	<section aria-label="Contratos en todo el país" class="my-8 tabular-nums">
+		<div class="flex flex-wrap items-baseline justify-between gap-2">
+			<p class="font-display text-3xl font-semibold text-accent">{formatPorcentaje(100 * directos / total)} directos</p>
+			<p class="text-sm text-ink-muted">{numero(total - directos)} en otras modalidades</p>
+		</div>
+		<div class="track my-3" aria-hidden="true"><span class="bg-accent" style={{width: 100 * directos / total + '%'}}></span></div>
+		<p class="relato">Contamos los contratos firmados con valor positivo. Entre los directos hay {numero(conOfertas)} que SECOP II identifica como «con ofertas». El régimen especial se cuenta aparte.</p>
+		<p class="mt-2 text-sm text-ink-muted">Un porcentaje alto por sí solo no indica una irregularidad. Ten en cuenta cuántos contratos firmó cada entidad y qué contrató.</p>
+	</section>
+	<FuentePie fuente="Colombia Compra Eficiente · SECOP II" urlOficial={urlContratos} {fechaCorte} />
+	<section id="entidades" class="mt-12 tabular-nums">
+		<h2 class="section-title">Contratación por entidad</h2>
+		<form action={ruta + '#entidades'} method="get" class="my-6 grid gap-4 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+			<label class="min-w-0 text-sm font-semibold">Nombre, NIT o código SECOP II
+				<input name="q" type="search" value={q} maxlength="150" placeholder="Ej. Universidad Nacional" />
+			</label>
+			<label class="text-sm font-semibold">Ordenar por
+				<select name="orden">
+					<option value="cantidad" selected={!porcentaje}>Más contratos directos</option>
+					<option value="porcentaje" selected={porcentaje}>Mayor porcentaje directo</option>
+				</select>
+			</label>
+			<button class="action" type="submit">Buscar</button>
+		</form>
+		<p class="mb-5 text-sm text-ink-muted">
+			{encontrados ? `${numero(encontrados)} ${encontrados === 1 ? 'entidad' : 'entidades'}. Abre cada fila para ver montos y fuentes.` : 'No encontramos entidades. Prueba con una parte del nombre o el NIT.'}
+			{(q || porcentaje) && <a class="vinculo ml-2" href={ruta + '#entidades'}>Quitar filtros</a>}
+		</p>
+		{encontrados > 0 && <div class="fila hidden text-sm text-ink-muted md:grid" aria-hidden="true">
+			<span>Entidad</span><span>Directos</span><span>Total</span><span>% de contratos directos</span>
+		</div>}
+		{filas.map(e => (
+			<details class="border-t border-border">
+				<summary class="fila grid list-none hover:bg-surface">
+					<strong class="flex gap-2 font-medium text-accent"><span class="flecha" aria-hidden="true">›</span>{e.nombre}</strong>
+					<span><small class="md:sr-only">Directos </small>{numero(e.directos)}</span>
+					<span><small class="md:sr-only">Total </small>{numero(e.contratos)}</span>
+					<span class="flex items-center gap-2">
+						<span class="track grow" aria-hidden="true"><span class="bg-accent" style={{width: 100 * e.directos / e.contratos + '%'}}></span></span>
+						<span class="sr-only">Porcentaje directo </span>
+						<b class="min-w-14">{formatPorcentaje(100 * e.directos / e.contratos)}</b>
+					</span>
+				</summary>
+				<div class="space-y-3 bg-surface p-4 text-sm leading-relaxed">
+					<p>NIT {e.nit} · Código SECOP II {e.codigo}</p>
+					{e.otrosNombres.length > 0 && <p>Otros nombres registrados · {e.otrosNombres.join(' · ')}</p>}
+					<p>Contratación directa con ofertas · {numero(e.conOfertas)} de {numero(e.directos)} directos.</p>
+					{e.mayor >= 100e12 && <p class="font-semibold text-warn">Valor atípico. Un solo contrato figura por {formatCOP(e.mayor)}. Verifica el registro antes de comparar los montos.</p>}
+					<dl class="grid gap-3 sm:grid-cols-2">
+						<div><dt>Valor de los contratos directos</dt><dd class="font-semibold">{formatCOP(e.pesosDirectos)}</dd></div>
+						<div><dt>Valor de todos los contratos</dt><dd class="font-semibold">{formatCOP(e.pesos)}</dd></div>
+					</dl>
+					<p class="text-ink-muted">Valores reportados en pesos, redondeados al peso más cercano. Los pagos pueden ser distintos.</p>
+					<a class="underline text-accent" href={fuenteEntidad(e.codigo, fechaCorte)} target="_blank" rel="noreferrer">Ver totales oficiales por modalidad en SECOP II (JSON) ↗</a>
+				</div>
+			</details>
+		))}
+		{paginas > 1 && <nav class="mt-5 flex items-center justify-between gap-2 text-sm" aria-label="Páginas de entidades">
+			<span>{pagina > 1 && <a class="vinculo" href={enlace(pagina - 1)}>← Anterior</a>}</span>
+			<span>Página {pagina} de {paginas}</span>
+			<span>{pagina < paginas && <a class="vinculo" href={enlace(pagina + 1)}>Siguiente →</a>}</span>
+		</nav>}
+	</section>
+</BaseLayout>
+
+<style>
+	input, select { display: block; width: 100%; padding: .7rem 0; border-bottom: 1px solid var(--color-ink-muted); font-weight: 400; }
+	.fila { grid-template-columns: minmax(0, 3fr) 1fr 1fr 2fr; text-align: right; align-items: center; gap: .75rem; padding: 1rem 0; }
+	.fila > :first-child { text-align: left; overflow-wrap: anywhere; }
+	.flecha { font-size: 1.35rem; line-height: 1; }
+	details[open] .flecha { transform: rotate(90deg); align-self: start; }
+	@media (max-width: 47.999rem) {
+		.fila { grid-template-columns: 1fr 1fr; font-size: .875rem; gap: .5rem; }
+		.fila > :first-child, .fila > :last-child { grid-column: 1 / -1; }
+		.fila > :nth-child(2) { text-align: left; }
+		small { color: var(--color-ink-muted); }
+	}
+</style>

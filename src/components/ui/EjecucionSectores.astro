@@ -1,0 +1,101 @@
+---
+import { ejecucionPorSector, sectores, type Presupuesto } from '../../lib/cifras';
+import { formatBillones, formatCOP, formatFechaCorte, formatPorcentaje } from '../../lib/format';
+
+interface Props { pgn: Presupuesto }
+const { pgn } = Astro.props;
+const filas = ejecucionPorSector(pgn);
+const grupos = [filas.slice(0, 7), filas.slice(7)].filter(grupo => grupo.length);
+const anioAnterior = Number(pgn.fecha.slice(0, 4)) - 1;
+const corteAnterior = formatFechaCorte(anioAnterior + pgn.fecha.slice(4));
+const nombres = new Map<string, string>([
+	...sectores.map(([clave, nombre]) => [clave, nombre] as const),
+	['CONGRESO DE LA REPUBLICA', 'Congreso de la República'],
+	['DEPORTE Y RECREACION', 'Deporte y recreación'],
+	['EMPLEO PUBLICO', 'Empleo público'],
+	['FISCALIA', 'Fiscalía'],
+	['INCLUSION SOCIAL Y RECONCILIACION', 'Inclusión social y reconciliación'],
+	['INFORMACION ESTADISTICA', 'Información estadística'],
+	['MINAS Y ENERGIA', 'Minas y energía'],
+	['PLANEACION', 'Planeación'],
+	['PRESIDENCIA DE LA REPUBLICA', 'Presidencia de la República'],
+	['REGISTRADURIA', 'Registraduría'],
+]);
+function nombre(sector: string) {
+	return nombres.get(sector) ?? sector[0] + sector.slice(1).toLowerCase();
+}
+---
+
+{filas.length > 0 && (
+	<section id="ejecucion-por-sector" class="mt-10 mb-6 tabular-nums" aria-labelledby="titulo-sectores">
+		<h3 id="titulo-sectores" class="font-display text-xl font-semibold">¿Cuánto se ha pagado en cada sector?</h3>
+		<p class="mt-2 mb-5 max-w-3xl text-sm leading-relaxed text-ink-muted">
+			La barra muestra qué parte del presupuesto vigente ya se pagó a {formatFechaCorte(pgn.fecha)}.
+			El cambio anual compara el presupuesto con el de {corteAnterior}, sin descontar inflación.
+			Abre cada sector para ver las cuentas en pesos.
+		</p>
+		{grupos.map((grupo, i) => {
+			const Grupo = i ? 'details' : 'div';
+			return (
+				<Grupo>
+					{i > 0 && <summary class="vinculo my-4">Los otros {grupo.length} sectores</summary>}
+					<div class="fila hidden text-sm text-ink-muted md:grid" aria-hidden="true">
+						<span>Sector</span><span>Vigente</span><span>Pagado</span><span>Porcentaje pagado</span><span>Cambio anual</span>
+					</div>
+					{grupo.map(f => (
+						<details class="border-t border-border">
+							<summary class="fila grid list-none hover:bg-surface">
+								<strong class="flex items-center gap-2 font-medium text-accent">
+									<span class="flecha" aria-hidden="true">›</span>{nombre(f.sector)}
+								</strong>
+								<span><small>Vigente</small>{formatBillones(f.vigente / 1e12, { corto: true, decimales: 2 })}</span>
+								<span><small>Pagado</small>{formatBillones(f.pagos / 1e12, { corto: true, decimales: 2 })}</span>
+								<span class="avance flex items-center gap-3">
+									<span class="h-2 grow bg-panel" aria-hidden="true">
+										<span class="block h-full bg-accent" style={{width: (f.pagadoPct ?? 0) + '%'}}></span>
+									</span>
+									<span class="sr-only">Porcentaje pagado</span>
+									<b class="min-w-14">{f.pagadoPct === null ? 'Sin base' : formatPorcentaje(f.pagadoPct)}</b>
+								</span>
+								<span><small>Cambio anual</small>{f.variacionPct === null ? 'Sin base' : formatPorcentaje(f.variacionPct, { conSigno: true })}</span>
+							</summary>
+							<dl class="grid gap-3 bg-surface p-4 text-sm sm:grid-cols-2 lg:grid-cols-5">
+								{[
+									['Vigente en ' + corteAnterior, f.anterior],
+									['Vigente al corte', f.vigente], ['Compromisos', f.compromisos],
+									['Obligaciones', f.obligaciones], ['Pagos', f.pagos],
+								].map(([titulo, valor]) => (
+									<div><dt class="text-ink-muted">{titulo}</dt><dd>{typeof valor === 'number' ? formatCOP(valor) : 'Sin dato'}</dd></div>
+								))}
+							</dl>
+						</details>
+					))}
+				</Grupo>
+			);
+		})}
+		<p class="mt-3 text-sm text-ink-muted">B significa billones de pesos. Los pagos por sí solos no indican cuánto avanzó una obra o un programa.</p>
+	</section>
+)}
+
+<style>
+	.fila {
+		grid-template-columns: minmax(0, 2fr) 1fr 1fr 1.5fr 1fr;
+		align-items: center;
+		gap: .75rem;
+		padding: .85rem 0;
+		text-align: right;
+	}
+	.fila > :first-child { text-align: left; }
+	.flecha { font-size: 1.35rem; line-height: 1; }
+	details[open] > summary .flecha { transform: rotate(90deg); }
+	@media (min-width: 48rem) {
+		small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+	}
+	@media (max-width: 47.999rem) {
+		.fila { grid-template-columns: repeat(3, 1fr); font-size: .875rem; gap: .65rem .25rem; }
+		strong, .avance { grid-column: 1 / -1; }
+		.avance { grid-row: 3; }
+		.fila > :nth-child(2) { text-align: left; }
+		small { display: block; color: var(--color-ink-muted); }
+	}
+</style>

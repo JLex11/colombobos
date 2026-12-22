@@ -18,7 +18,7 @@ const fichas = [
 ];
 
 const fuentes = [
-	{dominio:'Recaudo bruto',entidad:'DIAN',id:'Total nacional por seccionales',frecuencia:'Mensual',url:recaudoDIAN.urlOficial,nota:'En millones de pesos corrientes. Comprobamos la suma de las seccionales antes de publicar el acumulado.'},
+	{dominio:'Recaudo bruto',entidad:'DIAN',id:'Seccionales y tipos de impuesto',frecuencia:'Mensual',url:recaudoDIAN.urlOficial,nota:'Convertimos los millones del anexo a pesos y verificamos las sumas por concepto, seccional y país. Cada porcentaje de las tablas usa el total indicado encima. La seccional registra el pago y puede diferir del domicilio del contribuyente.'},
 	{dominio:'Meta del recaudo y proyecciones',entidad:'CARF',id:'Seguimiento fiscal',frecuencia:'Revisión editorial',url:'https://www.carf.gov.co/documents/d/guest/seguimiento-fiscal-noviembre',nota:'La meta anual corresponde al Plan Financiero de agosto de 2026.'},
 	{dominio:'Inflación anual',entidad:'DANE',id:'Total IPC',frecuencia:'Mensual',url:datos.referencia.urlIpc,nota:'Usamos el mismo mes que la comparación interanual del PGN.'},
 	{
@@ -27,7 +27,7 @@ const fuentes = [
 		id: '5phs-yqfw',
 		frecuencia: 'Mensual (rezago 1–3 meses)',
 		url: 'https://www.datos.gov.co/Hacienda-y-Cr-dito-P-blico/Informaci-n-de-Gastos-del-Presupuesto-General-de-l/5phs-yqfw',
-		nota: 'Filtramos vigencia = VigenciaActual y tomamos el último mes calendario acumulado (no se suman meses entre sí).',
+		nota: 'Usamos VigenciaActual y el último mes acumulado. Por sector sumamos recursos de la Nación y propios. Dividimos los pagos por el presupuesto vigente. El cambio anual compara el presupuesto vigente con el del mismo mes del año anterior, sin descontar inflación. Si falta una base positiva, omitimos el porcentaje.',
 	},
 	{
 		dominio: 'Contratos públicos',
@@ -35,7 +35,7 @@ const fuentes = [
 		id: 'jbjy-vk9h',
 		frecuencia: 'Semanal',
 		url: 'https://www.datos.gov.co/Estad-sticas-Nacionales/SECOP-II-Contratos-Electr-nicos/jbjy-vk9h',
-		nota: 'dias_adicionados alimenta "Pidió más plazo". No inventamos % de sobrecosto porque este dataset no expone el valor inicial.',
+		nota: 'dias_adicionados alimenta "Pidió más plazo". El listado nacional agrupa por código SECOP II y divide los contratos directos, incluidos los que tienen ofertas, por todos los firmados con valor positivo en el mismo periodo. Incluye todos los estados del contrato. El valor reportado puede incluir adiciones.',
 	},
 	{
 		dominio: 'Procesos de compra',
@@ -199,7 +199,7 @@ const formulas = [
 
 	<section class="mt-section space-y-7">
 		<h2 class="section-title">Directorio de fuentes</h2>
-		<p class="relato my-4">El presupuesto, el IPC, el recaudo bruto, la población nacional y SECOP II se consultan cada seis horas. Ante un fallo conservamos el último corte válido. Los informes del CARF, las normas y los indicadores territoriales llevan su propia fecha de revisión.</p>
+		<p class="relato my-4">El presupuesto, el IPC, el recaudo bruto, la población nacional y los contratos recientes se consultan cada seis horas. La <a class="vinculo" href="/contratacion-directa">contratación directa por entidad</a> se revisa cada semana hasta el último mes completo. Ante un fallo conservamos el último corte válido. Los informes del CARF, las normas y los indicadores territoriales llevan su propia fecha de revisión.</p>
 		<div>
 			<div class="directorio">
 				<table class="w-full border-collapse text-left text-sm">

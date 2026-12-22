@@ -4,16 +4,52 @@ on:
     - cron: '17 12 1,15 * *'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
+concurrency:
+  group: cierres-banrep
+  cancel-in-progress: false
 jobs:
   banrep:
+    if: github.repository == 'JLex11/colombobos' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: main
           persist-credentials: false
       - run: python -m pip install xlrd==2.0.2
-      - run: python scripts/cierres.py --actualizar
-      - name: Detectar revisiones pendientes
-        run: git diff --exit-code -- src/data/series.json src/data/macro.json
+      - name: Comparar los cierres con el cuadro 6
+        id: comparar
+        run: |
+          python -m unittest discover -s scripts -p 'test_cierres.py'
+          python scripts/cierres.py --actualizar --informe "$RUNNER_TEMP/banrep.md"
+          cat "$RUNNER_TEMP/banrep.md" >> "$GITHUB_STEP_SUMMARY"
+          if ! git diff --quiet -- src/data/series.json src/data/macro.json; then
+            echo 'cambios=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        if: steps.comparar.outputs.cambios == 'true'
+        with:
+          bun-version: 1.5.0
+      - name: Validar las cifras propuestas
+        if: steps.comparar.outputs.cambios == 'true'
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          bun test
+          echo >> "$RUNNER_TEMP/banrep.md"
+          echo "Pruebas superadas en [GitHub Actions]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)." >> "$RUNNER_TEMP/banrep.md"
+      - name: Abrir o actualizar el borrador de BanRep
+        if: steps.comparar.outputs.cambios == 'true'
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          base: main
+          branch: automatizacion/cierres-banrep
+          draft: true
+          title: Revisar los cierres fiscales del Banco de la República
+          commit-message: Actualizar cierres fiscales según el cuadro 6 de BanRep
+          body-path: ${{ runner.temp }}/banrep.md
+          add-paths: |
+            src/data/series.json
+            src/data/macro.json

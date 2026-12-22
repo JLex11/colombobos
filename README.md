@@ -21,6 +21,9 @@ bun run dev                 # Levantar servidor local
 bun scripts/sincronizar.ts nacional    # Probar la actualización nacional sin escribir en KV
 bun scripts/sincronizar.ts municipios  # Validar el corte territorial en memoria
 bun scripts/actualizar.ts   # Regenerar respaldos desde las fuentes oficiales
+bun scripts/antiguedad.ts   # Revisar cortes y consultas de producción sin escribir datos
+bun scripts/vigencias.ts    # Detectar nuevos años y referencias pendientes de revisión
+bun scripts/directa.ts      # Actualizar contratación directa por entidad con SECOP II
 bun test                    # Ejecutar tests unitarios (cálculos, formato y esquemas)
 bun run build               # Compilar producción (Cloudflare Workers)
 bun run preview             # Probar el build localmente

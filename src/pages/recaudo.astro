@@ -1,0 +1,127 @@
+---
+export const prerender = false;
+import BaseLayout from '../layouts/BaseLayout.astro';
+import FuentePie from '../components/ui/FuentePie.astro';
+import { leerCifras } from '../lib/actualizar';
+import { urlDian } from '../lib/cifras';
+import { formatCOP, formatPorcentaje } from '../lib/format';
+
+const { dian } = await leerCifras(Astro.locals);
+const { impuestos = [], seccionales = [] } = dian.detalle ?? {};
+const params = Astro.url.searchParams;
+const seccional = seccionales.find(s => s.nombre === params.get('seccional'));
+const indice = impuestos.findIndex(i => i.nombre === params.get('impuesto'));
+const impuesto = impuestos[indice];
+const invalido = (params.get('seccional') && !seccional) || (params.get('impuesto') && !impuesto);
+const pesos = seccional && impuesto ? seccional.porImpuesto[indice] : (seccional ?? impuesto ?? dian).pesos;
+const mes = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(dian.fecha));
+const tildes = new Map(['Bogotá', 'Cúcuta', 'Medellín', 'Ibagué', 'Inírida', 'Mitú', 'Montería',
+	'Popayán', 'Asís', 'Quibdó', 'Andrés', 'José', 'Tuluá', 'Urabá'].map(n => [n.normalize('NFD').replace(/\p{M}/gu, ''), n] as const));
+function nombreSeccional(nombre: string) {
+	return nombre.toLowerCase().split(' ').map(palabra => {
+		if (['de', 'del'].includes(palabra)) return palabra;
+		const texto = palabra.charAt(0).toUpperCase() + palabra.slice(1);
+		return tildes.get(texto) ?? texto;
+	}).join(' ');
+}
+const oficina = seccional ? nombreSeccional(seccional.nombre) : 'Todas las seccionales';
+const participacion = (valor: number, total: number) => {
+	if (!total) return 'Sin base';
+	const porcentaje = 100 * valor / total;
+	return porcentaje > 0 && porcentaje < 0.01 ? '<0,01%' : formatPorcentaje(porcentaje, { decimales: 2 });
+};
+const tablas = [
+	{
+		id: 'impuestos', titulo: 'Por impuesto y concepto', columna: 'Concepto',
+		base: oficina, total: seccional?.pesos ?? dian.pesos,
+		seleccion: impuesto?.nombre,
+		filas: impuestos.map((i, n) => ({ nombre: i.nombre, pesos: seccional?.porImpuesto[n] ?? i.pesos })),
+	},
+	{
+		id: 'seccionales', titulo: 'Por seccional', columna: 'Seccional',
+		base: impuesto?.nombre ?? 'Todos los conceptos', total: impuesto?.pesos ?? dian.pesos,
+		seleccion: seccional?.nombre,
+		filas: seccionales.map(s => ({ nombre: s.nombre, pesos: impuesto ? s.porImpuesto[indice] : s.pesos })),
+	},
+];
+---
+
+<BaseLayout title="Recaudo de la DIAN por impuesto y seccional — Colombobos"
+	description="Consulta el recaudo bruto de la DIAN por concepto y seccional, en pesos y como porcentaje del total.">
+	<header class="intro">
+		<a class="vinculo text-sm" href="/">← Tu bolsillo</a>
+		<h1 class="mt-5">¿Cuánto <span class="subrayado">recaudó la DIAN</span>?</h1>
+		<p class="entrada">Recaudo bruto acumulado desde enero hasta {mes}. Cifras preliminares en pesos.</p>
+	</header>
+	{dian.detalle ? (
+		<section class="my-8 space-y-5 tabular-nums" aria-label="Consulta de recaudo">
+			<form method="get" class="grid items-end gap-5 md:grid-cols-[1fr_1fr_auto]">
+				<label class="min-w-0 text-sm font-semibold">Impuesto o concepto
+					<select name="impuesto">
+						<option value="">Todos los conceptos</option>
+						{impuestos.map(i => <option selected={i === impuesto}>{i.nombre}</option>)}
+					</select>
+				</label>
+				<label class="min-w-0 text-sm font-semibold">Seccional de la DIAN
+					<select name="seccional">
+						<option value="">Todas las seccionales</option>
+						{seccionales.map(s => <option value={s.nombre} selected={s === seccional}>{nombreSeccional(s.nombre)}</option>)}
+					</select>
+				</label>
+				<button class="action" type="submit">Consultar</button>
+			</form>
+			{invalido && <p role="alert" class="text-warn">Una opción no existe en este corte. Se aplicaron solo los filtros disponibles.</p>}
+			<div class="bg-surface p-5">
+				<p class="text-sm font-medium">{impuesto?.nombre ?? 'Todos los conceptos'} · {oficina}</p>
+				<p class="my-2 font-display text-[clamp(1.1rem,5vw,2.6rem)] font-semibold tracking-tight">{formatCOP(pesos)}</p>
+				{(seccional || impuesto) && <p class="text-sm">{participacion(pesos, dian.pesos)} del recaudo nacional · <a class="vinculo" href="/recaudo">Quitar filtros</a></p>}
+			</div>
+			<p class="relato">La seccional indica dónde se registró el pago. El contribuyente puede vivir o trabajar en otro lugar. Grandes Contribuyentes reúne pagos de todo el país.</p>
+			<p class="relato">Las retenciones incluyen renta, IVA y timbre. Comercio exterior incluye aranceles, IVA y otros tributos. Por eso el IVA en declaraciones es solo una parte del IVA recaudado.</p>
+		</section>
+	) : <p class="my-8">El corte disponible solo trae el total nacional de <strong class="num">{formatCOP(dian.pesos)}</strong>. El desglose aún no está disponible.</p>}
+	<FuentePie fuente="DIAN · Recaudo bruto preliminar" urlOficial={urlDian} fechaCorte={dian.fecha} />
+	{dian.detalle && <>
+		<nav class="mt-6 flex flex-wrap gap-5 text-sm lg:hidden" aria-label="Ir a la tabla">
+			{tablas.map(t => <a href={'#' + t.id} class="vinculo">{t.titulo} ↓</a>)}
+		</nav>
+		<div class="mt-10 grid items-start gap-12 lg:grid-cols-2 lg:gap-8">
+			{tablas.map(t => (
+				<section id={t.id} class="min-w-0 tabular-nums">
+					<h2 class="section-title">{t.titulo}</h2>
+					<p class="mt-2 mb-4 text-sm text-ink-muted">{t.base} · {formatCOP(t.total)}</p>
+					<table class="w-full text-right text-sm">
+						<caption class="sr-only">{t.titulo} · {t.base}</caption>
+						<thead><tr class="text-ink-muted"><th scope="col" class="text-left">{t.columna}</th><th scope="col">Pesos</th><th scope="col">% del total</th></tr></thead>
+						<tbody>
+							{t.filas.sort((a,b) => b.pesos - a.pesos).map(f => (
+								<tr class:list={['border-t border-border', f.nombre === t.seleccion && 'bg-panel font-semibold']}>
+									<th scope="row" class="text-left font-medium">{t.id === 'seccionales' ? nombreSeccional(f.nombre) : f.nombre}</th>
+									<td>{formatCOP(f.pesos)}</td>
+									<td>
+										{participacion(f.pesos, t.total)}
+										{t.total > 0 && <div class="mt-1 h-1 bg-panel" aria-hidden="true">
+											<div class="h-full bg-accent" style={{ width: 100 * f.pesos / t.total + '%' }}></div>
+										</div>}
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</section>
+			))}
+		</div>
+	</>}
+</BaseLayout>
+
+<style>
+	select { display: block; width: 100%; margin-top: .35rem; padding: .65rem 0; border-bottom: 1px solid var(--color-ink-muted); font-weight: 400; }
+	th, td { padding: .75rem .25rem; }
+	tbody th { overflow-wrap: anywhere; }
+	th:last-child { width: 23%; }
+	td { white-space: nowrap; }
+	@media (max-width: 30rem) {
+		table { font-size: .75rem; }
+		th, td { padding-inline: .12rem; }
+	}
+</style>

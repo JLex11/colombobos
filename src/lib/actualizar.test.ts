@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { strToU8, zipSync } from 'fflate';
 import { recaudoDian, referenciaPara } from './actualizar';
+import { columnasDian } from './dian';
+import { respaldo, validarDatos } from './cifras';
 
 function libro(filas: Record<string, string | number>[], hoja: 1 | 3) {
 	const textos: string[] = [];
@@ -15,15 +17,44 @@ function libro(filas: Record<string, string | number>[], hoja: 1 | 3) {
 	}));
 }
 
-test('DIAN convierte millones a pesos y rechaza un total que no cuadra', async () => {
-	const consulta = (total: number) => (async () => libro([
+function consultaDian(cambio: (filas: Record<string, string | number>[]) => void = () => {}) {
+	const ceros = Object.fromEntries(columnasDian.map(([col]) => [col, 0]));
+	const encabezado = Object.fromEntries(columnasDian.map(([col, titulo]) => [col, titulo]));
+	const filas: Record<string, string | number>[] = [
 		{}, {}, { B: 'RECAUDO BRUTO' }, { B: 'Enero a octubre 2026 en millones de pesos' },
-		{}, { Z: 'TOTAL' }, { A: '2026(p)', Z: 1.5 },
-		...Array.from({ length: 34 }, () => ({ Z: 2 })),
-		{ B: 'TOTAL AÑO 2026', Z: total },
-	], 1)) as typeof fetch;
-	expect(await recaudoDian(consulta(69.5))).toEqual({ fecha: '2026-10-31', pesos: 69500000 });
-	await expect(recaudoDian(consulta(70))).rejects.toThrow('no concilia');
+		{}, { ...encabezado, B: 'DIRECCIÓN SECCIONAL', D: 'IVA DECLARACIONES 2/', Z: 'TOTAL' },
+		{ ...ceros, A: '2026(p)', B: 'CALI', C: 1.499999, D: 0.000001, Z: 1.5 },
+		...Array.from({ length: 34 }, (_,i) => ({ ...ceros, B: 'Seccional ' + i, D: 2, Z: 2 })),
+		{ ...ceros, B: 'TOTAL AÑO 2026', C: 1.499999, D: 68.000001, Z: 69.5 },
+	];
+	cambio(filas);
+	return (async () => libro(filas, 1)) as typeof fetch;
+}
+
+test('DIAN convierte millones a pesos y conserva cada cruce, incluidos ceros', async () => {
+	const dian = await recaudoDian(consultaDian());
+	expect(dian).toMatchObject({ fecha: '2026-10-31', pesos: 69500000 });
+	expect(dian.detalle.seccionales[0].porImpuesto.slice(0, 3)).toEqual([1499999, 1, 0]);
+	expect(dian.detalle.impuestos[1]).toEqual({ nombre: 'IVA en declaraciones', pesos: 68000001 });
+});
+
+test('DIAN rechaza cambios de esquema, valores ausentes, seccionales repetidas y descuadres', async () => {
+	await expect(recaudoDian(consultaDian(f => { f[5].E = 'OTRO'; }))).rejects.toThrow('columna');
+	await expect(recaudoDian(consultaDian(f => { delete f[6].Y; }))).rejects.toThrow();
+	await expect(recaudoDian(consultaDian(f => { f[7].B = 'CALI'; }))).rejects.toThrow('duplicada');
+	await expect(recaudoDian(consultaDian(f => { f[6].Z = 2; }))).rejects.toThrow('seccional');
+	await expect(recaudoDian(consultaDian(f => { f.at(-1)!.D = 68; }))).rejects.toThrow('columna');
+	await expect(recaudoDian(consultaDian(f => { f.at(-1)!.Z = 70; }))).rejects.toThrow('no concilia');
+});
+
+test('KV acepta el total histórico y rechaza cruces alterados aunque la seccional cuadre', () => {
+	const { fecha, pesos } = respaldo.dian;
+	expect(validarDatos({ ...respaldo, dian: { fecha, pesos } }).dian.pesos).toBe(pesos);
+	const dian = structuredClone(respaldo.dian);
+	const fila = dian.detalle!.seccionales.find(s => s.porImpuesto[0] > 0)!;
+	fila.porImpuesto[0]--;
+	fila.porImpuesto[1]++;
+	expect(() => validarDatos({ ...respaldo, dian })).toThrow('columna');
 });
 
 test('DANE exige mes, columna anual y dos años de población', async () => {

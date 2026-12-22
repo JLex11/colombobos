@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import glosarioData from '../data/glosario.json';
-import { macroPara, respaldo } from './cifras';
+import cierres from '../data/macro.json';
+import { macroPara, respaldo, serie } from './cifras';
 const macroData = macroPara(respaldo);
 import {
 	parseContratoSecopSoda,
@@ -152,10 +153,13 @@ describe('snapshots reales del proyecto', () => {
 
 	test('macro.json cumple el esquema y las sumas de flujo cierran en 100%', () => {
 		const m = parseMacroSnapshot(macroData);
-		expect(m.deficitFiscal.valor).toBeCloseTo(-6.35440183, 7);
-		expect(m.deudaPublica.valor).toBeCloseTo(62.90735695, 7);
-		expect(m.ejecucionPGN.pagadoPct).toBeCloseTo(78.3,1);
-		expect(m.recaudoDIAN.valor).toBeCloseTo(261.819387627816,7);
+		expect(m.deficitFiscal.valor).toBe(cierres.deficitFiscal.valor);
+		expect(m.deficitFiscal.modoCasaBasePct).toBe(Math.abs(m.deficitFiscal.valor));
+		expect(m.deudaPublica.valor).toBe(serie.puntos.at(-1)!.deudaPctPib);
+		expect(m.deudaPublica.fechaCorte).toBe(serie.fechaCorte);
+		expect(m.deficitFiscal.fechaCorte).toBe(serie.fechaCorte);
+		expect(m.ejecucionPGN.pagadoPct).toBeCloseTo(100 * respaldo.pgn.pagos / respaldo.pgn.vigente, 7);
+		expect(m.recaudoDIAN.valor).toBeCloseTo(respaldo.dian.pesos / 1e12, 7);
 
 		const sumaSector = m.flujoGasto.porSector.reduce((acc, item) => acc + item.porcentaje, 0);
 		const sumaOrigen = m.flujoGasto.porOrigen.reduce((acc, item) => acc + item.porcentaje, 0);

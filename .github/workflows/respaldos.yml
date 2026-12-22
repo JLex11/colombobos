@@ -1,0 +1,53 @@
+name: Respaldos nacionales
+on:
+  schedule:
+    - cron: '47 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: datos-produccion
+  cancel-in-progress: false
+
+jobs:
+  respaldar:
+    if: github.repository == 'JLex11/colombobos' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Consultar y validar las fuentes nacionales
+        run: bun scripts/actualizar.ts
+        env:
+          SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
+      - name: Comprobar cambios
+        id: cambios
+        run: |
+          git add -- src/data/{pgn,dian,referencias,secop}.json
+          if git diff --cached --quiet; then
+            echo 'Los respaldos ya están al día.'
+          else
+            git diff --cached --stat
+            echo 'publicar=true' >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.cambios.outputs.publicar == 'true'
+        run: bun test
+      - name: Publicar los respaldos validados
+        if: steps.cambios.outputs.publicar == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Actualizar respaldos nacionales'
+          gh auth setup-git
+          git push origin HEAD:main

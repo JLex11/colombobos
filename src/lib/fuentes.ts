@@ -158,7 +158,7 @@ export function seleccionarUltimoMesPgn(filas: FilaPgnSoda[]): ResumenPgnMes | n
 	};
 }
 
-function construirHeadersSoda(appToken?: string): HeadersInit {
+export function construirHeadersSoda(appToken?: string): HeadersInit {
 	const headers: Record<string, string> = {
 		Accept: 'application/json',
 	};

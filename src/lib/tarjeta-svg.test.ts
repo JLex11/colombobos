@@ -2,8 +2,10 @@ import { SITE_ORIGIN, SITE_HOST } from '../consts';
 import { describe, expect, test } from 'bun:test';
 import { parseVerificaciones } from './schemas';
 import { calcularVerificacionCard } from './verificaciones';
-import { respaldo, verificacionesPara } from './cifras';
-import { formatFechaCorte } from './format';
+import { respaldo, serie, verificacionesPara } from './cifras';
+import { deficitFiscal, deudaPublica } from '../data/macro.json';
+import { noviembre2026 } from '../../tests/corteNacional';
+import { formatCOP, formatFechaCorte, formatPorcentaje, formatPP } from './format';
 const verificaciones=verificacionesPara(respaldo);
 import {
 	construirPayloadPersonalizado,
@@ -36,8 +38,9 @@ test('compara los dos años oficiales sin inferir una equivalencia doméstica', 
 	const dato = 'deuda-publica';
 	const resultado = construirPayloadTarjeta({dato, deuda: '2025', comparar: '2020', ingreso: 8000000});
 	expect(resultado.titulo).toContain('2025');
-	expect(resultado.cifraComparada).toContain('60,5%');
-	expect(resultado.brechaLabel).toContain('2,4 pp');
+	const deuda = (anio: number) => serie.puntos.find(p => p.anio === anio)!.deudaPctPib;
+	expect(resultado.cifraComparada).toBe(formatPorcentaje(deuda(2020)) + ' en 2020');
+	expect(resultado.brechaLabel).toBe(formatPP(deuda(2025) - deuda(2020)) + ' frente a 2020');
 	expect(resultado.modoCasaLabel).toBeUndefined();
 	for (const comparar of ['2026','1999','', '2010.5']) {
 		expect(construirPayloadTarjeta({dato, deuda: '2026', comparar})).toEqual(construirPayloadTarjeta({dato}));
@@ -46,8 +49,9 @@ test('compara los dos años oficiales sin inferir una equivalencia doméstica', 
 
 test('solo usa ingresos explícitos válidos en tarjetas', () => {
 	const dato = 'deficit-fiscal';
-	expect(construirPayloadTarjeta({dato, ingreso: '8000000'}).modoCasaLabel).toContain('$3.115.593');
-	expect(construirPayloadTarjeta({dato: 'inflacion-presupuesto'}).modoCasaLabel).toContain('−$130.701');
+	const gasto = Math.round(8000000 * (deficitFiscal.gastosPctPib / deficitFiscal.ingresosPctPib));
+	expect(construirPayloadTarjeta({dato, ingreso: '8000000'}).modoCasaLabel).toContain(formatCOP(gasto - 8000000));
+	expect(construirPayloadTarjeta({dato: 'inflacion-presupuesto', datos: noviembre2026}).modoCasaLabel).toContain('−$130.701');
 	expect(construirPayloadPersonalizado({nominal:'8,4%', real:'1,2%', ipc:'7.11'}).modoCasaLabel).toContain('$48.175');
 	expect(construirPayloadPersonalizado({nominal:'8,4%', real:'1,2%', ipc:'-100'}).modoCasaLabel).toContain('$48.000');
 	expect(construirPayloadTarjeta({dato, ingreso: 8000000, incluirCasa: false}).modoCasaLabel).toBeUndefined();
@@ -185,12 +189,12 @@ describe('TARJETAS_PRESET — cortes por indicador', () => {
 			'recaudo-dian',
 		]);
 
-		const byId = Object.fromEntries(TARJETAS_PRESET.map((p) => [p.id, p]));
+		const byId = Object.fromEntries(ids.map(dato => [dato, construirPayloadTarjeta({ dato, datos: noviembre2026 })]));
 		expect(byId['inflacion-presupuesto'].cifraPrincipal).toBe('+3,14%');
 		expect(byId['inflacion-presupuesto'].cifraComparada).toBe('−3,27%');
 		expect(byId['inflacion-presupuesto'].brechaLabel).toContain('−6,4 pp');
-		expect(byId['deficit-fiscal'].cifraPrincipal).toBe('−6,4% del PIB');
-		expect(byId['deuda-publica'].cifraPrincipal).toBe('62,9% del PIB');
+		expect(byId['deficit-fiscal'].cifraPrincipal).toBe(formatPorcentaje(deficitFiscal.valor) + ' del PIB');
+		expect(byId['deuda-publica'].cifraPrincipal).toBe(formatPorcentaje(deudaPublica.valor) + ' del PIB');
 		expect(byId['ejecucion-pgn'].cifraPrincipal).toBe('78,3% ya pagado');
 		expect(byId['recaudo-dian'].cifraPrincipal).toBe('$261,8 billones');
 	});

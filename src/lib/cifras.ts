@@ -1,4 +1,5 @@
 import dian from '../data/dian.json';
+import { validarDetalleDian, type RecaudoDian } from './dian';
 import base from '../data/macro.json';
 import pgnLocal from '../data/pgn.json';
 import ipc from '../data/referencias.json';
@@ -9,9 +10,17 @@ import { variacionRealPct } from './calculo';
 import { generarVerificacionesOficiales } from './noticias-ia';
 
 export const serie = parseSeriesHistoricas(historia);
-export const respaldo = { dian, pgn: pgnLocal, referencia: ipc, comparable: pgnLocal };
-export type Datos = typeof respaldo;
-export type Presupuesto = Datos['pgn'];
+export interface SectorPGN {
+	sector: string;
+	vigente: number;
+	compromisos: number;
+	obligaciones: number;
+	pagos: number;
+	anterior: number | null;
+}
+export type Presupuesto = Omit<typeof pgnLocal, 'detalleSectores'> & { detalleSectores?: SectorPGN[] };
+export type Datos = { dian: RecaudoDian; pgn: Presupuesto; referencia: typeof ipc; comparable: Presupuesto };
+export const respaldo: Datos = { dian, pgn: pgnLocal, referencia: ipc, comparable: pgnLocal };
 export const urlPGN = 'https://www.datos.gov.co/d/5phs-yqfw';
 export const sectores = [
 	['SERVICIO DE LA DEUDA PUBLICA NACIONAL','Servicio de la deuda'],
@@ -27,6 +36,35 @@ function fecha(v: string) {
 	return typeof v === "string" && /^20\d\d-\d\d-\d\d$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10) === v && v <= new Date().toISOString().slice(0,10);
 }
 
+function validarSectores(p: Presupuesto, filas: SectorPGN[]) {
+	const fallo = 'Detalle sectorial del PGN inconsistente';
+	if (!Array.isArray(filas)) throw Error(fallo);
+	const porSector = new Map<string, SectorPGN>();
+	for (const f of filas) {
+		const etapas = [f.vigente, f.compromisos, f.obligaciones, f.pagos];
+		if (typeof f.sector !== 'string' || !f.sector.trim() || porSector.has(f.sector)
+			|| etapas.some((n,i) => !Number.isSafeInteger(n) || n < 0 || (i > 0 && n > etapas[i-1]))
+			|| (f.anterior !== null && (!Number.isSafeInteger(f.anterior) || f.anterior < 0))) throw Error(fallo);
+		porSector.set(f.sector, f);
+	}
+	for (const campo of ['vigente','compromisos','obligaciones','pagos'] as const) {
+		if (filas.reduce((total,f) => total + f[campo], 0) !== p[campo]) throw Error(fallo);
+	}
+	const educacion = porSector.get('EDUCACION');
+	if (sectores.some(([s],i) => porSector.get(s)?.vigente !== p.sectores[i])
+		|| educacion?.pagos !== p.educacionPagos || educacion.compromisos !== p.educacionCompromisos
+		|| educacion.anterior !== p.educacionAnterior
+		|| filas.reduce((total,f) => total + (f.anterior ?? 0), 0) > p.anterior) throw Error(fallo);
+}
+
+export function ejecucionPorSector(p: Presupuesto) {
+	return (p.detalleSectores ?? []).map(f => ({
+		...f,
+		pagadoPct: f.vigente ? 100 * f.pagos / f.vigente : null,
+		variacionPct: f.anterior ? 100 * (f.vigente - f.anterior) / f.anterior : null,
+	})).sort((a,b) => b.vigente - a.vigente);
+}
+
 export function validarPGN(p: Presupuesto) {
 	const orden = [p.vigente,p.compromisos,p.obligaciones,p.pagos];
 	const montos = [...orden,p.inicial,p.anterior,p.propios,p.educacionAnterior,p.educacionPagos,p.educacionCompromisos,...p.sectores];
@@ -37,12 +75,14 @@ export function validarPGN(p: Presupuesto) {
 		|| p.educacionPagos > p.educacionCompromisos || p.educacionCompromisos > p.sectores[1]
 		|| p.educacionPagos > p.pagos || p.educacionCompromisos > p.compromisos)
 		throw Error('PGN incompleto o inconsistente');
+	if (p.detalleSectores !== undefined) validarSectores(p, p.detalleSectores);
 	return p;
 }
 
 export function validarDatos(d: Datos) {
 	if (!Number.isSafeInteger(d.dian.pesos) || d.dian.pesos <= 0 || !fecha(d.dian.fecha)
 		|| d.dian.fecha.slice(0,4)!==base.recaudoDIAN.fechaCorte.slice(0,4)) throw Error('Recaudo sin meta del mismo año');
+	if (d.dian.detalle !== undefined) validarDetalleDian(d.dian.detalle, d.dian.pesos);
 	const r = d.referencia;
 	if (validarPGN(d.comparable).fecha !== r.fecha || validarPGN(d.pgn).fecha < r.fecha
 		|| !Number.isFinite(r.ipc) || Math.abs(r.ipc) > 100 || r.ipc <= -100

@@ -3,6 +3,7 @@ import { urlDian, sectores, validarPGN, validarDatos, respaldo, type Datos } fro
 import { getKvJson, putKvJson, type KvStoreLike } from './kv';
 import { DATASET_PGN, SODA_BASE_URL, seleccionarUltimoMesPgn, type SodaFetchOpciones } from './fuentes';
 import { parseNumeroSoda } from './schemas';
+import { desglosarDian } from './dian';
 
 const clave = 'cifras:v2';
 export async function leerCifras(locals?: unknown) {
@@ -59,7 +60,7 @@ export async function consultarPGN({appToken,fetchFn=fetch}:SodaFetchOpciones={}
 			$where:"vigencia='VigenciaActual' AND "+filtro,$group:grupo,$limit:'1000',
 		});
 		const r=await fetchFn(SODA_BASE_URL+'/'+DATASET_PGN+'.json?'+params,{
-			headers:appToken?{'X-App-Token':appToken}:{},signal:AbortSignal.timeout(30000)
+			headers:appToken?{'X-App-Token':appToken}:{},signal:AbortSignal.timeout(60000)
 		});
 		if(!r.ok) throw Error('PGN HTTP '+r.status);
 		const data:Record<string,string>[] = await r.json();
@@ -77,19 +78,31 @@ export async function consultarPGN({appToken,fetchFn=fetch}:SodaFetchOpciones={}
 	const filas=await consulta('anio,sector,fuente',"nombremes='"+nombreMes+"' AND anio IN ('"+y+"','"+(y-1)+"')");
 	const actual=filas.filter(f=>Number(f.anio)===y);
 	const suma=(lista:typeof actual,k='vigente')=>lista.reduce((s,f)=>s+parseNumeroSoda(f[k]),0);
-	const sector=(s:string)=>actual.filter(f=>f.sector===s);
+	if (filas.some(f => typeof f.sector !== 'string' || !f.sector.trim())) throw Error('Sector PGN inválido');
 	for(const k of ['vigente','pagos','compromisos','obligaciones','inicial']){
 		if(suma(actual,k)!==parseNumeroSoda(t[k])) throw Error('No concilian los totales de '+k);
 	}
 	const anterior=parseNumeroSoda(buscar(y-1)?.vigente);
-	if(actual.some(f=>!['Nación','Propios'].includes(f.fuente)) || suma(filas.filter(f=>Number(f.anio)===y-1))!==anterior)
+	const previas = filas.filter(f => Number(f.anio) === y-1);
+	if(actual.some(f=>!['Nación','Propios'].includes(f.fuente)) || suma(previas)!==anterior)
 		throw Error('Cobertura de PGN incompatible');
+	const detalleSectores = [...new Set(actual.map(f => f.sector))].sort().map(sector => {
+		const grupo = actual.filter(f => f.sector === sector);
+		const previo = previas.filter(f => f.sector === sector);
+		return {
+			sector, vigente: suma(grupo), compromisos: suma(grupo,'compromisos'),
+			obligaciones: suma(grupo,'obligaciones'), pagos: suma(grupo,'pagos'),
+			anterior: previo.length ? suma(previo) : null,
+		};
+	});
+	const educacion = detalleSectores.find(f => f.sector === 'EDUCACION');
+	if (!educacion?.anterior) throw Error('Educación sin base comparable');
 	return validarPGN({
 		fecha,anterior,inicial:parseNumeroSoda(t.inicial),vigente:parseNumeroSoda(t.vigente),
 		compromisos:parseNumeroSoda(t.compromisos),pagos:parseNumeroSoda(t.pagos),obligaciones:parseNumeroSoda(t.obligaciones),
-		propios:suma(actual.filter(f=>f.fuente==='Propios')),sectores:sectores.map(([s])=>suma(sector(s))),
-		educacionAnterior:suma(filas.filter(f=>Number(f.anio)===y-1 && f.sector==='EDUCACION')),
-		educacionPagos:suma(sector('EDUCACION'),'pagos'),educacionCompromisos:suma(sector('EDUCACION'),'compromisos')
+		propios:suma(actual.filter(f=>f.fuente==='Propios')), detalleSectores,
+		sectores:sectores.map(([s]) => detalleSectores.find(f => f.sector === s)?.vigente ?? 0),
+		educacionAnterior:educacion.anterior, educacionPagos:educacion.pagos, educacionCompromisos:educacion.compromisos
 	});
 }
 
@@ -105,10 +118,8 @@ export async function recaudoDian(solicitar:typeof fetch){
 	const inicio=filas.findIndex(f=>f.A===year+'(p)' || f.A===String(year));
 	const fin=filas.findIndex(f=>f.B==='TOTAL AÑO '+year);
 	if(!mes || inicio<0 || fin-inicio<35) throw Error('DIAN sin cobertura completa');
-	const suma=filas.slice(inicio,fin).reduce((s,f)=>s+parseNumeroSoda(f.Z),0);
-	const total=parseNumeroSoda(filas[fin].Z);
-	if(Math.abs(total-suma)>0.00001) throw Error('El total DIAN no concilia con las seccionales');
-	return {fecha:new Date(Date.UTC(year,mes,0)).toISOString().slice(0,10),pesos:Math.round(total*1e6)};
+	return {fecha:new Date(Date.UTC(year,mes,0)).toISOString().slice(0,10),
+		...desglosarDian(filas[5], filas.slice(inicio,fin), filas[fin])};
 }
 
 export async function sincronizar(kv:KvStoreLike,opciones:SodaFetchOpciones,errores:string[]){

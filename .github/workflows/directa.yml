@@ -1,0 +1,46 @@
+name: Contratación directa por entidad
+on:
+  schedule:
+    - cron: '17 9 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: datos-produccion
+  cancel-in-progress: false
+
+jobs:
+  secop:
+    if: github.repository == 'JLex11/colombobos' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Conciliar contratos por entidad y modalidad
+        run: bun scripts/directa.ts
+        env:
+          SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
+      - run: bun test
+      - name: Publicar solo si cambió el corte
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -- src/data/directa.json
+          if git diff --cached --quiet; then
+            echo 'Sin cambios en SECOP II.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Actualizar contratación directa por entidad'
+          gh auth setup-git
+          git push origin HEAD:main
