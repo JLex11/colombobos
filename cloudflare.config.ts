@@ -1,4 +1,4 @@
-import { bindings, defineConfig, triggers } from 'cf/config';
+import { bindings, defineConfig } from 'cf/config';
 import * as entrypoint from './src/worker.ts' with { type: 'cf-worker' };
 
 export default defineConfig({
@@ -12,7 +12,7 @@ export default defineConfig({
 			DATA_KV: bindings.kv(),
 			AI: bindings.ai(),
 		},
-		triggers: [triggers.scheduled({ schedule: '0 */6 * * *' })],
+		triggers: [],
 		observability: {
 			enabled: true,
 		},

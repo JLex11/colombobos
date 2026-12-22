@@ -1,12 +1,12 @@
 # Directorio territorial de 2025
 
-## Actualización programada en Cloudflare
+## Actualización programada en GitHub Actions
 
-El Worker usa el disparador existente de seis horas y el binding `DATA_KV`. Al primer disparo sin un corte válido o después de 23 horas desde la última consulta exitosa, descarga DIVIPOLA, las proyecciones municipales, OEC, SECOP II y los proyectos regionalizados. El token opcional `SOCRATA_APP_TOKEN` se envía solo a datos.gov.co. La sincronización municipal se ejecuta independientemente de la actualización del PGN.
+La tarea municipal de [datos.yml](../.github/workflows/datos.yml) consulta el corte de KV cada seis horas. Al primer disparo sin un corte válido o después de 23 horas desde la última consulta exitosa, descarga DIVIPOLA, las proyecciones municipales, OEC, SECOP II y los proyectos regionalizados. El token opcional `SOCRATA_APP_TOKEN` se envía solo a datos.gov.co. La sincronización municipal se ejecuta independientemente de la actualización del PGN.
 
-El proceso contrasta los proyectos paginados con los totales municipales del DNP y valida la cobertura del directorio, la serie histórica y SECOP II. Publica el lote completo en `territorios:2025:v1` con una sola escritura sin vencimiento. Si falla, queda la versión anterior y se reintenta en el siguiente disparo. El registro de errores lleva el prefijo `[colombobos:municipios]`. La propagación entre ubicaciones de KV es eventual.
+El proceso contrasta los proyectos paginados con los totales municipales del DNP y valida la cobertura del directorio, la serie histórica y SECOP II. Publica el lote completo en `territorios:2025:v1` con una sola escritura sin vencimiento. Si falla, queda la versión anterior y se reintenta en el siguiente disparo. El registro de errores se consulta en Actions. La propagación entre ubicaciones de KV es eventual.
 
-El mapa, las fichas, el comparador y la API municipal leen el lote desde el servidor. Si KV no está disponible o el lote es inválido, usan la copia local. La última consulta indica cuándo se descargó la información y no cambia el año de referencia. La entrada en producción requiere publicar el Worker con el disparador y KV configurados. Comprueba después del primer ciclo que `/api/municipio/05001` devuelve `X-Colombobos-Source: kv`.
+El mapa, las fichas, el comparador y la API municipal leen el lote desde el servidor. Si KV no está disponible o el lote es inválido, usan la copia local. La última consulta indica cuándo se descargó la información y no cambia el año de referencia. La entrada en producción requiere publicar el Worker con KV y el flujo de Actions configurados. Comprueba después del primer ciclo que `/api/municipio/05001` devuelve `X-Colombobos-Source: kv`.
 
 ## Respaldo local y cambios de vigencia
 

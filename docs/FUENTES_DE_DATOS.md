@@ -20,7 +20,7 @@ Este proyecto se sostiene en **neutralidad auditable**: cada cifra publicada deb
 
 Para evitar que el sitio se quede desactualizado o mezcle opinión con datos:
 
-1. **Datos oficiales**. El Worker actualiza KV en segundo plano. Las páginas dinámicas y los endpoints usan el mismo corte validado. El repositorio incluye una copia de respaldo.
+1. **Datos oficiales**. GitHub Actions valida los datos y los envía al Worker para guardarlos en KV. Las páginas dinámicas y los endpoints usan el mismo corte validado. El repositorio incluye una copia de respaldo.
 2. **Revisión editorial**. fichas estructuradas de reformas grandes en trámite, explicaciones de 1 línea *"¿En qué te afecta?"*, límites de la analogía del hogar y argumentos simétricos `Lo que defienden` / `Lo que critican`.
 
 ## Esquemas verificados en vivo (`datos.gov.co` — SODA2)
@@ -81,7 +81,11 @@ export interface DatoFiscal<T = number> {
 
 ## Actualización y recuperación
 
-El Worker de `src/worker.ts` usa el binding `DATA_KV` y el cron `0 */6 * * *` de `cloudflare.config.ts`. Hay que desplegar el Worker con ambos recursos para activar la programación. El token `SOCRATA_APP_TOKEN` es opcional. Las advertencias se registran en `[colombobos:cron]`.
+El flujo [datos.yml](../.github/workflows/datos.yml) se ejecuta cada seis horas (00:23, 06:23, 12:23 y 18:23 UTC) y permite ejecución manual en main. Las tareas nacional y municipal son independientes. El Worker conserva el binding `DATA_KV`, sin disparadores programados. El único secreto opcional de Actions es `SOCRATA_APP_TOKEN`.
+
+La ruta `/api/sincronizar?clave=…` acepta GET y PUT autenticados mediante [OIDC de GitHub](https://docs.github.com/en/actions/reference/security/oidc). El Worker verifica emisor, audiencia, firma, vigencia, repositorio, rama, archivo de flujo y evento. Solo admite las nueve claves de datos. Si cambia el dominio del Worker o la ubicación del repositorio, revisar `scripts/sincronizar.ts` y `src/lib/publicacion.ts`. Nunca enviar credenciales en la URL.
+
+Para probar sin publicar, ejecutar `bun scripts/sincronizar.ts nacional` o `bun scripts/sincronizar.ts municipios`. La ejecución real usa `--publicar` desde Actions. Desplegar primero el Worker y después ejecutar el flujo. Revisar los registros de cada tarea y la cabecera `X-Colombobos-Source` de las API tras la propagación. Los fallos parciales se señalan en rojo aunque las fuentes sanas hayan actualizado sus claves. El flujo programa hasta 33 escrituras habituales por día, más ejecuciones manuales y reintentos.
 
 - `cifras:v2` contiene PGN, PGN comparable, referencias DANE y recaudo DIAN. Los montos se almacenan en pesos. Se comprueban las sumas por sector y origen y el orden de las etapas. Si falta el IPC, se mantiene la última comparación válida. Cada indicador conserva su fecha.
 - [DANE](https://www.dane.gov.co/index.php/estadisticas-por-tema/precios-y-costos/indice-de-precios-al-consumidor-ipc) aporta el IPC anual del mismo mes y las proyecciones nacionales de los dos años. El ajuste por habitante se realiza antes de descontar inflación.

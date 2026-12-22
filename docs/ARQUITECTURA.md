@@ -1,12 +1,12 @@
 # Arquitectura — Colombobos
 
-Este documento define el mapa de rutas reales, la estrategia de renderizado (prerender vs. SSR en Cloudflare Workers), los endpoints ligeros respaldados por **Cloudflare KV + Cron Trigger**, las islas interactivas Svelte 5 y la organización del código en `src/`.
+Este documento define el mapa de rutas reales, la estrategia de renderizado (prerender vs. SSR en Cloudflare Workers), los endpoints ligeros respaldados por **Cloudflare KV + GitHub Actions**, las islas interactivas Svelte 5 y la organización del código en `src/`.
 
 ## Flujo de extremo a extremo
 
 ```mermaid
 sequenceDiagram
-    participant Cron as Cron Trigger (Cloudflare)
+    participant Cron as GitHub Actions
     participant Gov as APIs Oficiales (datos.gov.co / BanRep / DANE / DNP)
     participant KV as Cloudflare KV (caché normalizada)
     participant Data as Snapshots + MDX (src/data + src/content)
@@ -15,7 +15,9 @@ sequenceDiagram
     participant User as Ciudadano (Desktop / Móvil / WhatsApp)
 
     Cron->>Gov: Consulta periódica y normalización (fechaCorte, fuente, fórmula)
-    Gov-->>KV: Persiste payload validado (sin golpear APIs en cada visita)
+    Gov-->>Cron: Datos oficiales
+    Cron->>Astro: PUT /api/sincronizar?clave=… (OIDC y JSON validado)
+    Astro->>KV: Escritura sin vencimiento
     User->>Astro: GET /, /sin-cuento, /reformas/[slug]
     Astro->>Data: Lee Content Collections (MDX) y snapshots versionados
     Astro-->>User: HTML semántico completo (0 KB JS base + Tailwind v4)
@@ -41,13 +43,13 @@ No existe routing condicional en cliente ni vistas tipo SPA. Cada sección del p
 | `/tarjeta` | **Arma tu tarjeta para WhatsApp** — Estudio de previsualización (1:1, 9:16, 16:9, Claro/Oscuro) y descarga | `prerender = false` | Lee el último corte validado desde KV con respaldo local. |
 | `/api/tarjeta.png` | Endpoint generador de imagen PNG verificable con `astro-og-canvas` + `sharp` | `prerender = false` (SSR) | Permite compartir imágenes con fuente oficial y fecha de corte no recortables. |
 | `/tu-ciudad` | **¿Y en mi municipio qué?** — Buscador por departamento/municipio y accesos a capitales principales | `prerender = false` | Lee el último corte validado desde KV con respaldo local. |
-| `/tu-ciudad/[municipio]` | Ficha territorial: cuentas locales (`TerriData/CIFFIT`), obras (`MapaInversiones`) y contratos (`SECOP II`) | `prerender = false` (SSR + KV) | 1.100+ municipios en Colombia y contratos refrescados periódicamente vía Cron Trigger + KV. |
+| `/tu-ciudad/[municipio]` | Ficha territorial: cuentas locales (`TerriData/CIFFIT`), obras (`MapaInversiones`) y contratos (`SECOP II`) | `prerender = false` (SSR + KV) | 1.100+ municipios en Colombia y contratos refrescados periódicamente vía GitHub Actions + KV. |
 | `/api/macro` | Endpoint JSON ligero de indicadores macro unificados | `prerender = false` (SSR + KV) | Sirve snapshots refrescados por Cron sin golpear APIs oficiales por usuario. |
 | `/api/municipio/[codigo]` | Endpoint JSON ligero de cuentas locales y obras del municipio | `prerender = false` (SSR + KV) | Consulta KV (y refresca bajo demanda solo si expira o falta). |
 | `/api/secop` | Endpoint JSON ligero de contratos recientes filtrables (`?municipio=&categoria=`) | `prerender = false` (SSR + KV) | Evita exponer llamadas directas lentas a `datos.gov.co` desde el navegador. |
 | `/metodologia` | Metodología abierta, fórmulas, límites de analogías y catálogo de fuentes | `prerender = false` | Lee el último corte validado desde KV con respaldo local. |
 
-> **Nota de configuración Astro + Cloudflare:** `astro.config.mjs` usa `@astrojs/cloudflare`. En rutas estáticas declara explícitamente `export const prerender = true;` y en rutas dinámicas/API `export const prerender = false;`. La programación y el binding de KV están en `cloudflare.config.ts`. Consulta [el proceso de actualización](FUENTES_DE_DATOS.md#actualización-y-recuperación).
+> **Nota de configuración Astro + Cloudflare:** `astro.config.mjs` usa `@astrojs/cloudflare`. En rutas estáticas declara explícitamente `export const prerender = true;` y en rutas dinámicas/API `export const prerender = false;`. La programación está en `.github/workflows/datos.yml` y el binding de KV en `cloudflare.config.ts`. Consulta [el proceso de actualización](FUENTES_DE_DATOS.md#actualización-y-recuperación).
 
 ## Estrategia de islas Svelte 5 (`src/components/islands/`)
 
@@ -127,4 +129,4 @@ src/
 1. **Hito 1 — Fundación + Portada (`/`):** limpiar starter (`Atkinson`, blog de ejemplo y placeholders), configurar **`Inter` + `Geist`** y tokens Tailwind v4, `BaseLayout` (Header desktop + Bottom Nav móvil), componente `Glosario`, tests base (`bun test`) y portada **Tu bolsillo** con `ModoCasaToggle.svelte`.
 2. **Hito 2 — Core viral (`/sin-cuento`, `/tarjeta`, `/api/tarjeta.png`):** comprobador de cifras, gráfica histórica multi-gobierno y generador PNG con `astro-og-canvas`.
 3. **Hito 3 — Capa editorial (`/reformas`, `/reformas/[slug]`):** Content Collection en MDX, slider de ingreso y acordeones nativos `<details>`.
-4. **Hito 4 — Endpoints API + KV + Cron + Territorial (`/tu-ciudad`):** endpoints ligeros en `src/pages/api/`, binding **Cloudflare KV**, **Cron Trigger** de refresco periódico y conexión real a `datos.gov.co` (PGN y SECOP II).
+4. **Hito 4 — Endpoints API + KV + Cron + Territorial (`/tu-ciudad`):** endpoints ligeros en `src/pages/api/`, binding **Cloudflare KV**, **GitHub Actions** de refresco periódico y conexión real a `datos.gov.co` (PGN y SECOP II).

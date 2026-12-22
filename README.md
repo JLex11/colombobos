@@ -8,7 +8,7 @@ Medio digital de periodismo de datos fiscales enfocado en el ciudadano de a pie 
 - **Tipografía:** `Inter` + `Geist` con `tabular-nums`
 - **Interactividad:** [Svelte 5](https://svelte.dev) en islas pequeñas y quirúrgicas (`client:visible` / `client:idle`)
 - **Estilos:** [Tailwind CSS v4](https://tailwindcss.com)
-- **Datos y APIs:** snapshots versionados en `src/data/` + endpoints ligeros en `src/pages/api/` con **Cloudflare KV** y **Cron Trigger**
+- **Datos y APIs:** snapshots versionados en `src/data/` + endpoints ligeros en `src/pages/api/` con **Cloudflare KV** y **GitHub Actions**
 - **Contenido editorial:** MDX (`@astrojs/mdx`) + Content Collections
 - **Iconos y tarjetas PNG:** `astro-iconify`, `astro-og-canvas` y `sharp`
 - **Runtime y tests:** [Bun](https://bun.sh) (`bun test`)
@@ -18,6 +18,8 @@ Medio digital de periodismo de datos fiscales enfocado en el ciudadano de a pie 
 ```bash
 bun install                 # Instalar dependencias
 bun run dev                 # Levantar servidor local
+bun scripts/sincronizar.ts nacional    # Probar la actualización nacional sin escribir en KV
+bun scripts/sincronizar.ts municipios  # Validar el corte territorial en memoria
 bun scripts/actualizar.ts   # Regenerar respaldos desde las fuentes oficiales
 bun test                    # Ejecutar tests unitarios (cálculos, formato y esquemas)
 bun run build               # Compilar producción (Cloudflare Workers)
@@ -37,4 +39,4 @@ bun run generate-types      # Generar tipos de Cloudflare Workers
 1. **Hito 1 — Fundación + Portada (`/`):** limpiar starter, configurar `Inter` + `Geist`, tokens Tailwind v4, `BaseLayout`, `Glosario`, tests base (`bun test`) y **Tu bolsillo**.
 2. **Hito 2 — Core viral:** `/sin-cuento`, `/tarjeta` y `/api/tarjeta.png`.
 3. **Hito 3 — Capa editorial:** `/reformas` y `/reformas/[slug]` en MDX.
-4. **Hito 4 — Endpoints API + KV + Cron + Territorial:** `/api/*`, Cloudflare KV, Cron Trigger y `/tu-ciudad/[municipio]` conectado a `datos.gov.co`.
+4. **Hito 4 — Endpoints API + KV + Cron + Territorial:** `/api/*`, Cloudflare KV, GitHub Actions y `/tu-ciudad/[municipio]` conectado a `datos.gov.co`.
