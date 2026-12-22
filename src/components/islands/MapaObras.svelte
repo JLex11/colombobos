@@ -156,9 +156,9 @@
 		<!-- Lista interactiva de obras -->
 		<div class="space-y-5 lg:col-span-6 {vista !== 'lista' ? 'max-lg:hidden' : ''}">
 			{#each obras as obra (obra.id)}
-				{@const activa = obraActiva?.id === obra.id}
-				{@const meta = colorEstado(obra.estado)}
-				{@const brecha = obra.avanceFinancieroPct - obra.avanceFisicoPct}
+				{const activa = $derived(obraActiva?.id === obra.id)}
+				{const meta = $derived(colorEstado(obra.estado))}
+				{const brecha = $derived(obra.avanceFinancieroPct - obra.avanceFisicoPct)}
 				<button
 					type="button"
 					onclick={() => (seleccionadaId = obra.id)}
@@ -259,7 +259,7 @@
 					y se ha construido el
 					<button class="vinculo" aria-pressed={enfasis === 'fisico'} onclick={() => enfasis = enfasis === 'fisico' ? '' : 'fisico'}>{formatPorcentaje(obraActiva.avanceFisicoPct)}</button>.
 					{#if brechaPp}
-						La diferencia es de <button class="vinculo" class:alerta={brechaPp >= 15} aria-pressed={enfasis === 'brecha'} onclick={() => enfasis = enfasis === 'brecha' ? '' : 'brecha'}>{Math.abs(brechaPp).toLocaleString('es-CO')} puntos porcentuales</button>.
+						La diferencia es de <button class={['vinculo', { alerta: brechaPp >= 15 }]} aria-pressed={enfasis === 'brecha'} onclick={() => enfasis = enfasis === 'brecha' ? '' : 'brecha'}>{Math.abs(brechaPp).toLocaleString('es-CO')} puntos porcentuales</button>.
 					{:else}Ambos porcentajes coinciden.{/if}
 				</p>
 			{/if}
@@ -468,10 +468,10 @@
 
 						<!-- Puntos interactivos -->
 						{#each obrasOrdenadasPlot as obra (obra.id)}
-							{@const cx = sx(obra.avanceFisicoPct)}
-							{@const cy = sy(obra.avanceFinancieroPct)}
-							{@const meta = colorEstado(obra.estado)}
-							{@const activa = obraActiva?.id === obra.id}
+							{const cx = $derived(sx(obra.avanceFisicoPct))}
+							{const cy = $derived(sy(obra.avanceFinancieroPct))}
+							{const meta = $derived(colorEstado(obra.estado))}
+							{const activa = $derived(obraActiva?.id === obra.id)}
 							<g
 								role="button"
 								tabindex="0"
@@ -539,10 +539,10 @@
 
 						<!-- Marcadores interactivos -->
 						{#each obras as obra (obra.id)}
-							{@const cx = mapX(obra.x)}
-							{@const cy = mapY(obra.y)}
-							{@const meta = colorEstado(obra.estado)}
-							{@const activa = obraActiva?.id === obra.id}
+							{const cx = $derived(mapX(obra.x))}
+							{const cy = $derived(mapY(obra.y))}
+							{const meta = $derived(colorEstado(obra.estado))}
+							{const activa = $derived(obraActiva?.id === obra.id)}
 							<g
 								role="button"
 								tabindex="0"
@@ -584,7 +584,7 @@
 			{/if}
 
 			{#if obraActiva}
-				{@const meta = colorEstado(obraActiva.estado)}
+				{const meta = $derived(colorEstado(obraActiva.estado))}
 				<article id="obra-activa" tabindex="-1"
 					class="space-y-4"
 					aria-live="polite"

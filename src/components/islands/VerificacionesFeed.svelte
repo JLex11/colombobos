@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { formatFechaCorte, formatPorcentaje } from '../../lib/format';
 	import type { TemaVerificacion, TipoCalculoVerificacion } from '../../lib/schemas';
 	import type { LenteSugerida, VerificacionCalculada } from '../../lib/verificaciones';
@@ -29,7 +30,7 @@
 
 	let temaActivo = $state<FiltroTema>('todos');
 	let todas = $state(false);
-	let items = $state<VerificacionCalculada[]>(verificaciones);
+	let items = $state<VerificacionCalculada[]>(untrack(() => verificaciones));
 	let origenDatos = $state<'snapshot' | 'kv'>('snapshot');
 
 	$effect(() => {
@@ -121,9 +122,9 @@
 		class="segments items-center"
 	>
 		{#each filtros as filtro (filtro.id)}
-			{@const cantidad = conteoPorTema[filtro.id]}
+			{const cantidad = $derived(conteoPorTema[filtro.id])}
 			{#if filtro.id === 'todos' || cantidad > 0}
-				{@const activo = temaActivo === filtro.id}
+				{const activo = $derived(temaActivo === filtro.id)}
 				<button
 					type="button"
 					onclick={() => { temaActivo = filtro.id; todas = false; }}
@@ -234,9 +235,9 @@
 						</div>
 					{:else if card.tipoCalculo === 'ejecucion'}
 						<!-- Variante 2: Papel vs. Caja / Meta (barra de progreso con hitos) -->
-						{@const pagado = Math.min(100, Math.max(0, card.pagadoPct ?? 0))}
-						{@const comprometido = Math.min(100, Math.max(pagado, card.comprometidoPct ?? pagado))}
-						{@const mostrarMarcaContratado = comprometido < 100 && comprometido > pagado}
+						{const pagado = $derived(Math.min(100, Math.max(0, card.pagadoPct ?? 0)))}
+						{const comprometido = $derived(Math.min(100, Math.max(pagado, card.comprometidoPct ?? pagado)))}
+						{const mostrarMarcaContratado = $derived(comprometido < 100 && comprometido > pagado)}
 						<div class="space-y-3">
 							<div class="flex flex-wrap items-baseline justify-between gap-2">
 								<p class="num text-lg font-bold tracking-tight text-ink">
@@ -281,16 +282,16 @@
 						</div>
 					{:else}
 						<!-- Variante 3: En perspectiva (escala horizontal de 3 puntos) -->
-						{@const antes = card.pibAntesPct ?? 0}
-						{@const antesAnio = card.pibAntesAnio ?? 2022}
-						{@const actual = card.pibActualPct ?? 0}
-						{@const pico = card.pibPicoPct ?? Math.max(antes, actual)}
-						{@const picoAnio = card.pibPicoAnio ?? Number(card.fechaCorte.slice(0,4))}
-						{@const minEscala = Math.min(antes, actual, pico) - 1.2}
-						{@const maxEscala = Math.max(antes, actual, pico) + 1.2}
-						{@const posAntes = posicionEscalaPib(antes, minEscala, maxEscala)}
-						{@const posActual = posicionEscalaPib(actual, minEscala, maxEscala)}
-						{@const posPico = posicionEscalaPib(pico, minEscala, maxEscala)}
+						{const antes = $derived(card.pibAntesPct ?? 0)}
+						{const antesAnio = $derived(card.pibAntesAnio ?? 2022)}
+						{const actual = $derived(card.pibActualPct ?? 0)}
+						{const pico = $derived(card.pibPicoPct ?? Math.max(antes, actual))}
+						{const picoAnio = $derived(card.pibPicoAnio ?? Number(card.fechaCorte.slice(0,4)))}
+						{const minEscala = $derived(Math.min(antes, actual, pico) - 1.2)}
+						{const maxEscala = $derived(Math.max(antes, actual, pico) + 1.2)}
+						{const posAntes = $derived(posicionEscalaPib(antes, minEscala, maxEscala))}
+						{const posActual = $derived(posicionEscalaPib(actual, minEscala, maxEscala))}
+						{const posPico = $derived(posicionEscalaPib(pico, minEscala, maxEscala))}
 						<div class="space-y-3">
 							<div class="flex flex-wrap items-baseline justify-between gap-2">
 								<p class="num text-lg font-bold tracking-tight text-ink">

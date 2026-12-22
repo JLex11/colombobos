@@ -204,8 +204,8 @@
 						aria-label={etiquetaResumenWaffle}
 					>
 						{#each cuadrosWaffle as cuadro (cuadro.index)}
-							{@const activo = destacadoId === null || destacadoId === cuadro.itemId}
-							{@const resaltado = destacadoId === cuadro.itemId}
+							{const activo = $derived(destacadoId === null || destacadoId === cuadro.itemId)}
+							{const resaltado = $derived(destacadoId === cuadro.itemId)}
 							<rect
 								x={cuadro.col * (CELL + GAP)}
 								y={cuadro.row * (CELL + GAP)}
@@ -258,8 +258,8 @@
 
 				<ul class="grid gap-x-4 @min-[23rem]:grid-cols-2" aria-label="Leyenda del billete de $100.000">
 					{#each items as item (item.id)}
-						{@const seleccionado = destacadoId === item.id}
-						{@const atenuado = destacadoId !== null && destacadoId !== item.id}
+						{const seleccionado = $derived(destacadoId === item.id)}
+						{const atenuado = $derived(destacadoId !== null && destacadoId !== item.id)}
 						<li>
 							<button
 								type="button"

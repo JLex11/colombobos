@@ -6,8 +6,8 @@
 </script>
 
 <div class="barra relative flex h-11 items-center">
-	<div class="relative h-3 w-full rounded-sm" class:bg-night={dividida} class:bg-border={!dividida}>
-		<span class="absolute inset-y-0 rounded-sm" class:bg-alert={valor < 0} class:bg-accent={valor >= 0}
+	<div class={['relative h-3 w-full rounded-sm', { 'bg-night': dividida, 'bg-border': !dividida }]}>
+		<span class={['absolute inset-y-0 rounded-sm', { 'bg-alert': valor < 0, 'bg-accent': valor >= 0 }]}
 			style:left={posicion(Math.min(0, valor)) + '%'} style:width={Math.abs(posicion(valor) - posicion(0)) + '%'}></span>
 		{#if inicio < 0}<span class="absolute -inset-y-1 border-l border-ink" style:left={posicion(0) + '%'}></span>{/if}
 		<span class="punto" style:left={posicion(valor) + '%'}></span>

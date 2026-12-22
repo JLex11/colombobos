@@ -118,7 +118,7 @@
 		<h2 class="section-title">Deuda bruta del Gobierno Nacional Central</h2>
 		<p class="hidden text-sm font-semibold sm:block"><span class={indice === ultimo ? 'hallazgo' : 'text-accent'}>{indice === ultimo ? 'Cierre preliminar ' : 'Año '}{actual.anio}</span></p>
 		<label class="col-start-2 row-start-2 justify-self-end text-right text-sm text-ink-muted sm:hidden">
-			<span class:hallazgo={indice === ultimo}>{indice === ultimo ? 'Preliminar' : 'Año'}</span>
+			<span class={{ hallazgo: indice === ultimo }}>{indice === ultimo ? 'Preliminar' : 'Año'}</span>
 			<select aria-label="Año de la deuda" class="editable block text-base"
 				value={indice} onchange={(e) => seleccionar(Number(e.currentTarget.value), false)}>
 				{#each puntos as punto, i}
@@ -142,7 +142,7 @@
 			{#if base && base.anio !== actual.anio}
 				{#if diferencia}
 					{Math.abs(diferencia) === 1 ? 'Es' : 'Son'}
-					<button class="vinculo" class:alerta={diferencia > 0} aria-pressed={comparar} onclick={alternarComparacion}>
+					<button class={['vinculo', { alerta: diferencia > 0 }]} aria-pressed={comparar} onclick={alternarComparacion}>
 						{Math.abs(diferencia) === 1 ? '1 punto porcentual' : Math.abs(diferencia).toFixed(1).replace('.', ',') + ' puntos porcentuales'}
 						{diferencia > 0 ? 'más' : 'menos'}</button>
 					<span class="whitespace-nowrap">que en <button class="vinculo" aria-pressed={comparar} onclick={alternarComparacion}>{base.anio}</button></span>{comparar ? ' (' + formatPorcentaje(base.deudaPctPib) + ')' : ''}.
@@ -175,7 +175,7 @@
 					onclick={e => { if (e.detail === 0) seleccionar(i); }}
 					onkeydown={(e) => mover(e, i)}
 				>
-					<span class="column" class:peak={punto === pico} class:referencia={referencia === i} class:proyectada={i === ultimo}
+					<span class={['column', { peak: punto === pico, referencia: referencia === i, proyectada: i === ultimo }]}
 						style:--demora={i * 9 + 'ms'} style:height={punto.deudaPctPib / pico.deudaPctPib * 78 + '%'}>
 						{#if punto.hito && i !== ultimo}<span class="marca" aria-hidden="true"></span>{/if}
 						{#if i === indice || (Math.abs(indice - i) > 1 && (comparar ? i === referencia : i === 0 || punto === pico))}
@@ -188,8 +188,7 @@
 				</button>
 			{/each}
 			{#each periodosPresidenciales as periodo, i}
-				<span aria-hidden="true" class="periodo" class:alterno={i % 2 === 1}
-					class:activo={actual.anio >= periodo.inicio && actual.anio < periodo.fin}
+				<span aria-hidden="true" class={['periodo', { alterno: i % 2 === 1, activo: actual.anio >= periodo.inicio && actual.anio < periodo.fin }]}
 					style:left={(periodo.inicio - puntos[0].anio) * 100 / puntos.length + '%'}
 					style:width={(periodo.fin - periodo.inicio) * 100 / puntos.length + '%'}>
 					{periodo.etiqueta}
@@ -208,7 +207,7 @@
 				<div class="opciones items-center justify-between text-sm" role="group" aria-label="Elige el año que quieres mover">
 					<button aria-pressed={editarBase} onclick={() => editarBase = true}>Base {base.anio}</button>
 					<button aria-pressed={!editarBase} onclick={() => editarBase = false}>Año {actual.anio}</button>
-					<strong class="num" class:alerta={diferencia > 0}>{formatPP(diferencia)}</strong>
+					<strong class={['num', { alerta: diferencia > 0 }]}>{formatPP(diferencia)}</strong>
 				</div>
 				<p class="mb-2 text-sm text-ink-muted">Toca una barra o arrastra un extremo.</p>
 			</div>
@@ -216,7 +215,7 @@
 		<div class="hitos flex flex-wrap items-center gap-x-4 text-sm text-ink-muted">
 			{#each puntos as punto, i}
 				{#if punto.hito && i !== ultimo}
-					<button class="min-h-11 hover:text-accent aria-pressed:text-accent" class:trazo={indice === i} aria-pressed={indice === i}
+					<button class={['min-h-11 hover:text-accent aria-pressed:text-accent', { trazo: indice === i }]} aria-pressed={indice === i}
 						aria-label={punto.anio + ' · ' + punto.hito}
 						onclick={() => seleccionar(i)}>{punto.anio} · {etiquetaHito(punto.hito)}</button>
 				{/if}
@@ -230,17 +229,17 @@
 </div>
 <div class="mt-3 flex flex-wrap items-center gap-x-5 text-sm font-semibold text-accent">
 	<button class="grid min-h-11 items-center text-left" aria-pressed={comparar} onclick={alternarComparacion}>
-		<span class="vinculo col-start-1 row-start-1 w-fit" class:invisible={comparar}>Comparar años</span>
-		<span class="vinculo col-start-1 row-start-1 w-fit" class:invisible={!comparar}>Salir de comparación</span>
+		<span class={['vinculo col-start-1 row-start-1 w-fit', { invisible: comparar }]}>Comparar años</span>
+		<span class={['vinculo col-start-1 row-start-1 w-fit', { invisible: !comparar }]}>Salir de comparación</span>
 	</button>
 	{#if !grande}
 		<button class="min-h-11 hover:underline" onclick={() => { ampliada = true; dialogo.showModal(); }}>Ampliar ↗</button>
 	{/if}
 	<button class="grid min-h-11 items-center text-left hover:underline" onclick={compartir} aria-live="polite">
-		<span class="col-start-1 row-start-1" class:invisible={copiado}>Copiar enlace</span>
-		<span class="col-start-1 row-start-1" class:invisible={!copiado}>Enlace copiado</span>
+		<span class={['col-start-1 row-start-1', { invisible: copiado }]}>Copiar enlace</span>
+		<span class={['col-start-1 row-start-1', { invisible: !copiado }]}>Enlace copiado</span>
 	</button>
-	<a class="inline-flex min-h-11 items-center hover:underline" class:invisible={!base || base.anio === actual.anio}
+	<a class={['inline-flex min-h-11 items-center hover:underline', { invisible: !base || base.anio === actual.anio }]}
 		href={base ? '/tarjeta?dato=deuda-publica&deuda=' + actual.anio + '&comparar=' + base.anio + '&casa=0' : undefined}>Crear tarjeta →</a>
 	{#if enlace}
 		<input class="w-full border-b py-2 text-base" aria-label="Enlace de la comparación" readonly value={enlace} onfocus={(e) => e.currentTarget.select()} />

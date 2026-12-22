@@ -104,7 +104,7 @@
 	{#if totalDetectado !== null}
 		<p class="relato">En los {totalMostrar} contratos de esta muestra hay
 			<button class="vinculo hallazgo" aria-pressed={soloProrroga} onclick={() => soloProrroga = !soloProrroga}>{prorrogas} con prórroga</button> y
-			<button class="vinculo" class:alerta={sinRegistro > 0} aria-pressed={sinPago} onclick={() => { sinPago = !sinPago; conPago = false; }}>{sinRegistro} con pago en cero</button>.
+			<button class={['vinculo', { alerta: sinRegistro > 0 }]} aria-pressed={sinPago} onclick={() => { sinPago = !sinPago; conPago = false; }}>{sinRegistro} con pago en cero</button>.
 			El registro puede estar pendiente de actualización.</p>
 	{/if}
 	<div

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { variacionRealPct } from '../../lib/calculo';
 	import { formatCOP, formatPorcentaje, formatPP } from '../../lib/format';
 	import { crearNumeroAnimado } from '../../lib/tween.svelte';
@@ -36,8 +37,8 @@
 	let lenteActiva = $state<LenteId>('real');
 	let modoPersonalizado = $state(false);
 	let tituloPersonalizado = $state<string | null>(null);
-	let nominalInput = $state(afirmaciones[0].nominalPct.toFixed(2));
-	let inflacionInput = $state(String(datos.referencia.ipc));
+	let nominalInput = $state(untrack(() => afirmaciones[0].nominalPct.toFixed(2)));
+	let inflacionInput = $state(untrack(() => String(datos.referencia.ipc)));
 	let baseHogar = $state(4_000_000);
 
 	interface PayloadCargarVerificacion {
@@ -257,10 +258,10 @@
 					cambiar={n => { escalaAmplia = amplia; alCambiarInflacion(String(n)); }} />
 				<div class="mt-1 flex justify-between gap-2 font-semibold">
 					Cambio real
-					<span class:alerta={realPct < 0} class:dato={realPct >= 0}>{formatPorcentaje(realPct, {conSigno:true})}</span>
+					<span class={{ alerta: realPct < 0, dato: realPct >= 0 }}>{formatPorcentaje(realPct, {conSigno:true})}</span>
 				</div>
 				<div class="relative mt-3 h-3 rounded-sm bg-border" aria-hidden="true">
-					<span class="absolute inset-y-0 rounded-sm" class:bg-alert={realPct < 0} class:bg-night={realPct >= 0}
+					<span class={['absolute inset-y-0 rounded-sm', { 'bg-alert': realPct < 0, 'bg-night': realPct >= 0 }]}
 						style:left={(Math.min(0, realVisible) - inicio) / (fin - inicio) * 100 + '%'}
 						style:width={Math.abs(realVisible) / (fin - inicio) * 100 + '%'}></span>
 					<span class="absolute -inset-y-1 border-l border-ink" style:left={-inicio / (fin - inicio) * 100 + '%'}></span>

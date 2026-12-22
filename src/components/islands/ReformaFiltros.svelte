@@ -24,8 +24,10 @@
 
 	let perfilActivo = $state('todos');
 	let impactoActivo = $state('todos');
-	let visibles = $state(totalInicial);
-	let total = $state(totalInicial);
+	let visiblesDetectados = $state<number | null>(null);
+	let totalDetectado = $state<number | null>(null);
+	const visibles = $derived(visiblesDetectados ?? totalInicial);
+	const total = $derived(totalDetectado ?? totalInicial);
 
 	const hayFiltros = $derived(perfilActivo !== 'todos' || impactoActivo !== 'todos');
 
@@ -55,8 +57,8 @@
 			if (mostrar) count += 1;
 		});
 
-		total = nodos.length;
-		visibles = count;
+		totalDetectado = nodos.length;
+		visiblesDetectados = count;
 	});
 </script>
 
@@ -67,7 +69,7 @@
 	<div class="segments items-center" role="group" aria-label="Filtrar por perfil">
 		<span class="mr-1 text-xs font-medium text-ink-subtle">Por perfil:</span>
 		{#each perfiles as p (p.valor)}
-			{@const activo = perfilActivo === p.valor}
+			{const activo = $derived(perfilActivo === p.valor)}
 			<button
 				type="button"
 				aria-pressed={activo}
@@ -81,7 +83,7 @@
 	<div class="segments items-center" role="group" aria-label="Filtrar por impacto">
 		<span class="mr-1 text-xs font-medium text-ink-subtle">Por impacto:</span>
 		{#each impactos as imp (imp.valor)}
-			{@const activo = impactoActivo === imp.valor}
+			{const activo = $derived(impactoActivo === imp.valor)}
 			<button
 				type="button"
 				aria-pressed={activo}

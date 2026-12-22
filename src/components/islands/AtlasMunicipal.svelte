@@ -265,7 +265,7 @@
 					</g>
 				{/if}
 				{#if mapa}
-				<g class="actual" class:municipal={depto && !anterior} style:transform={transformar(encuadre)}>
+				<g class={['actual', { municipal: depto && !anterior }]} style:transform={transformar(encuadre)}>
 				{#if pareja && activo && otra}
 					<g class="contexto" fill-rule="evenodd" stroke="white" aria-hidden="true">
 						<g style:transform={transformar(pareja.pais)} fill="#edf1f7">
@@ -288,10 +288,10 @@
 					</g>
 				{:else}
 				{#each Object.entries(mapa) as [id,[d,x,y]] (id)}
-					{@const fila = porId.get(id)}
+					{const fila = $derived(porId.get(id))}
 					<path {d} data-zona={id} fill={color(id)} fill-rule="evenodd" stroke="white" stroke-width=".95"
 						role="button" tabindex={fila ? 0 : -1} aria-disabled={!fila} aria-label={fila?.nombre ?? 'Área sin datos'}
-						class:destino={vista?.id===id} class:seleccion={activo?.id===id} class:par={otra?.id===id}
+						class={{ destino: vista?.id===id, seleccion: activo?.id===id, par: otra?.id===id }}
 						onmouseenter={()=>foco=id} onmouseleave={()=>foco=''} onfocus={()=>foco=id} onblur={()=>foco=''}
 						onclick={()=>fila && elegir(id)} onkeydown={e=>{if (fila && ['Enter',' '].includes(e.key)){e.preventDefault();elegir(id)}}}/>
 				{/each}
@@ -406,8 +406,8 @@
 	</nav>
 	<div class="mt-5 flex flex-wrap items-center justify-between gap-x-2">
 		<nav class="flex flex-wrap items-center gap-2 font-semibold">
-			<button class="min-h-11" class:vinculo={!!depto} onclick={()=>elegir('')}>Colombia</button>
-			{#if grupo} / <button class:vinculo={!!activo} onclick={()=>elegir(depto)}>{grupo.nombre}</button>{/if}
+			<button class={['min-h-11', { vinculo: !!depto }]} onclick={()=>elegir('')}>Colombia</button>
+			{#if grupo} / <button class={{ vinculo: !!activo }} onclick={()=>elegir(depto)}>{grupo.nombre}</button>{/if}
 		</nav>
 		<select class="editable max-w-full" aria-label="Indicador territorial" bind:value={tipo}>
 			{#each Object.entries(indicadores) as [id,nombre]}<option value={id}>{nombre}</option>{/each}
@@ -435,7 +435,7 @@
 			<ol class="mt-3">
 				{#each ordenadas.slice(0,limite) as f (f.id)}
 					<li>
-						<button class="block w-full py-2.5 text-left" class:text-accent={vista?.id === f.id}
+						<button class={['block w-full py-2.5 text-left', { 'text-accent': vista?.id === f.id }]}
 							onmouseenter={()=>foco=f.id} onmouseleave={()=>foco=''} onfocus={()=>foco=f.id} onblur={()=>foco=''} onclick={()=>desdeRanking(f.id)}>
 							<span class="flex justify-between gap-2 text-sm font-semibold">{f.nombre}<span class="num shrink-0">{mostrar(f.valor,tipo)}</span></span>
 							<span class="track relative mt-2 block"><span style:background={color(f.id)} style:width={(f.valor??0)/max*100+'%'}></span>
@@ -480,7 +480,7 @@
 				<a class="py-3" href={'/tu-ciudad/ficha/'+activo.id}>Ver ficha e historia ↗</a>
 				{#if otra}<a href={'/tu-ciudad/ficha/'+otra.id}>Ficha de {otra.nombre} ↗</a>{/if}
 				{#each [activo,otra] as m}
-					{@const ciudad = capitales.find(c=>c.codigoDane===m?.id)}
+					{const ciudad = $derived(capitales.find(c=>c.codigoDane===m?.id))}
 					{#if ciudad}<a href={'/tu-ciudad/'+ciudad.slug}>Contratos recientes de {ciudad.nombre} ↗</a>{/if}
 				{/each}
 				<button class="min-h-11" onclick={comparar}>Comparar con…</button>

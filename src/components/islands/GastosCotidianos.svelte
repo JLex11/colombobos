@@ -107,7 +107,7 @@
 		<thead><tr><th class="text-left">Gasto</th><th>Al mes</th><th>Al año</th></tr></thead>
 		<tbody>
 			{#each incluidas as id}
-				{@const extra = resultado(id)}
+				{const extra = $derived(resultado(id))}
 				<tr class="border-t border-border">
 					<th scope="row" class="py-3 text-left">{datos[id].nombre}</th>
 					<td>{formatCOP(extra.adicional)}</td><td>{formatCOP(extra.anual)}</td>

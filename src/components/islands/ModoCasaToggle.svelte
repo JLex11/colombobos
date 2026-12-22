@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import BarraAjustable from './BarraAjustable.svelte';
 	import { calcularModoCasa } from '../../lib/calculo';
 	import { formatCOP, formatPorcentaje } from '../../lib/format';
@@ -27,8 +28,8 @@
 		gastosPctPib,
 	}: Props = $props();
 
-	let activo = $state(activoInicial);
-	let ingreso = $state(ingresoInicial);
+	let activo = $state(untrack(() => activoInicial));
+	let ingreso = $state(untrack(() => ingresoInicial));
 	let recorte = $state(50);
 	const ahorro = $derived(Math.round(ingreso * resultado.deficitPct * recorte / 10_000));
 
@@ -55,14 +56,14 @@
 <section class="@container space-y-5" aria-label="Ingresos y gastos">
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<h2 class="section-title grid">
-			<span class="col-start-1 row-start-1" class:invisible={!activo}>¿Y si fuera tu casa?</span>
-			<span class="col-start-1 row-start-1" class:invisible={activo}>Las cuentas del país</span>
+			<span class={['col-start-1 row-start-1', { invisible: !activo }]}>¿Y si fuera tu casa?</span>
+			<span class={['col-start-1 row-start-1', { invisible: activo }]}>Las cuentas del país</span>
 		</h2>
 		<button role="switch" aria-checked={activo} onclick={() => activo = !activo}
 			class="flex min-h-11 items-center gap-2 text-sm font-medium">
 			Usar mi ingreso
 			<span class="w-10 rounded-full p-1 transition-colors {activo ? 'bg-accent' : 'bg-ink-muted'}">
-				<span class="block size-4 rounded-full bg-white transition-transform" class:translate-x-4={activo}></span>
+				<span class={['block size-4 rounded-full bg-white transition-transform', { 'translate-x-4': activo }]}></span>
 			</span>
 		</button>
 	</div>

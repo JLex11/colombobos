@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import CifraEditable from './CifraEditable.svelte';
 	import { UVT_2026_COP, ejemploRetencion } from '../../lib/calculo';
 	import { formatCOP } from '../../lib/format';
@@ -11,7 +12,7 @@
 	const MAX_INGRESO = 15_000_000;
 	const PASO_INGRESO = 100_000;
 
-	let ingreso = $state(ingresoInicial);
+	let ingreso = $state(untrack(() => ingresoInicial));
 
 	const { excedente, tarifa, fijo, retencion } = $derived(ejemploRetencion(ingreso));
 	const superaUmbral = $derived(ingreso > umbralPesos);
@@ -76,7 +77,7 @@
 			>
 				<!-- Grilla Y -->
 				{#each yTicks as tick (tick)}
-					{@const y = yPorImpacto(tick)}
+					{const y = $derived(yPorImpacto(tick))}
 					<line
 						x1={PAD_L}
 						x2={CHART_W - PAD_R}

@@ -35,6 +35,17 @@ export default defineConfig({
 	adapter: cloudflare(),
 
 	vite: {
-		plugins: [tailwindcss()],
+		plugins: [tailwindcss(), {
+			name: 'exclude-bun-tests-from-dependency-scan',
+			// Astro escanea src completo, pero bun:test solo existe en el ejecutor de Bun.
+			configEnvironment: {
+				order: 'post',
+				handler(name) {
+					if (['astro', 'ssr', 'prerender'].includes(name)) {
+						return { optimizeDeps: { entries: ['!**/*.test.ts'] } };
+					}
+				},
+			},
+		}],
 	},
 });

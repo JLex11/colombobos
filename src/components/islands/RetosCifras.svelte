@@ -37,7 +37,7 @@
 	<span class="num text-sm font-semibold text-ink-muted">Reto {indice + 1} de {retos.length}</span>
 	<div class="flex grow gap-1" aria-hidden="true">
 		{#each retos as _, i}
-			<span class="h-1 grow" class:bg-accent={i <= indice} class:bg-border={i > indice}></span>
+			<span class={['h-1 grow', { 'bg-accent': i <= indice, 'bg-border': i > indice }]}></span>
 		{/each}
 	</div>
 </div>
@@ -47,13 +47,13 @@
 		<button class="min-h-14 border-y border-border text-left font-medium hover:text-accent aria-pressed:text-accent"
 			aria-pressed={respuesta === n} onclick={() => respuestas[indice] = n}>
 			<span class="mr-2 text-accent">{n ? 'B' : 'A'}</span>
-			<span class:subrayado={respuesta === n}>{reto[n + 1]}</span>
+			<span class={{ subrayado: respuesta === n }}>{reto[n + 1]}</span>
 		</button>
 	{/each}
 </div>
 <div aria-live="polite">
 	{#if respuesta !== undefined}
-		<p class="relato mt-4"><strong class:hallazgo={!acierto} class:text-ok={acierto}>
+		<p class="relato mt-4"><strong class={{ hallazgo: !acierto, 'text-ok': acierto }}>
 			{acierto ? '¡Así es!' : 'La clave está en la otra opción.'}
 		</strong> {reto[4]}</p>
 		{#if comparacion}

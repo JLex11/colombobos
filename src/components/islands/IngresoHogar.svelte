@@ -51,7 +51,7 @@
 	{/if}
 	<div class="relative h-11 text-xs text-ink-muted" role="group" aria-label="Ingresos de ejemplo en millones">
 		{#each [2, 4, 8, 12, 16, 20] as millones}
-			{@const monto = millones * 1_000_000}
+			{const monto = $derived(millones * 1_000_000)}
 			<button class="absolute h-full min-w-6 -translate-x-1/2 font-semibold hover:text-accent aria-pressed:text-accent"
 				style:left={monto / escala * 100 + '%'} aria-label={millones + ' millones'}
 				aria-pressed={ingreso === monto} onclick={() => ingreso = monto}>

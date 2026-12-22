@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import type { SerieHistorica, PuntoSerieHistorica } from '../../lib/schemas';
 	import { formatPorcentaje, formatPP } from '../../lib/format';
 	import CifraAnimada from './CifraAnimada.svelte';
@@ -27,7 +28,7 @@
 		detalle.addEventListener('elegir-serie', elegir);
 		return () => detalle.removeEventListener('elegir-serie', elegir);
 	});
-	let indiceActivo = $state(serie.puntos.length - 1);
+	let indiceActivo = $state(untrack(() => serie.puntos.length - 1));
 	let svgEl = $state<SVGSVGElement | null>(null);
 
 	let ancho = $state(920);
@@ -227,7 +228,7 @@
 			>
 				<!-- Bandas por periodo presidencial -->
 				{#each bandasGobierno as b, i (b.etiqueta)}
-					{@const activo = puntoActivo.anio >= b.inicio && puntoActivo.anio < b.fin}
+					{const activo = $derived(puntoActivo.anio >= b.inicio && puntoActivo.anio < b.fin)}
 					<rect
 						class="transition-colors"
 						x={b.x}
@@ -276,7 +277,7 @@
 
 				<!-- Grilla horizontal Y -->
 				{#each rangoY.ticks as tick (tick)}
-					{@const y = yPorValor(tick)}
+					{const y = $derived(yPorValor(tick))}
 					<line
 						x1={PAD_LEFT}
 						x2={PAD_LEFT + PLOT_W}
@@ -434,7 +435,7 @@
 
 				<!-- Zonas interactivas accesibles para hover / click / teclado -->
 				{#each puntos as p, i (p.anio)}
-					{@const paso = PLOT_W / Math.max(1, total - 1)}
+					{const paso = $derived(PLOT_W / Math.max(1, total - 1))}
 					<rect
 						x={xPorIndice(i) - paso / 2}
 						y={PAD_TOP}
@@ -464,10 +465,9 @@
 					/>
 				{/each}
 			</svg>
-			<span class="etiqueta num" aria-hidden="true"
+			<span class={['etiqueta num', { debajo }]} aria-hidden="true"
 				style:left={'clamp(4rem, ' + activoXPct + '%, 100% - 4rem)'}
-				style:top={(etiquetaY / H) * 100 + '%'}
-				class:debajo>
+				style:top={(etiquetaY / H) * 100 + '%'}>
 				{puntoActivo.anio} · {formatPorcentaje(valor, {decimales: campo === 'inflacionPct' ? decimales : 1})}
 			</span>
 		</div>

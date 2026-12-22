@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import CifraEditable from './CifraEditable.svelte';
 	import type { TarjetaFormato, TarjetaTema } from '../../lib/schemas';
 	import {
@@ -37,23 +38,23 @@
 		incluirCasaInicial = true,
 	}: Props = $props();
 
-	const iniciaPersonalizado = tieneParamsPersonalizados({
+	const iniciaPersonalizado = untrack(() => tieneParamsPersonalizados({
 		dato: datoInicial,
 		nominal: nominalInicial,
 		real: realInicial,
 		brecha: brechaInicial,
-	});
+	}));
 
-	let datoId = $state(iniciaPersonalizado ? TARJETAS_PRESET[0].id : obtenerPresetTarjeta(datoInicial).id);
+	let datoId = $state(untrack(() => iniciaPersonalizado ? TARJETAS_PRESET[0].id : obtenerPresetTarjeta(datoInicial).id));
 	let modoPersonalizado = $state(iniciaPersonalizado);
-	let datoCustom = $state(iniciaPersonalizado ? datoInicial : '');
-	let nominalCustom = $state(nominalInicial);
-	let realCustom = $state(realInicial);
+	let datoCustom = $state(untrack(() => iniciaPersonalizado ? datoInicial : ''));
+	let nominalCustom = $state(untrack(() => nominalInicial));
+	let realCustom = $state(untrack(() => realInicial));
 	let ipcCustom = $state('');
-	let brechaCustom = $state(brechaInicial);
-	let formato = $state<TarjetaFormato>(normalizarFormato(formatoInicial));
-	let tema = $state<TarjetaTema>(normalizarTema(temaInicial));
-	let incluirCasa = $state(incluirCasaInicial);
+	let brechaCustom = $state(untrack(() => brechaInicial));
+	let formato = $state<TarjetaFormato>(untrack(() => normalizarFormato(formatoInicial)));
+	let tema = $state<TarjetaTema>(untrack(() => normalizarTema(temaInicial)));
+	let incluirCasa = $state(untrack(() => incluirCasaInicial));
 	let ingreso = $state(4_000_000);
 	let deuda = $state('');
 	let comparar = $state('');
@@ -398,7 +399,7 @@
 			<legend class="text-lg font-semibold">En formato</legend>
 			<div class="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Formato de salida">
 				{#each formatos as item (item.valor)}
-					{@const activo = formato === item.valor}
+					{const activo = $derived(formato === item.valor)}
 					<button
 						type="button"
 						role="radio"
@@ -433,7 +434,7 @@
 				aria-label="Estilo de tarjeta"
 			>
 				{#each temas as item (item.valor)}
-					{@const activo = tema === item.valor}
+					{const activo = $derived(tema === item.valor)}
 					<button
 						type="button"
 						role="radio"
@@ -464,7 +465,7 @@
 
 			<div class="flex items-center justify-between gap-3">
 				<div class="space-y-0.5">
-					<label for="toggle-modo-casa" class="block cursor-pointer text-sm font-medium text-ink">
+					<label id="etiqueta-modo-casa" for="toggle-modo-casa" class="block cursor-pointer text-sm font-medium text-ink">
 						Incluir ejemplo con mi ingreso
 					</label>
 					<p class="text-xs text-ink-subtle">
@@ -475,6 +476,7 @@
 					id="toggle-modo-casa"
 					type="button"
 					role="switch"
+					aria-labelledby="etiqueta-modo-casa"
 					aria-checked={incluirCasa}
 					onclick={() => (incluirCasa = !incluirCasa)}
 					class={`relative before:absolute before:-inset-y-2.5 before:inset-x-0 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${

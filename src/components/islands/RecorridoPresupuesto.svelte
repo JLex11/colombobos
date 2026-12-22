@@ -42,15 +42,15 @@
 	</select>.
 	<span class="block text-sm text-ink-muted md:ml-3 md:inline-block">Toca un rubro para fijar el dato.</span>
 </div>
-<div class="mt-6 grid md:grid-cols-2" class:explorando={!!destacado}>
+<div class={['mt-6 grid md:grid-cols-2', { explorando: !!destacado }]}>
 	{#each lados as lista, lado}
-		<section class:sectores={lado === 1}>
+		<section class={{ sectores: lado === 1 }}>
 			<h3 class="mb-2 text-lg font-semibold">{lado ? 'A qué se destina' : 'De dónde viene'}</h3>
 			<div class="mitad">
 				<ul>
 					{#each lista as r}
 						<li>
-							<button class:activo={destacado === r.id} aria-pressed={fijo === r.id}
+							<button class={{ activo: destacado === r.id }} aria-pressed={fijo === r.id}
 								onpointerenter={e=>{if(e.pointerType==='mouse') vista=r.id}}
 								onpointerleave={()=>vista=''} onfocus={e=>{if(e.currentTarget.matches(':focus-visible')) vista=r.id}}
 								onblur={()=>vista=''} onkeydown={e=>{if(e.key==='Escape') fijo=vista=''}}
@@ -66,7 +66,7 @@
 				</ul>
 				<svg class="cintas" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
 					{#each lista as r,i}
-						<path d={cinta(lista,i)} class:activo={destacado===r.id}
+						<path d={cinta(lista,i)} class={{ activo: destacado===r.id }}
 							role="presentation" onpointerenter={e=>{if(e.pointerType==='mouse') vista=r.id}}
 							onpointerleave={()=>vista=''} onclick={()=>fijar(r.id)}/>
 					{/each}
