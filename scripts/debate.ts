@@ -22,6 +22,14 @@ if (noticias.length && process.argv.includes('--proponer')) {
 	if (!respuesta.ok) throw Error('Clasificación HTTP ' + respuesta.status);
 	const seleccion = await respuesta.json();
 	if (!Array.isArray(seleccion)) throw Error('Respuesta de IA inválida');
+	console.log('Clasificaciones recibidas:', seleccion.length);
+	for (const [i,n] of noticias.entries()) console.log('Candidata',i+1,JSON.stringify(n.titulo));
+	for (const fila of seleccion) {
+		const campos = fila && typeof fila === 'object' && !Array.isArray(fila)
+			? Object.fromEntries(Object.entries(fila).slice(0,6).map(([k,v]) => [k.slice(0,32),String(v).slice(0,64)]))
+			: typeof fila;
+		console.log('Clasificación:', JSON.stringify(campos));
+	}
 	const { indice } = await leerRespaldo();
 	const nuevas = prepararDebate(noticias, seleccion, indice);
 	console.log('Propuestas pendientes de revisión:', nuevas.length);
