@@ -1,5 +1,7 @@
 import { formatCOP, formatPorcentaje } from './format';
 
+export const normalizar = (v: string) => v.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+
 export const indicadores = {
 	inversion: 'Inversión por habitante',
 	pago: 'Porcentaje pagado',

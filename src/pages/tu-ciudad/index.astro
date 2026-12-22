@@ -6,26 +6,24 @@ import { precarga } from '../../lib/precarga';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import TransicionDetalle from '../../components/ui/TransicionDetalle.astro';
 import AtlasMunicipal from '../../components/islands/AtlasMunicipal.svelte';
-import AtlasSeleccion from '../../components/islands/AtlasSeleccion.svelte';
-import { municipios as directorio, porDepartamento, rutaFicha, resumenAtlas, porCodigo } from '../../lib/territorios';
-import { leerCorteMunicipal } from '../../lib/corteMunicipal';
+import { porDepartamento, rutaFicha, resumenAtlas } from '../../lib/territorios';
+import { datosDepartamento } from '../../lib/atlas';
 import { comparacionMunicipal, indicadorCompartido } from '../../lib/comparacionMunicipal';
 
-const corte = await leerCorteMunicipal(Astro.locals);
-const par = comparacionMunicipal(Astro.url.searchParams,corte?.zonas ?? directorio);
+const { zonas, consulta, version } = Astro.locals.atlas;
+const par = comparacionMunicipal(Astro.url.searchParams,zonas);
 const preview = par && {
 	url:new URL('/tu-ciudad?'+par.consulta,Astro.site),
 	imagen:new URL('/api/comparacion.png?'+par.consulta,Astro.site),
 	alt:par.descripcion,
 };
-const cambios = corte?.zonas.filter((m,i) => JSON.stringify(m) !== JSON.stringify(directorio[i]));
 const codigo = Astro.url.searchParams.get('municipio') ?? '';
-const seleccionado = porCodigo.has(codigo);
-const modulos = precarga('AtlasMunicipal', 'indicadoresMunicipales',
-	...(seleccionado ? ['AtlasSeleccion', 'territorios'] : []));
+const seleccionado = zonas.find(m => m.id === codigo);
+const modulos = precarga('AtlasMunicipal', 'indicadoresMunicipales');
 const atlas = {
-	cambios, codigo, con: par?.segundo.id, indicadorInicial: indicadorCompartido(Astro.url.searchParams),
-	resumen: resumenAtlas(corte?.zonas ?? directorio),
+	version, codigo, con: par?.segundo, indicadorInicial: indicadorCompartido(Astro.url.searchParams),
+	resumen: resumenAtlas(zonas),
+	inicio: seleccionado && datosDepartamento(seleccionado.depto, zonas),
 };
 ---
 
@@ -37,13 +35,11 @@ const atlas = {
 	<TransicionDetalle />
 	<header class="intro">
 		<h1>¿Cómo va tu <span class="subrayado">municipio</span>?</h1>
-		<p class="entrada">Explora {directorio.length.toLocaleString('es-CO')} territorios y compara cuánto se presupuestó y cuánto se pagó en proyectos de inversión durante <strong class="dato">2025</strong>.</p>
+		<p class="entrada">Explora {zonas.length.toLocaleString('es-CO')} territorios y compara cuánto se presupuestó y cuánto se pagó en proyectos de inversión durante <strong class="dato">2025</strong>.</p>
 	</header>
 	<noscript><form method="get" action="/tu-ciudad/buscar"><input required name="q" type="search" aria-label="Buscar ciudad" placeholder="Nombre de ciudad" /><button class="action">Buscar ciudad</button></form></noscript>
-	{seleccionado
-		? <AtlasSeleccion client:visible {...atlas} />
-		: <AtlasMunicipal client:visible {...atlas} />}
-	{corte && <p class="mt-4 text-sm text-ink-muted">Última consulta a las fuentes · {corte.consulta.slice(0,10)}</p>}
+	<AtlasMunicipal client:visible {...atlas} />
+	{consulta && <p class="mt-4 text-sm text-ink-muted">Última consulta a las fuentes · {consulta.slice(0,10)}</p>}
 	<details class="mt-6 text-sm text-ink-muted">
 		<summary class="vinculo py-3">Cómo leer el mapa y consultar las fuentes</summary>
 		<div class="space-y-3 leading-relaxed">

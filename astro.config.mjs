@@ -76,6 +76,7 @@ export default defineConfig({
 	adapter: cloudflare(),
 
 	vite: {
+		define: { 'import.meta.env.ATLAS_BUILD': JSON.stringify(Date.now().toString(36)) },
 		build: {
 			// Los estilos de portada y Tendencias caben en el HTML. El CSS común se cachea aparte.
 			assetsInlineLimit(file, content) {

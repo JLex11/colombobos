@@ -11,7 +11,6 @@ export const municipios: Zona[] = datos.municipios.map(fila => {
 });
 export const rutaFicha = (m: Zona) => rutaMunicipal(departamentos[m.depto], m.nombre);
 export const porCodigo = new Map(municipios.map(m => [m.id,m]));
-export const normalizar = (v: string) => v.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 export function agruparPorDepartamento(zonas: Zona[]) {
 	return Object.keys(departamentos).sort().map(id => ({
 		id,nombre:departamentos[id],ciudades:zonas.filter(m => m.depto === id)

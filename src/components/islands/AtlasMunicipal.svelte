@@ -1,47 +1,56 @@
 <script lang="ts">
-	import { rutaDepartamento } from '../../lib/rutasMunicipales.mjs';
+	import { rutaDepartamento, rutaMunicipal } from '../../lib/rutasMunicipales.mjs';
+	import type { DatosDepartamento } from '../../lib/atlas';
 	import { SITE_ORIGIN } from '../../consts';
 	import { onMount, tick, untrack } from 'svelte';
 	import capitales from '../../data/municipios.json';
 	import nacional from '../../data/colombia.json';
 	import { capa, encuadrar, proyectar, type Encuadre } from '../../lib/encuadreMunicipal';
-	import { indicadores, indicador, mostrar, mediana, type Indicador, type Zona } from '../../lib/indicadoresMunicipales';
+	import { indicadores, indicador, mostrar, mediana, normalizar, type Indicador, type Zona } from '../../lib/indicadoresMunicipales';
 	import { formatCOP, formatPP } from '../../lib/format';
 
 	type Directorio = typeof import('../../lib/territorios');
-	const { cambios = [], codigo, con, indicadorInicial, resumen, directorio }: {
-		cambios?: Zona[]; codigo: string; con?: string; indicadorInicial: Indicador;
+	const { inicio, version, codigo, con, indicadorInicial, resumen }: {
+		inicio?: DatosDepartamento; version:string; codigo: string; con?: Zona; indicadorInicial: Indicador;
 		resumen: ReturnType<Directorio['resumenAtlas']>;
-		directorio?: Directorio;
 	} = $props();
-	let datos = $state.raw(untrack(() => directorio));
+	let datos = $state.raw<Pick<Zona,'id'|'nombre'>[]>();
 	let falloDirectorio = $state(false);
 	let pendiente: Promise<void> | undefined;
 	function preparar() {
 		if (datos) return;
 		falloDirectorio = false;
-		return pendiente ??= import('../../lib/territorios')
-			.then(modulo => { datos = modulo; })
+		return pendiente ??= fetch('/api/atlas/indice.json')
+			.then(async r => {
+				if (!r.ok) throw Error();
+				const indice = await r.json();
+				if (!Array.isArray(indice) || !indice.every(m => /^\d{5}$/.test(m.id) && typeof m.nombre === 'string')) throw Error();
+				datos = indice;
+			})
 			.catch(() => { falloDirectorio = true; pendiente = undefined; });
 	}
-	const departamentos = $derived(datos?.departamentos ?? {});
-	const municipios = $derived.by(() => {
-		if (!datos) return [];
-		if (!cambios.length) return datos.municipios;
-		const porId = new Map(cambios.map(z => [z.id,z]));
-		return datos.municipios.map(m => porId.get(m.id) ?? m);
-	});
-	const porDepartamento = $derived(datos?.agruparPorDepartamento(municipios) ?? []);
-	const porCodigo = $derived(new Map(municipios.map(m=>[m.id,m])));
+	const departamentos = $derived(Object.fromEntries(resumen.map(m => [m.id,m.nombre])));
+	const rutaFicha = (m:Zona) => rutaMunicipal(departamentos[m.depto], m.nombre);
+	let regionActual = $state.raw(untrack(() => inicio));
+	let reintentar = $state<(() => void)>();
+	let desactualizado = $state(false);
+	async function leerRegion(id:string) {
+		const r = await fetch('/api/atlas/'+id+'.json?v='+version);
+		if (!r.ok) throw Error(String(r.status));
+		const d: DatosDepartamento = await r.json();
+		if (d?.id !== id || !Array.isArray(d.ciudades) || d.ciudades.length !== resumen.find(m=>m.id===id)?.total ||
+			!d.ciudades.every(m => m.depto === id && m.id.startsWith(id) && m.referencias)) throw Error();
+		return d;
+	}
 
 	type Mapa = Record<string,[string,number,number]>;
-	const inicial = untrack(() => porCodigo.get(codigo));
+	const inicial = untrack(() => inicio?.ciudades.find(m => m.id === codigo));
 	let mapa = $state.raw<Mapa | null>(inicial ? null : nacional as Mapa);
 	let anterior = $state.raw<{ region:string; encuadre:Encuadre; trazos:{ id:string; d:string; tono:string }[] }>();
 	let error = $state(false);
 	let depto = $state(inicial?.depto ?? '');
-	let activo = $state<Zona | undefined>(inicial);
-	let otra = $state(untrack(() => porCodigo.get(con ?? '')));
+	let activo = $state.raw(inicial);
+	let otra = $state.raw(untrack(() => con));
 	let comparando = $state(false);
 	let tipo = $state<Indicador>(untrack(() => indicadorInicial));
 	let copiado = $state('');
@@ -79,17 +88,17 @@
 	let panel: HTMLDivElement;
 	let token = 0;
 	const paleta = ['#dbeafe','#afccff','#739ff3','#3864d9','#173580'];
-	const opciones = $derived([...porDepartamento,...municipios].map(m => ({
+	const opciones = $derived([...resumen,...(datos ?? [])].map(m => ({
 		id:m.id, nombre:m.nombre, region:m.id === '11' ? 'Distrito Capital' : m.id.length === 5 ? departamentos[m.id.slice(0,2)] : 'Departamento',
-		clave:datos!.normalizar(m.nombre + ' ' + m.id)
+		clave:normalizar(m.nombre + ' ' + m.id)
 	})));
 	const resultados = $derived.by(()=>{
-		const q = datos?.normalizar(consulta);
+		const q = datos && normalizar(consulta);
 		if (!q) return [];
 		return opciones.filter(m => (!comparando || (m.id.length===5 && m.id!==activo?.id)) && m.clave.includes(q))
 			.sort((a,b)=>Number(b.id===q)-Number(a.id===q) || Number(b.clave.startsWith(q))-Number(a.clave.startsWith(q))).slice(0,8);
 	});
-	const grupo = $derived(porDepartamento.find(m => m.id === depto));
+	const grupo = $derived(regionActual && {...regionActual, nombre:departamentos[regionActual.id]});
 	const filas = $derived((grupo
 		? grupo.ciudades.map(m => ({id:m.id, nombre:m.nombre, total:1, ...indicador([m],tipo)}))
 		: resumen.map(z => ({id:z.id, nombre:z.nombre, total:z.total, ...z[tipo]})))
@@ -102,12 +111,11 @@
 	const vista = $derived(porId.get(foco) ?? porId.get(activo?.id ?? '') ?? filas[0]);
 	const base = $derived(activo ? indicador([activo],tipo).valor : null);
 	const par = $derived(otra ? indicador([otra],tipo).valor : null);
-	const cerca = $derived(activo ? datos!.similares(activo,municipios) : []);
-	const valores = $derived(municipios.map(m => indicador([m],tipo).valor));
+	const nacionalActual = $derived(activo?.referencias[tipo]);
 	const contexto = $derived([
-		['Colombia', mediana(valores)],
+		['Colombia', nacionalActual?.centro ?? null],
 		[departamentos[depto], referencia],
-		['10 de población similar',mediana(cerca.map(m => indicador([m],tipo).valor))]
+		['10 de población similar',nacionalActual?.similar ?? null]
 	] as const);
 
 	function color(id:string) {
@@ -124,6 +132,7 @@
 	let segundo = $state.raw<Mapa>();
 	let falloPar = $state(false);
 	let intento = $state(0);
+	let mapaPar: Promise<Mapa | null> | undefined;
 	const externa = $derived(otra && otra.depto !== depto ? otra.depto : '');
 	$effect(() => {
 		const region = externa;
@@ -132,7 +141,10 @@
 		falloPar = false;
 		if (!region) return;
 		const control = new AbortController();
-		leerMapa(region, control.signal).then(datos => {
+		const carga = mapaPar ?? leerMapa(region, control.signal);
+		mapaPar = undefined;
+		carga.then(datos => {
+			if (!datos) throw Error();
 			if (!control.signal.aborted) segundo = datos;
 		}).catch(() => { if (!control.signal.aborted) falloPar = true; });
 		return () => control.abort();
@@ -154,6 +166,8 @@
 		return { region, pais:capa(depto), camara, marcas };
 	});
 	function cambiarPar(zona?:Zona) {
+		seleccion++;
+		reintentar = undefined;
 		detalle = -1;
 		comparando = false;
 		consulta = '';
@@ -229,19 +243,30 @@
 		}
 	}
 	let seleccion = 0;
-	async function elegir(id:string) {
+	async function elegir(id:string, comoPar = comparando) {
 		const turno = ++seleccion;
 		const region = id.slice(0,2);
+		reintentar = undefined;
+		desactualizado = false;
+		let datosRegion = regionActual;
 		let anticipado: Promise<Mapa | null> | undefined;
-		if (id && !datos) {
-			// El código DANE ya identifica el mapa, incluso mientras llega el directorio.
-			anticipado = leerMapa(region).catch(() => null);
-			await preparar();
-			if (!datos || turno !== seleccion) return;
+		if (id && region !== depto) {
+			if (!comoPar || region !== externa) anticipado = leerMapa(region).catch(() => null);
+			try {
+				datosRegion = await leerRegion(region);
+			} catch (e) {
+				if (turno === seleccion) {
+					desactualizado = e instanceof Error && e.message === '409';
+					reintentar = () => elegir(id, comoPar);
+				}
+				return;
+			}
+			if (turno !== seleccion) return;
 		}
 		foco = consulta = '';
-		const ciudad = porCodigo.get(id);
-		if (comparando && ciudad && activo) {
+		const ciudad = datosRegion?.ciudades.find(m => m.id === id);
+		if (comoPar && ciudad && activo) {
+			mapaPar = anticipado;
 			if (ciudad.id !== activo.id) { cambiarPar(ciudad); entrada.blur(); }
 			return;
 		}
@@ -250,6 +275,7 @@
 			anterior = mapa && (!region || !depto) && matchMedia('(prefers-reduced-motion: no-preference)').matches
 				? { region:region || depto, encuadre, trazos:Object.entries(mapa).map(([id,[d]]) => ({id,d,tono:color(id)})) }
 				: undefined;
+			regionActual = region ? datosRegion : undefined;
 			depto = region;
 			cargar(region, anticipado);
 			limite = 6;
@@ -260,6 +286,8 @@
 		cambiarPar();
 	}
 	function comparar() {
+		seleccion++;
+		reintentar = undefined;
 		comparando = !comparando;
 		consulta = '';
 		if (comparando) {
@@ -418,6 +446,13 @@
 	{#if falloDirectorio}
 		<p role="alert">No se pudo cargar el directorio. <button class="vinculo" onclick={preparar}>Reintentar</button></p>
 	{/if}
+	{#if reintentar}
+		{#if desactualizado}
+			<p role="alert">Hay otro corte del atlas. <button class="vinculo" onclick={()=>location.reload()}>Actualizar</button></p>
+		{:else}
+			<p role="alert">No se pudo cargar el departamento. <button class="vinculo" onclick={reintentar}>Reintentar</button></p>
+		{/if}
+	{/if}
 	<form class="relative flex items-center gap-2" onsubmit={async e=>{e.preventDefault();await preparar();if(resultados[0]) elegir(resultados[0].id)}}>
 		<input bind:this={entrada} onfocus={preparar} oninput={preparar} type="search" bind:value={consulta} class="h-12 w-full min-w-0 border-b border-ink-muted"
 			aria-label="Buscar municipio, departamento o código DANE"
@@ -452,7 +487,7 @@
 		</select>
 	</div>
 	{#if grupo && !otra}
-		<a class="vinculo inline-block py-2" href={grupo.id === '11' ? datos!.rutaFicha(grupo.ciudades[0]) : rutaDepartamento(grupo.nombre)}>Ver ficha de {grupo.nombre} →</a>
+		<a class="vinculo inline-block py-2" href={grupo.id === '11' ? rutaFicha(grupo.ciudades[0]) : rutaDepartamento(grupo.nombre)}>Ver ficha de {grupo.nombre} →</a>
 	{/if}
 	<div class="mt-3 grid items-start gap-6 md:grid-cols-2 lg:gap-12">
 		<div class="min-w-0 scroll-mt-20 md:col-start-1" bind:this={panel}>
@@ -492,7 +527,7 @@
 		<div class="row-start-2 space-y-3 border-t border-border pt-4" aria-live="polite">
 			<h2 class="section-title"><span class="inline-block" id={'municipio-' + activo.id}>{activo.nombre}</span> <span class="text-sm text-ink-muted">{departamentos[depto]} · {activo.id}</span></h2>
 			<p class="relato">{indicadores[tipo]} · <strong class="dato">{mostrar(base,tipo)}</strong>
-				{#if base !== null} · Puesto {1+valores.filter(n=>n!==null && n>base!).length} entre {valores.filter(n=>n!==null).length} con datos en Colombia.{/if}
+				{#if base !== null} · Puesto {nacionalActual.puesto} entre {nacionalActual.total} con datos en Colombia.{/if}
 			</p>
 			{#if activo.id==='27493'}<p class="text-sm">Nuevo Belén de Bajirá aún no tiene límite propio en esta cartografía.</p>{/if}
 			<div class="grid gap-2 text-sm">
@@ -518,14 +553,14 @@
 				</p>
 			{/if}
 			<div class="flex flex-wrap items-center gap-x-6 text-sm font-semibold text-accent">
-				<a class="py-3" id={'ficha-' + activo.id} href={datos!.rutaFicha(activo)}>Ver ficha e historia de <span class="inline-block">{activo.nombre}</span> ↗</a>
-				{#if otra}<a id={'ficha-' + otra.id} href={datos!.rutaFicha(otra)}>Ficha de <span class="inline-block">{otra.nombre}</span> ↗</a>{/if}
+				<a class="py-3" id={'ficha-' + activo.id} href={rutaFicha(activo)}>Ver ficha e historia de <span class="inline-block">{activo.nombre}</span> ↗</a>
+				{#if otra}<a id={'ficha-' + otra.id} href={rutaFicha(otra)}>Ficha de <span class="inline-block">{otra.nombre}</span> ↗</a>{/if}
 				{#each [activo,otra] as m}
 					{const ciudad = $derived(capitales.find(c=>c.codigoDane===m?.id))}
 					{#if ciudad}<a id={'contratos-' + ciudad.codigoDane} href={'/tu-ciudad/'+ciudad.slug}>Contratos recientes de <span class="inline-block">{ciudad.nombre}</span> ↗</a>{/if}
 				{/each}
 				<button class="min-h-11" onclick={comparar}>Comparar con…</button>
-				{#if cerca[0]}<button class="min-h-11" onclick={()=>{cambiarPar(cerca[0]);panel.scrollIntoView({block:'start'})}}>Población similar · {cerca[0].nombre}</button>{/if}
+				{#if activo.vecino}<button class="min-h-11" onclick={()=>{elegir(activo!.vecino!.id,true);panel.scrollIntoView({block:'start'})}}>Población similar · {activo.vecino.nombre}</button>{/if}
 			</div>
 		</div>
 	{/if}
