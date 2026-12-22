@@ -146,6 +146,14 @@ Si hay cambios, ejecuta `bun test` con los respaldos nuevos y usa `GITHUB_TOKEN`
 
 Si falla una fuente, falta el IPC del mes del PGN, alguna ciudad tiene menos de cinco contratos válidos o fallan las pruebas, el repositorio conserva el respaldo anterior. Para reintentar, revisar el registro y ejecutar el flujo manualmente. Si la rama avanzó durante el envío, el push se rechaza sin sobrescribir los cambios.
 
+### Seguimiento fiscal del CARF
+
+Cada martes a las 6:37 a. m. de Colombia, `carf.yml` consulta el [catálogo oficial](https://www.carf.gov.co/documentos-tecnicos/seguimiento-fiscal). También admite ejecución manual. Para revisar sin escribir, instalar `poppler-utils` y ejecutar `python -B scripts/carf.py`. Con `--actualizar` modifica únicamente `carf` y la referencia de la meta bruta de `recaudoDIAN` en `src/data/macro.json`. Los cierres anuales de BanRep y el recaudo observado de la DIAN se mantienen independientes.
+
+El mes del informe, el corte de deuda y déficit y el mes del Plan Financiero se registran por separado. Los déficits se muestran como magnitudes positivas. El extractor localiza cada página por su contenido, exige la exclusión de cuentas por pagar y lee la meta bruta de la nota del plan. En los dos gráficos de balance contrasta la meta del Gobierno en morado con el texto y verifica que las dos proyecciones rosadas coincidan. Antes de aprobar el borrador hay que cotejar la leyenda, el plan y los enlaces del resumen con el PDF.
+
+Si cambia la plantilla, los cortes dejan de coincidir o cambia la vigencia de la meta, falla el flujo y se conserva el último corte. Revisar el PDF, adaptar las reglas y ejecutar `python -B -m unittest discover -s scripts -p 'test_carf.py'` y `bun test`. Una nueva vigencia requiere coordinar también el archivo de recaudo de la DIAN.
+
 ### Revisiones de BanRep
 
 [Auditar cierres fiscales](../.github/workflows/cierres.yml) compara el cuadro 6 los días 1 y 15 a las 07:17 de Colombia y también se puede ejecutar manualmente en `main`. El resumen de Actions muestra las diferencias por indicador y año, en porcentaje del PIB. Sin diferencias no se abre un PR.

@@ -34,5 +34,17 @@
 		"fechaCorte": "2026-08-31",
 		"metodologia": "Recaudo bruto acumulado dividido por la meta anual del Plan Financiero de agosto.",
 		"metaBillones": 316.2
+	},
+	"carf": {
+		"fuente": "CARF · Seguimiento fiscal",
+		"urlOficial": "https://www.carf.gov.co/documents/d/guest/seguimiento-fiscal-noviembre",
+		"informe": "2026-11",
+		"fechaCorte": "2026-09-30",
+		"paginaBalance": 22,
+		"paginaDeuda": 23,
+		"deudaBrutaSinCuentasPctPib": 60.5,
+		"deficitAcumuladoPctPib": 4.8,
+		"metaDeficitPctPib": 7.2,
+		"proyeccionDeficitPctPib": 7.8
 	}
 }

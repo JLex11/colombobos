@@ -2,6 +2,7 @@
 export const prerender = false;
 import { leerCifras } from '../lib/actualizar';
 import { macroPara } from '../lib/cifras';
+import base from '../data/macro.json';
 const datos = await leerCifras(Astro.locals);
 
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -19,7 +20,7 @@ const fichas = [
 
 const fuentes = [
 	{dominio:'Recaudo bruto',entidad:'DIAN',id:'Seccionales y tipos de impuesto',frecuencia:'Mensual',url:recaudoDIAN.urlOficial,nota:'Convertimos los millones del anexo a pesos y verificamos las sumas por concepto, seccional y país. Cada porcentaje de las tablas usa el total indicado encima. La seccional registra el pago y puede diferir del domicilio del contribuyente.'},
-	{dominio:'Meta del recaudo y proyecciones',entidad:'CARF',id:'Seguimiento fiscal',frecuencia:'Revisión editorial',url:'https://www.carf.gov.co/documents/d/guest/seguimiento-fiscal-noviembre',nota:'La meta anual corresponde al Plan Financiero de agosto de 2026.'},
+	{dominio:'Deuda parcial, déficit y meta de recaudo',entidad:'CARF',id:`Seguimiento fiscal de ${formatFechaCorte(base.carf.informe)}`,frecuencia:'Consulta semanal y revisión editorial',url:base.carf.urlOficial,nota:`El informe trae deuda bruta sin cuentas por pagar y déficit acumulado a ${formatFechaCorte(base.carf.fechaCorte)}. La meta del Gobierno y la proyección del CARF son anuales. La meta de recaudo bruto corresponde al Plan Financiero de ${formatFechaCorte(base.recaudoDIAN.fechaCorte)}.`},
 	{dominio:'Inflación anual',entidad:'DANE',id:'Total IPC',frecuencia:'Mensual',url:datos.referencia.urlIpc,nota:'Usamos el mismo mes que la comparación interanual del PGN.'},
 	{
 		dominio: 'Presupuesto nacional (PGN)',

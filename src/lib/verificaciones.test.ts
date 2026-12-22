@@ -1,7 +1,8 @@
 import { SITE_ORIGIN } from '../consts';
 import { describe, expect, test } from 'bun:test';
 import {respaldo, verificacionesPara} from './cifras';
-import { noviembre2026 } from '../../tests/corteNacional';
+import { macroNoviembre2026, noviembre2026 } from '../../tests/corteNacional';
+import { generarVerificacionesOficiales } from './noticias-ia';
 const verificacionesRaw=verificacionesPara(respaldo);
 import { parseVerificaciones } from './schemas';
 import { calcularVerificacionCard } from './verificaciones';
@@ -91,7 +92,7 @@ describe('verificaciones', () => {
 		expect(cardPgn.cifraContextoLabel).toBe('78,3% pagado');
 		expect(cardPgn.brechaLabel).toBe('21,7% pendiente');
 
-		const dian = items.find((i) => i.id === 'recaudo-dian-meta')!;
+		const dian = generarVerificacionesOficiales(macroNoviembre2026()).find((i) => i.id === 'recaudo-dian-meta')!;
 		const cardDian = calcularVerificacionCard(dian);
 		expect(cardDian.cifraDiceLabel).toBe('Meta $316,2 B');
 		expect(cardDian.cifraContextoLabel).toBe('$261,8 B (82,8%)');

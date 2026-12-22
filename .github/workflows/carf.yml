@@ -1,0 +1,54 @@
+name: Revisar seguimiento fiscal del CARF
+on:
+  schedule:
+    - cron: '37 11 * * 2'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency: seguimiento-carf
+jobs:
+  carf:
+    if: github.repository == 'JLex11/colombobos' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: main
+      - name: Instalar Poppler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+      - name: Extraer y contrastar las cifras del PDF
+        id: revisar
+        run: |
+          python -B -m unittest discover -s scripts -p 'test_carf.py'
+          python -B scripts/carf.py --actualizar > "$RUNNER_TEMP/carf.md"
+          cat "$RUNNER_TEMP/carf.md" >> "$GITHUB_STEP_SUMMARY"
+          if ! git diff --quiet -- src/data/macro.json; then
+            echo 'cambios=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        if: steps.revisar.outputs.cambios == 'true'
+        with:
+          bun-version: 1.5.0
+      - name: Validar el cambio
+        if: steps.revisar.outputs.cambios == 'true'
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          bun test
+          echo >> "$RUNNER_TEMP/carf.md"
+          echo 'Antes de aprobar, cotejar la proyección con la leyenda de los gráficos y verificar el plan y la meta bruta.' >> "$RUNNER_TEMP/carf.md"
+      - name: Proponer el nuevo corte para revisión
+        if: steps.revisar.outputs.cambios == 'true'
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          base: main
+          branch: automatizacion/seguimiento-carf
+          draft: true
+          title: Revisar el seguimiento fiscal del CARF
+          commit-message: Actualizar cifras del seguimiento fiscal del CARF
+          body-path: ${{ runner.temp }}/carf.md
+          add-paths: src/data/macro.json

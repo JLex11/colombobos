@@ -1,6 +1,15 @@
-import type { Datos, Presupuesto } from '../src/lib/cifras';
+import { macroPara, type Datos, type Presupuesto } from '../src/lib/cifras';
 
 // Corte fijo para comprobar textos y redondeos cuando cambien los respaldos semanales.
+export function macroNoviembre2026() {
+	const macro = macroPara(noviembre2026);
+	const dian = macro.recaudoDIAN;
+	dian.metaBillones = 316.2;
+	dian.cumplimientoPct = dian.valor / dian.metaBillones * 100;
+	dian.faltanteBillones = dian.metaBillones - dian.valor;
+	return macro;
+}
+
 const pgn: Presupuesto = {
 	fecha: '2026-11-30', anterior: 526715402805370, inicial: 546975198920436,
 	vigente: 543234076759909, compromisos: 473172379243035, pagos: 425276929303897,
