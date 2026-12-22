@@ -19,16 +19,16 @@ import { leerPortada } from '../lib/hallazgos/lectura';
 import { temas } from '../lib/hallazgos/modelo';
 import { seleccionar } from '../lib/hallazgos/seleccion';
 import titulares from '../data/debate.json';
-import { leerAprobadas, visibles } from '../lib/hallazgos/debate';
-import { rutaHistoria } from '../lib/hallazgos/archivo';
+import { leerAprobadas } from '../lib/hallazgos/debate';
+import { agruparTitulares } from '../lib/hallazgos/compararTitulares';
+import Debate from '../components/hallazgos/Debate.astro';
 
 const { historias, version } = await leerPortada(Astro.locals);
 Astro.response.headers.set('X-Hallazgos-Version', String(version));
 const { tema, seleccion } = seleccionar(historias, Astro.url.searchParams.get('tema'));
 const [principal, ...otras] = seleccion;
 const cantidad = Object.keys(temas).length - 1;
-const noticias = tema ? [] : visibles(leerAprobadas(titulares));
-const fechaMedio = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'UTC' });
+const grupos = tema ? [] : agruparTitulares(leerAprobadas(titulares));
 const trucos = parseTrucos(trucosRaw);
 const verificaciones = verificacionesPara(datos).map(calcularVerificacionCard);
 ---
@@ -66,20 +66,7 @@ const verificaciones = verificacionesPara(datos).map(calcularVerificacionCard);
 			{otras.slice(cantidad).map(historia => <Historia {historia} />)}
 		</div>
 	</details>}
-	{noticias.length > 0 && <section class="mt-section" aria-labelledby="debate">
-		<h2 id="debate" class="section-title">En el debate</h2>
-		<p class="mt-2 mb-6 text-ink-muted">Titulares de prensa seleccionados para revisar sus cifras. Las preguntas ayudan a leerlos y no confirman lo que dicen.</p>
-		{noticias.map(n => <article class="grid gap-4 border-t border-border py-6 md:grid-cols-2 md:gap-12">
-			<header>
-				<p class="text-sm text-ink-muted">{n.fuente} · <time datetime={n.fechaISO}>{fechaMedio.format(new Date(n.fechaISO))}</time></p>
-				<h3 class="mt-2 text-xl leading-tight font-semibold"><a href={n.enlace} class="hover:text-accent" rel="noopener noreferrer">«{n.titulo}» ↗</a></h3>
-			</header>
-			<div>
-				<p class="relato">{n.lectura}</p>
-				{n.hallazgo && <a class="vinculo mt-3 block text-sm" href={rutaHistoria(n.hallazgo)}>Ver el contexto oficial · {n.hallazgo.match(/\d{4}-\d{2}/)?.[0]} →</a>}
-			</div>
-		</article>)}
-	</section>}
+	{grupos.length > 0 && <Debate {grupos} />}
 	<section id="comprobador-libre" class="mt-section" tabindex="-1" aria-label="Calculadora libre de cifras">
 		<ComprobadorCifras {datos} client:visible />
 	</section>

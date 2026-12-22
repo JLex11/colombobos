@@ -102,6 +102,8 @@ Los mapas de `Mapa.astro` usan la geometría departamental del atlas y los valor
 
 La selección de prensa se mantiene fuera del archivo fiscal. La lectura de titulares y la inferencia se ejecutan una vez al día, sin peticiones desde el navegador.
 
+En cada visita sin filtro, `compararTitulares.ts` recorre las notas aprobadas de más a menos recientes. Las notas de revisiones anteriores pueden completar un grupo aunque ya haya tres bloques visibles. `Debate.astro` muestra los titulares comparables en paralelo con una sola pregunta, sin solicitudes adicionales a la IA ni cambios en el JSON aprobado.
+
 ```mermaid
 sequenceDiagram
     participant GH as debate.yml

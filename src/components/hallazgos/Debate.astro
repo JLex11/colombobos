@@ -1,0 +1,37 @@
+---
+import { fragmentos, type agruparTitulares } from '../../lib/hallazgos/compararTitulares';
+import { rutaHistoria } from '../../lib/hallazgos/archivo';
+interface Props { grupos: ReturnType<typeof agruparTitulares> }
+const { grupos } = Astro.props;
+const fecha = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'UTC' });
+---
+<section class="mt-section tabular-nums" aria-labelledby="debate">
+	<h2 id="debate" class="section-title scroll-mt-24">En el debate</h2>
+	<p class="mt-2 mb-6 text-ink-muted">Compara cómo cuentan las cifras los medios. Las preguntas ayudan a leer los titulares y no confirman lo que dicen.</p>
+	{grupos.map(({tema,notas}) => {
+		const comparar = notas.length > 1;
+		const { lectura, hallazgo } = notas[0];
+		const Encabezado = comparar ? 'h4' : 'h3';
+		return <article class:list={['border-t border-border py-6', { 'grid gap-4 md:grid-cols-2 md:gap-12': !comparar }]}>
+			{comparar && <div class="mb-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+				<h3 class="text-2xl font-semibold tracking-tight">{tema}</h3>
+				<span class="eyebrow">{notas.length} medios</span>
+			</div>}
+			<div class:list={['grid gap-5 md:gap-12', comparar && (notas.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2')]}>
+				{notas.map(n => {
+					const { antes, destacado, despues } = fragmentos(n);
+					return <header class="min-w-0 wrap-anywhere">
+						<p class="text-sm text-ink-muted">{n.fuente} · <time datetime={n.fechaISO}>{fecha.format(new Date(n.fechaISO))}</time></p>
+						<Encabezado class="mt-2 text-xl leading-tight font-semibold">
+							<a href={n.enlace} class="hover:text-accent" rel="noopener noreferrer">«{comparar ? <>{antes}<mark class:list={['bg-accent/10 text-accent', {'whitespace-nowrap': destacado.length <= 18}]}>{destacado}</mark>{despues}</> : n.titulo}» ↗</a>
+						</Encabezado>
+					</header>;
+				})}
+			</div>
+			<div class:list={{ 'mt-5 rounded-lg bg-panel p-4 md:px-5': comparar }}>
+				<p class={comparar ? 'leading-relaxed text-pretty' : 'relato'}>{lectura}</p>
+				{hallazgo && <a class="vinculo mt-3 block text-sm" href={rutaHistoria(hallazgo)}>Ver el contexto oficial · {hallazgo.match(/\d{4}-\d{2}/)?.[0]} →</a>}
+			</div>
+		</article>;
+	})}
+</section>

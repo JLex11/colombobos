@@ -30,14 +30,15 @@ export function leerAprobadas(datos: unknown) {
 		return r.success ? [r.data] : [];
 	}) : [];
 }
-type Borrador = z.infer<typeof borrador>;
+export type Borrador = z.infer<typeof borrador>;
 
 function reciente(fecha: string, dias: number, ahora: Date) {
 	const edad = ahora.getTime() - Date.parse(fecha);
 	return edad >= 0 && edad < dias * 86400000;
 }
-export function visibles(registros: Borrador[], ahora = new Date()) {
-	return registros.filter(n => reciente(n.fechaISO,30,ahora)).slice(0,3);
+export function recientes(registros: Borrador[], ahora = new Date()) {
+	return registros.filter(n => reciente(n.fechaISO,30,ahora))
+		.sort((a,b) => b.fechaISO.localeCompare(a.fechaISO));
 }
 
 export function seleccionarNoticias(xml: string, anteriores: Borrador[], ahora = new Date(), rechazadas: string[] = []) {

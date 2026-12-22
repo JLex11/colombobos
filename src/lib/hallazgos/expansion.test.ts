@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { contratos } from './motor';
 import { regionales } from './regiones';
-import { clasificar, debate, prepararDebate, seleccionarNoticias, visibles } from './debate';
+import { clasificar, debate, prepararDebate, seleccionarNoticias, recientes } from './debate';
 import { portada, anioDe } from './archivo';
 import { leerRespaldo } from '../../../scripts/hallazgos';
 import indice from '../../data/hallazgos/portada.json';
@@ -67,8 +67,8 @@ test('la IA no puede inventar medios, porcentajes ni referencias ni repetir una 
 	expect(seleccion[0].enlace).toBe(noticias[0].enlace);
 	expect(seleccion[0].hallazgo).toBe(base.historias.find(h=>h.id === 'deficit')?.slug ?? null);
 	expect(seleccionarNoticias(rss(item),seleccion,ahora)).toEqual([]);
-	expect(visibles(seleccion,ahora)).toHaveLength(1);
-	expect(visibles(seleccion,new Date('2027-02-01'))).toHaveLength(0);
+	expect(recientes(seleccion,ahora)).toHaveLength(1);
+	expect(recientes(seleccion,new Date('2027-02-01'))).toHaveLength(0);
 	await expect(clasificar(noticias,{ async run(){ return 'sin JSON'; } })).rejects.toThrow();
 });
 
