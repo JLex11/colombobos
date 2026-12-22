@@ -1,231 +1,38 @@
 ---
-export const prerender = true;
+export const prerender = false;
 
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import FuentePie from '../../components/ui/FuentePie.astro';
-import Glosario from '../../components/ui/Glosario.astro';
-import ComparadorCiudades from '../../components/islands/ComparadorCiudades.svelte';
-import municipiosRaw from '../../data/municipios.json';
-import { formatCOP, formatPorcentaje } from '../../lib/format';
-import type { MunicipioResumen } from '../../lib/schemas';
+import AtlasMunicipal from '../../components/islands/AtlasMunicipal.svelte';
+import { municipios as directorio } from '../../lib/territorios';
+import { leerCorteMunicipal } from '../../lib/corteMunicipal';
+import { comparacionMunicipal } from '../../lib/comparacionMunicipal';
 
-const municipios = municipiosRaw as MunicipioResumen[];
-const promedioNacionalPropios = 31;
-
-function formatPoblacion(habitantes: number): string {
-	if (habitantes >= 1_000_000) {
-		return `${(habitantes / 1_000_000).toFixed(1).replace('.', ',')}M hab.`;
-	}
-	return `${Math.round(habitantes / 1_000).toLocaleString('es-CO')} mil hab.`;
-}
+const corte = await leerCorteMunicipal(Astro.locals);
+const par = comparacionMunicipal(Astro.url.searchParams,corte?.zonas ?? directorio);
+const preview = par && {
+	url:new URL('/tu-ciudad?'+par.consulta,Astro.url),
+	imagen:new URL('/api/comparacion.png?'+par.consulta,Astro.url),
+	alt:par.descripcion,
+};
+const cambios = corte?.zonas.filter((m,i) => JSON.stringify(m) !== JSON.stringify(directorio[i]));
 ---
 
-<BaseLayout
-	title="¿Y en mi municipio qué? — Colombobos"
-	description="Consulta plata propia vs. plata de Bogotá, inversión por habitante, obras atrasadas y los contratos más grandes en 6 ciudades de Colombia."
->
-	<section class="space-y-6">
-		<div class="max-w-3xl space-y-2.5">
-			<p class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent">
-				<span>Lupa territorial</span>
-				<span aria-hidden="true" class="text-border">·</span>
-				<span class="num font-medium normal-case tracking-normal text-ink-subtle">
-					Corte Dic 2026
-				</span>
-			</p>
-			<h1 class="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl lg:text-[2.65rem] lg:leading-[1.1]">
-				¿Y en mi municipio qué?
-			</h1>
-			<p class="text-base text-ink-muted sm:text-lg">
-				Pasa del presupuesto nacional a la plata de tu ciudad: cuánta caja es propia, cuánto gira
-				Bogotá, qué obras van atrasadas y los contratos más grandes en un solo lugar.
-			</p>
+<BaseLayout title={par?.titulo ?? 'Tu ciudad — Colombobos'} description={par?.descripcion} preview={preview}>
+	<header class="intro">
+		<h1>¿Cómo va tu <span class="subrayado">municipio</span>?</h1>
+		<p class="entrada">Explora {directorio.length.toLocaleString('es-CO')} territorios y compara cuánto se presupuestó y cuánto se pagó en proyectos de inversión durante <strong class="dato">2025</strong>.</p>
+	</header>
+	<noscript><form method="get" action="/tu-ciudad/buscar"><input required name="q" type="search" aria-label="Buscar ciudad" placeholder="Nombre de ciudad" /><button class="action">Buscar ciudad</button></form></noscript>
+	<AtlasMunicipal client:visible cambios={cambios} />
+	{corte && <p class="mt-4 text-sm text-ink-muted">Última consulta a las fuentes · {corte.consulta.slice(0,10)}</p>}
+	<details class="mt-6 text-sm text-ink-muted">
+		<summary class="vinculo py-3">Cómo leer el mapa y consultar las fuentes</summary>
+		<div class="space-y-3 leading-relaxed">
+			<p>El presupuesto de San Miguel, Putumayo, está en revisión por el valor del proyecto BPIN 202500000002103. No se incluye en los cálculos de inversión y pagos.</p>
+			<p>Incluimos municipios, distritos y la isla de San Andrés. Cada tono agrupa cerca de una quinta parte de los valores disponibles. La línea punteada indica la mediana. Los departamentos agrupan datos municipales, no el presupuesto de la gobernación.</p>
+			<p><a class="underline" href="https://www.datos.gov.co/d/u3qu-swda">DNP · MapaInversiones</a> · Presupuesto vigente regionalizado por habitante y pagos sobre ese presupuesto. Excluimos del porcentaje los pagos superiores al presupuesto y los registros sin base comparable. Los agregados usan sumas de las mismas filas en el numerador y el denominador.</p>
+			<p><a class="underline" href="https://ciffit.dnp.gov.co/ciffit/OEC">DNP · Operaciones efectivas de caja con regalías</a> · Ingresos propios calculados como ingresos tributarios y no tributarios sobre los ingresos totales. Población proyectada por el <a class="underline" href="https://www.dane.gov.co/index.php/estadisticas-por-tema/demografia-y-poblacion/proyecciones-de-poblacion">DANE</a>. Corte anual de 2025.</p>
+			<p><a class="underline" href="https://www.datos.gov.co/d/gdxc-w37w">DIVIPOLA</a> y límites simplificados del <a class="underline" href="https://data.humdata.org/dataset/cod-ab-col">DANE vía OCHA Colombia · CC BY-IGO</a>. La cartografía de 2019 puede diferir de los límites actuales.</p>
 		</div>
-
-		<!-- Buscador y selector de municipio -->
-		<div class="rounded-2xl border border-border bg-surface p-5 sm:p-6">
-			<form
-				id="form-buscar-ciudad"
-				method="GET"
-				action="/tu-ciudad/buscar"
-				class="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"
-			>
-				<div class="space-y-1.5">
-					<label for="select-ciudad" class="block text-xs font-semibold text-ink-muted">
-						Elige o busca una ciudad disponible
-					</label>
-					<select
-						id="select-ciudad"
-						name="q"
-						class="w-full rounded-xl border border-border bg-bg px-3.5 py-2.5 text-sm font-medium text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
-					>
-						{
-							municipios.map((m) => (
-								<option value={m.slug}>
-									{m.nombre}, {m.departamento} (DANE {m.codigoDane})
-								</option>
-							))
-						}
-					</select>
-				</div>
-
-				<button
-					type="submit"
-					class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-bg transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-				>
-					<svg
-						class="h-4 w-4"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
-					>
-						<circle cx="11" cy="11" r="7"></circle>
-						<path d="m20 20-3.5-3.5"></path>
-					</svg>
-					<span>Consultar ciudad</span>
-				</button>
-			</form>
-
-			<div class="mt-4 flex flex-wrap items-center gap-2">
-				<span class="text-xs font-medium text-ink-subtle">Accesos rápidos:</span>
-				{
-					municipios.map((m) => (
-						<a
-							href={`/tu-ciudad/${m.slug}`}
-							class="rounded-full border border-border bg-bg px-3 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-accent hover:text-accent"
-						>
-							{m.nombre}
-						</a>
-					))
-				}
-			</div>
-		</div>
-	</section>
-
-	<!-- Grid de las 6 ciudades -->
-	<section aria-labelledby="ciudades-titulo" class="mt-10 space-y-4">
-		<div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
-			<h2 id="ciudades-titulo" class="font-display text-xl font-semibold text-ink">
-				Ciudades con lupa activa
-			</h2>
-			<p class="text-xs text-ink-subtle">
-				Datos de <Glosario id="terridata" />, <Glosario id="ciffit" /> y <Glosario id="secop" />.
-			</p>
-		</div>
-
-		<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-			{
-				municipios.map((m) => {
-					const atrasadas = m.obras.filter((o) => o.estado === 'atrasada').length;
-					return (
-						<article class="flex flex-col gap-4 rounded-2xl border border-border bg-bg p-5 transition-colors hover:border-ink-subtle">
-							<div class="flex items-start justify-between gap-3">
-								<div>
-									<h3 class="font-display text-lg font-semibold text-ink">
-										<a href={`/tu-ciudad/${m.slug}`} class="hover:text-accent">
-											{m.nombre}
-										</a>
-									</h3>
-									<p class="text-xs text-ink-subtle">
-										{m.departamento} · <span class="num">{formatPoblacion(m.poblacion)}</span>
-									</p>
-								</div>
-								{atrasadas > 0 && (
-									<span class="num inline-flex shrink-0 items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-alert">
-										{atrasadas} {atrasadas === 1 ? 'atrasada' : 'atrasadas'}
-									</span>
-								)}
-							</div>
-
-							<!-- Barra rápida de plata propia -->
-							<div class="space-y-1.5">
-								<div class="flex items-baseline justify-between text-xs">
-									<span class="text-ink-muted">Plata propia</span>
-									<span class="num font-semibold text-accent">
-										{formatPorcentaje(m.plataPropiaPct, { decimales: 0 })}
-									</span>
-								</div>
-								<div
-									class="flex h-2 overflow-hidden rounded-full bg-surface ring-1 ring-border"
-									role="img"
-									aria-label={`${m.plataPropiaPct}% plata propia y ${m.plataNacionPct}% plata de Bogotá`}
-								>
-									<div
-										class="h-full bg-accent"
-										style={`width: ${m.plataPropiaPct}%`}
-									></div>
-								</div>
-								<p class="num text-[11px] text-ink-subtle">
-									{m.plataNacionPct}% giros de la Nación · Promedio nacional propios: {promedioNacionalPropios}%
-								</p>
-							</div>
-
-							<!-- Métricas rápidas -->
-							<dl class="grid grid-cols-2 gap-3 border-t border-border pt-3">
-								<div>
-									<dt class="text-[11px] text-ink-subtle">Inversión/hab</dt>
-									<dd class="num font-display text-sm font-semibold text-ink">
-										{formatCOP(m.inversionPerCapitaCOP)}
-									</dd>
-								</div>
-								<div class="text-right">
-									<dt class="text-[11px] text-ink-subtle">Ejecución</dt>
-									<dd class="num font-display text-sm font-semibold text-ink">
-										{formatPorcentaje(m.ejecucionPct)}
-									</dd>
-								</div>
-							</dl>
-
-							<a
-								href={`/tu-ciudad/${m.slug}`}
-								class="mt-auto inline-flex items-center justify-between rounded-xl border border-border bg-surface px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
-							>
-								<span>Ver cuentas, obras y contratos</span>
-								<span aria-hidden="true">→</span>
-							</a>
-						</article>
-					);
-				})
-			}
-		</div>
-	</section>
-
-	<!-- Comparador lado a lado entre dos ciudades -->
-	<section aria-labelledby="comparador-titulo" class="mt-10 space-y-4">
-		<div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
-			<h2 id="comparador-titulo" class="font-display text-xl font-semibold text-ink">
-				Compara dos ciudades
-			</h2>
-			<p class="text-xs text-ink-subtle">
-				Caja propia, inversión por habitante, ejecución y obras atrasadas cara a cara.
-			</p>
-		</div>
-
-		<ComparadorCiudades client:visible municipios={municipios} />
-
-		<FuentePie
-			fuente="TerriData y CIFFIT (DNP) · MapaInversiones · SECOP II (datos.gov.co)"
-			urlOficial="https://terridata.dnp.gov.co/"
-			fechaCorte="2026-12-01"
-			nota="Snapshot inicial con 6 ciudades capitales de referencia; el endpoint /api/municipio/[codigo] y /api/secop leen desde Cloudflare KV con fallback a este snapshot."
-		/>
-	</section>
-
-	<script>
-		const form = document.getElementById('form-buscar-ciudad');
-		const select = document.getElementById('select-ciudad') as HTMLSelectElement | null;
-		if (form && select) {
-			form.addEventListener('submit', (event) => {
-				event.preventDefault();
-				const slug = select.value.trim();
-				if (slug) {
-					window.location.href = `/tu-ciudad/${encodeURIComponent(slug)}`;
-				}
-			});
-		}
-	</script>
+	</details>
 </BaseLayout>

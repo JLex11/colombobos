@@ -9,13 +9,16 @@
 
 	let soloProrroga = $state(false);
 	let conPago = $state(false);
+	let sinPago = $state(false);
+	let prorrogas = $state(0);
+	let sinRegistro = $state(0);
 	let orden = $state<OrdenContratos>('monto');
 	let totalDetectado = $state<number | null>(null);
 	let visibles = $state<number | null>(null);
 
 	const totalMostrar = $derived(totalDetectado ?? totalInicial);
 	const visiblesMostrar = $derived(visibles ?? totalInicial);
-	const hayFiltrosActivos = $derived(soloProrroga || conPago || orden !== 'monto');
+	const hayFiltrosActivos = $derived(soloProrroga || sinPago || conPago || orden !== 'monto');
 
 	function leerNumero(el: HTMLElement, attr: string): number {
 		const raw = el.dataset[attr];
@@ -63,7 +66,7 @@
 				const dias = leerNumero(item, 'diasAdicionados');
 				const pagado = leerNumero(item, 'valorPagado');
 				const pasaProrroga = !prorroga || dias > 0;
-				const pasaPago = !pago || pagado > 0;
+				const pasaPago = sinPago ? pagado === 0 : !pago || pagado > 0;
 				const visible = pasaProrroga && pasaPago;
 
 				item.classList.toggle('hidden', !visible);
@@ -75,6 +78,8 @@
 
 			if (index === 0) {
 				primerTotal = items.length;
+				prorrogas = items.filter(item => leerNumero(item, 'diasAdicionados') > 0).length;
+				sinRegistro = items.filter(item => leerNumero(item, 'valorPagado') === 0).length;
 				primerVisibles = visiblesEnLista;
 			}
 		});
@@ -86,6 +91,7 @@
 	function limpiar() {
 		soloProrroga = false;
 		conPago = false;
+		sinPago = false;
 		orden = 'monto';
 	}
 
@@ -95,24 +101,26 @@
 </script>
 
 <div class="space-y-2.5">
+	{#if totalDetectado !== null}
+		<p class="relato">En los {totalMostrar} contratos de esta muestra hay
+			<button class="vinculo hallazgo" aria-pressed={soloProrroga} onclick={() => soloProrroga = !soloProrroga}>{prorrogas} con prórroga</button> y
+			<button class="vinculo" class:alerta={sinRegistro > 0} aria-pressed={sinPago} onclick={() => { sinPago = !sinPago; conPago = false; }}>{sinRegistro} con pago en cero</button>.
+			El registro puede estar pendiente de actualización.</p>
+	{/if}
 	<div
-		class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3"
+		class="flex flex-wrap items-center justify-between gap-3"
 		role="region"
 		aria-label="Filtros y orden de contratos"
 	>
-		<div class="flex flex-wrap items-center gap-2">
+		<div class="segments items-center">
 			<button
 				type="button"
 				aria-pressed={soloProrroga}
 				onclick={() => (soloProrroga = !soloProrroga)}
-				class={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
-					soloProrroga
-						? 'border-accent bg-accent text-bg'
-						: 'border-border bg-bg text-ink-muted hover:border-ink-subtle hover:text-ink'
-				}`}
+				class="gap-1.5"
 			>
 				<span
-					class={`h-1.5 w-1.5 rounded-full ${soloProrroga ? 'bg-bg' : 'bg-warn'}`}
+					class="h-1.5 w-1.5 rounded-full bg-warn"
 					aria-hidden="true"
 				></span>
 				<span>Solo con prórroga</span>
@@ -121,15 +129,11 @@
 			<button
 				type="button"
 				aria-pressed={conPago}
-				onclick={() => (conPago = !conPago)}
-				class={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
-					conPago
-						? 'border-accent bg-accent text-bg'
-						: 'border-border bg-bg text-ink-muted hover:border-ink-subtle hover:text-ink'
-				}`}
+				onclick={() => { conPago = !conPago; sinPago = false; }}
+				class="gap-1.5"
 			>
 				<span
-					class={`h-1.5 w-1.5 rounded-full ${conPago ? 'bg-bg' : 'bg-ok'}`}
+					class="h-1.5 w-1.5 rounded-full bg-ok"
 					aria-hidden="true"
 				></span>
 				<span>Con pago reportado (&gt;$0)</span>
@@ -152,7 +156,7 @@
 				<select
 					bind:value={orden}
 					aria-label="Ordenar contratos"
-					class="cursor-pointer rounded-lg border border-border bg-bg px-2.5 py-1 text-xs font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+					class="min-h-11 border-b border-border text-sm font-medium"
 				>
 					<option value="monto">Mayor monto</option>
 					<option value="dias">Más días adicionados</option>
@@ -170,7 +174,7 @@
 
 	{#if totalMostrar > 0 && visiblesMostrar === 0}
 		<div
-			class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-bg px-4 py-3 text-xs text-ink-muted"
+			class="flex flex-wrap items-center justify-between gap-2 py-3 text-xs text-ink-muted"
 			role="status"
 		>
 			<span>Ningún contrato coincide con los filtros activos.</span>

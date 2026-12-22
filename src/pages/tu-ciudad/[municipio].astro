@@ -4,17 +4,16 @@ export const prerender = false;
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import FuentePie from '../../components/ui/FuentePie.astro';
 import Glosario from '../../components/ui/Glosario.astro';
-import MapaObras from '../../components/islands/MapaObras.svelte';
 import ContratosFiltros from '../../components/islands/ContratosFiltros.svelte';
-import municipiosRaw from '../../data/municipios.json';
+import { ciudadesPara, leerContratos } from '../../lib/ciudades';
+import { leerCorteMunicipal } from '../../lib/corteMunicipal';
 import { NOTA_PAGOS_SECOP } from '../../lib/fuentes';
-import { getKvJson } from '../../lib/kv';
 import { formatCOP, formatFechaCorte, formatPorcentaje } from '../../lib/format';
 import type { ContratoSecop, MunicipioResumen } from '../../lib/schemas';
 
-const municipios = municipiosRaw as MunicipioResumen[];
-const PROMEDIO_NACIONAL_PROPIOS = 31;
 
+
+const municipios = ciudadesPara((await leerCorteMunicipal(Astro.locals))?.zonas);
 function normalizarClave(valor: string): string {
 	return valor
 		.normalize('NFD')
@@ -31,6 +30,7 @@ function buscarLocal(query: string): MunicipioResumen | undefined {
 			m.slug === q ||
 			m.codigoDane === q ||
 			normalizarClave(m.nombre) === q ||
+			normalizarClave(m.departamento) === q ||
 			normalizarClave(m.nombre).includes(q),
 	);
 }
@@ -47,33 +47,21 @@ if (rawParam === 'buscar' && queryParam) {
 }
 
 const terminoBusqueda = rawParam === 'buscar' ? queryParam : rawParam;
-const claveNormalizada = normalizarClave(decodeURIComponent(terminoBusqueda));
-const municipioLocal = buscarLocal(terminoBusqueda);
-
-const municipioKv =
-	(claveNormalizada
-		? await getKvJson<MunicipioResumen>(`municipio:${claveNormalizada}`, Astro.locals)
-		: null) ??
-	(municipioLocal
-		? await getKvJson<MunicipioResumen>(`municipio:${municipioLocal.codigoDane}`, Astro.locals)
-		: null);
-
-const municipio = municipioKv ?? municipioLocal ?? null;
+const municipio = buscarLocal(terminoBusqueda) ?? null;
+const alternativas = municipios.filter(m => m.slug !== municipio?.slug);
+const comparada = alternativas.find(m => m.slug === Astro.url.searchParams.get('con')) ?? alternativas[0];
+const maximo = Math.max(1, municipio?.inversionPerCapitaCOP ?? 0, comparada?.inversionPerCapitaCOP ?? 0);
+const diferencia = (municipio?.inversionPerCapitaCOP ?? 0) - (comparada?.inversionPerCapitaCOP ?? 0);
 
 if (!municipio) {
 	Astro.response.status = 404;
 }
 
-const contratosKv = municipio
-	? await getKvJson<ContratoSecop[]>(`secop:${municipio.slug}`, Astro.locals)
-	: null;
-const contratos = contratosKv ?? municipio?.contratosDestacados ?? [];
+const lote = municipio ? await leerContratos(municipio.slug,Astro.locals) : null;
+const contratos = lote?.contratos ?? [];
 const hayPagosEnCero = contratos.some((c) => c.valorPagado === 0);
 
 function formatPoblacionLarga(habitantes: number): string {
-	if (habitantes >= 1_000_000) {
-		return `${(habitantes / 1_000_000).toFixed(1).replace('.', ',')}M habitantes`;
-	}
 	return `${habitantes.toLocaleString('es-CO')} habitantes`;
 }
 
@@ -91,15 +79,15 @@ const pageTitle = municipio
 	? `${municipio.nombre}, ${municipio.departamento} — ¿Y en mi municipio qué? · Colombobos`
 	: 'Municipio no encontrado — Colombobos';
 const pageDesc = municipio
-	? `Cuentas locales de ${municipio.nombre}: ${municipio.plataPropiaPct}% plata propia, ${formatCOP(municipio.inversionPerCapitaCOP)} por habitante, obras atrasadas y contratos más grandes en SECOP II.`
+	? `Proyectos presupuestados en ${municipio.nombre} en 2025 y contratos recientes de entidades con sede en la ciudad.`
 	: 'Consulta los municipios disponibles en Colombobos.';
 ---
 
 <BaseLayout title={pageTitle} description={pageDesc} activePath="/tu-ciudad">
 	{
 		!municipio ? (
-			<section class="mx-auto max-w-2xl space-y-6 rounded-2xl border border-border bg-surface p-6 text-center sm:p-10">
-				<span class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-warn">
+			<section class="max-w-2xl space-y-6">
+				<span class="text-sm font-semibold text-warn">
 					OJO AL DATO · 404
 				</span>
 				<div class="space-y-2">
@@ -107,8 +95,7 @@ const pageDesc = municipio
 						Aún no tenemos lupa para «{terminoBusqueda || 'ese municipio'}»
 					</h1>
 					<p class="text-sm text-ink-muted sm:text-base">
-						Por ahora este corte incluye 6 ciudades capitales con cifras auditadas de TerriData,
-						CIFFIT, MapaInversiones y SECOP II.
+						Consulta el <a class="vinculo" href="/tu-ciudad">mapa nacional</a> para buscar el municipio por nombre o código DANE.
 					</p>
 				</div>
 
@@ -116,7 +103,7 @@ const pageDesc = municipio
 					{municipios.map((m) => (
 						<a
 							href={`/tu-ciudad/${m.slug}`}
-							class="rounded-full border border-border bg-bg px-3.5 py-1.5 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+							class="py-2 font-medium text-accent hover:underline"
 						>
 							{m.nombre}
 						</a>
@@ -134,216 +121,60 @@ const pageDesc = municipio
 				</div>
 			</section>
 		) : (
-			<div class="space-y-12">
-				<!-- Encabezado y selector rápido -->
-				<section class="space-y-5">
-					<div class="flex flex-wrap items-center gap-2 text-xs text-ink-subtle">
-						<a href="/tu-ciudad" class="font-medium text-accent hover:underline">
-							Tu ciudad
-						</a>
-						<span aria-hidden="true">/</span>
-						<span class="text-ink-muted">{municipio.nombre}</span>
+			<div class="space-y-section">
+				<header>
+					<h1>{municipio.nombre}, {municipio.departamento}</h1>
+					<p class="entrada">¿Cuánto se invierte por persona? Compara con otro municipio y revisa los pagos de 2025 y contratos recientes.</p>
+					<p class="mt-5 text-sm text-ink-muted"><a href="/tu-ciudad" class="font-semibold text-accent hover:underline">Tu ciudad</a> · Código DANE {municipio.codigoDane}</p>
+					<p class="text-sm text-ink-muted">{formatPoblacionLarga(municipio.proyeccion2026)} proyectados en 2026 · <a href="/tu-ciudad" class="text-accent underline">Cambiar municipio</a></p>
+				</header>
+				<section class="space-y-6" id="inversion">
+					<div class="flex flex-wrap items-center justify-between gap-4">
+						<h2 class="section-title">Inversión por habitante</h2>
+						{comparada && (
+							<form method="get" action="#inversion" class="flex max-sm:w-full gap-2">
+								<select name="con" aria-label="Comparar con" class="min-h-11 min-w-0 grow border-b border-border pr-3">
+									{alternativas.map(m => <option value={m.slug} selected={m.slug === comparada.slug}>{m.nombre}</option>)}
+								</select>
+								<button class="action">Comparar</button>
+							</form>
+						)}
 					</div>
-
-					<div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-						<div class="max-w-3xl space-y-2">
-							<p class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent">
-								<span>Lupa territorial</span>
-								<span aria-hidden="true" class="text-border">·</span>
-								<span class="num font-medium normal-case tracking-normal text-ink-subtle">
-									DANE {municipio.codigoDane} · Corte {formatFechaCorte(municipio.fechaCorte)}
-								</span>
-							</p>
-							<h1 class="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl lg:text-[2.65rem] lg:leading-[1.1]">
-								¿Y en {municipio.nombre} qué?
-							</h1>
-							<p class="text-base text-ink-muted">
-								{municipio.nombre}, {municipio.departamento} ·{' '}
-								<span class="num">{formatPoblacionLarga(municipio.poblacion)}</span> · Comparado
-								contra el promedio nacional de municipios.
-							</p>
-						</div>
-
-						<!-- Cambio rápido de ciudad -->
-						<div class="flex flex-wrap items-center gap-1.5" aria-label="Cambiar de ciudad">
-							{municipios.map((m) => {
-								const activa = m.slug === municipio.slug;
-								return (
-									<a
-										href={`/tu-ciudad/${m.slug}`}
-										aria-current={activa ? 'page' : undefined}
-										class:list={[
-											'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-											activa
-												? 'border-accent bg-accent text-bg'
-												: 'border-border bg-bg text-ink-muted hover:border-ink-subtle hover:text-ink',
-										]}
-									>
-										{m.nombre}
-									</a>
-								);
-							})}
-						</div>
-					</div>
-				</section>
-
-				<!-- Módulo 1: ¿Cómo están las cuentas acá? -->
-				<section aria-labelledby="cuentas-titulo" class="space-y-4">
-					<div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
-						<h2 id="cuentas-titulo" class="font-display text-xl font-semibold text-ink sm:text-2xl">
-							¿Cómo están las cuentas acá?
-						</h2>
-						<p class="text-xs text-ink-subtle">
-							Fuente: <Glosario id="terridata" /> y <Glosario id="ciffit" /> (DNP)
-						</p>
-					</div>
-
-					<div class="grid gap-4 md:grid-cols-3">
-						<!-- Tarjeta 1: Plata propia vs. plata de Bogotá -->
-						<article class="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-bg p-5 sm:p-6">
-							<div class="space-y-3">
-								<div class="space-y-1">
-									<h3 class="font-display text-sm font-semibold text-ink">
-										Plata propia vs. plata de Bogotá
-									</h3>
-									<p class="text-xs text-ink-subtle">
-										Impuestos locales vs. giros <Glosario id="sgp" /> de la Nación.
-									</p>
-								</div>
-
-								<div class="flex items-baseline justify-between gap-2">
-									<span class="num font-display text-2xl font-bold text-accent">
-										<span
-											data-countup
-											data-to={municipio.plataPropiaPct}
-											data-decimals="0"
-											data-suffix="% propios"
-										>{formatPorcentaje(municipio.plataPropiaPct, { decimales: 0 })} propios</span>
-									</span>
-									<span class="num text-sm font-medium text-ink-muted">
-										{formatPorcentaje(municipio.plataNacionPct, { decimales: 0 })} Nación
-									</span>
-								</div>
-
-								<div
-									class="flex h-3 overflow-hidden rounded-full bg-surface ring-1 ring-border"
-									role="img"
-									aria-label={`${municipio.plataPropiaPct}% plata propia y ${municipio.plataNacionPct}% plata girada por la Nación`}
-								>
-									<div
-										class="h-full bg-accent"
-										style={`width: ${municipio.plataPropiaPct}%`}
-									></div>
-									<div
-										class="h-full bg-ink/20"
-										style={`width: ${municipio.plataNacionPct}%`}
-									></div>
-								</div>
-							</div>
-
-							<p class="num border-t border-border pt-3 text-xs text-ink-muted">
-								{municipio.plataPropiaPct >= 50
-									? 'Alta autonomía fiscal'
-									: 'Dependencia moderada de giros nacionales'}{' '}
-								(promedio nacional: {PROMEDIO_NACIONAL_PROPIOS}% propios).
-							</p>
-						</article>
-
-						<!-- Tarjeta 2: Inversión por habitante -->
-						<article class="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-bg p-5 sm:p-6">
+				<div class="space-y-6">
+						{[municipio, comparada].map((m, i) => m && (
 							<div class="space-y-2">
-								<h3 class="font-display text-sm font-semibold text-ink">
-									Inversión por habitante
-								</h3>
-								<p class="num font-display text-3xl font-bold tracking-tight text-ink sm:text-[2rem]">
-									<span
-										data-countup
-										data-to={municipio.inversionPerCapitaCOP}
-										data-decimals="0"
-										data-prefix="$"
-									>{formatCOP(municipio.inversionPerCapitaCOP)}</span>
-									<span class="font-sans text-sm font-normal text-ink-subtle"> / año</span>
-								</p>
-								<p class="text-xs text-ink-subtle">
-									Plata de inversión dividida por la población local estimada.
-								</p>
-							</div>
-
-							<div class="border-t border-border pt-3">
-								<span class="num inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-ok">
-									Base: {formatPoblacionLarga(municipio.poblacion)}
-								</span>
-							</div>
-						</article>
-
-						<!-- Tarjeta 3: Ejecución de inversión local -->
-						<article class="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-bg p-5 sm:p-6">
-							<div class="space-y-3">
-								<div class="space-y-1">
-									<h3 class="font-display text-sm font-semibold text-ink">
-										Ejecución de inversión local
-									</h3>
-									<p class="text-xs text-ink-subtle">
-										Qué tanto del presupuesto municipal ya quedó pagado.
-									</p>
+								<div class="flex flex-wrap justify-between gap-2 font-semibold">
+									<a href={m.urlOficial} class="underline underline-offset-4" target="_blank" rel="noreferrer">
+										{m.nombre} · {formatFechaCorte(m.fechaCorte)}
+									</a>
+									<strong>{formatCOP(m.inversionPerCapitaCOP)}</strong>
 								</div>
-
-								<p class="num font-display text-3xl font-bold tracking-tight text-ink sm:text-[2rem]">
-									<span
-										data-countup
-										data-to={municipio.ejecucionPct}
-										data-decimals="1"
-										data-suffix="%"
-									>{formatPorcentaje(municipio.ejecucionPct)}</span>
-									<span class="font-sans text-sm font-normal text-ink-subtle"> pagado</span>
-								</p>
-
-								<div class="h-2.5 overflow-hidden rounded-full bg-surface ring-1 ring-border">
-									<div
-										class="anim-bar h-full rounded-full bg-accent"
-										style={`width: ${Math.max(0, Math.min(100, municipio.ejecucionPct))}%`}
-									></div>
-								</div>
+								<div class="track"><span class={i ? 'bg-night' : 'bg-accent'} style={{width: m.inversionPerCapitaCOP/maximo*100+'%'}}></span></div>
 							</div>
-
-							<p class="num border-t border-border pt-3 text-xs text-ink-muted">
-								Por ejecutar o en trámite:{' '}
-								<strong class="font-semibold text-ink">
-									{formatPorcentaje(100 - municipio.ejecucionPct)}
-								</strong>
-								.
-							</p>
-						</article>
+						))}
+						{comparada && <p class="font-semibold">{municipio.fechaCorte !== comparada.fechaCorte
+							? 'Los cortes son distintos. Revisa las fechas antes de comparar.'
+							: diferencia === 0 ? 'Los dos municipios invierten lo mismo por persona.'
+							: municipio.nombre + ' invierte ' + formatCOP(Math.abs(diferencia)) + (diferencia > 0 ? ' más' : ' menos') + ' por persona que ' + comparada.nombre + '.'}</p>}
+						<p class="text-sm text-ink-muted">Fuente · <Glosario id="terridata" /> y <Glosario id="ciffit" /> (DNP)</p>
 					</div>
+					<dl class="grid gap-3 sm:gap-5 sm:grid-cols-3">
+						{[['Recursos propios', municipio.plataPropiaPct], ['Otros ingresos', municipio.otrosIngresosPct], ['Inversión pagada', municipio.ejecucionPct]].map(([nombre, valor]) => (
+							<div class="flex items-center justify-between gap-2 sm:block"><dt class="text-ink-muted">{nombre}</dt><dd class="font-display text-2xl sm:mt-1 sm:text-4xl font-semibold">{formatPorcentaje(Number(valor))}</dd></div>
+						))}
+					</dl>
+					<details class="text-sm">
+						<summary class="vinculo py-2">¿Cómo sale el promedio?</summary>
+						<p>Presupuesto regionalizado de 2025 ÷ {formatPoblacionLarga(municipio.poblacion)} ≈ <strong>{formatCOP(municipio.inversionPerCapitaCOP)}</strong> por persona. Incluye obras y servicios compartidos. Nadie recibe ese monto directamente.</p>
+					</details>
+					<FuentePie fuente={municipio.fuente} fechaCorte={municipio.fechaCorte} urlOficial={municipio.urlOficial}/>
+					<p class="relato"><a class="vinculo" href={'/tu-ciudad/ficha/'+municipio.codigoDane}>Ver proyectos con código BPIN e historia municipal →</a></p>
 				</section>
-
-				<!-- Módulo 2: ¿Cómo van las obras? -->
-				<section aria-labelledby="obras-titulo" class="space-y-4">
-					<div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
-						<h2 id="obras-titulo" class="font-display text-xl font-semibold text-ink sm:text-2xl">
-							¿Cómo van las obras?
-						</h2>
-						<p class="text-xs text-ink-subtle">
-							Lo construido vs. lo pagado · MapaInversiones (DNP)
-						</p>
-					</div>
-
-					<MapaObras client:visible ciudad={municipio.nombre} obras={municipio.obras} />
-				</section>
-
-				<!-- Módulo 3: Los contratos más grandes -->
 				<section aria-labelledby="contratos-titulo" class="space-y-4">
-					<div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
-						<h2 id="contratos-titulo" class="font-display text-xl font-semibold text-ink sm:text-2xl">
-							Los contratos más grandes
-						</h2>
-						<p class="text-xs text-ink-subtle">
-							Fuente: <Glosario id="secop" /> · Dataset <code class="font-mono text-[11px]">jbjy-vk9h</code>
-						</p>
-					</div>
-
+					<h2 id="contratos-titulo" class="section-title">Contratos recientes</h2>
+					<p class="text-sm text-ink-muted">Ciudad de la entidad contratante. El servicio puede prestarse en otro lugar. {lote ? 'Consulta UTC del '+lote.consulta.slice(0,10) : 'Sin contratos verificados disponibles.'}</p>
 					{hayPagosEnCero && (
-						<div class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-ink-muted sm:text-sm">
+						<div class="flex items-start gap-3 py-3 text-xs leading-relaxed text-ink-muted sm:text-sm">
 							<span class="mt-0.5 inline-flex shrink-0 items-center rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-warn">
 								OJO AL DATO
 							</span>
@@ -354,7 +185,7 @@ const pageDesc = municipio
 					<ContratosFiltros client:visible totalInicial={contratos.length} />
 
 					<!-- Vista de tabla (escritorio) -->
-					<div class="hidden overflow-x-auto rounded-2xl border border-border bg-bg md:block">
+					<div class="hidden overflow-x-auto md:block">
 						<table class="w-full border-collapse text-left">
 							<thead>
 								<tr class="border-b border-border bg-surface text-xs font-semibold text-ink-muted">
@@ -451,7 +282,7 @@ const pageDesc = municipio
 					<div class="space-y-3 md:hidden" data-contratos-lista>
 						{contratos.map((c) => (
 							<article
-								class="space-y-3 rounded-2xl border border-border bg-bg p-4"
+								class="space-y-3 border-b border-border py-4"
 								data-contrato-item
 								data-dias-adicionados={String(c.diasAdicionados)}
 								data-valor-pagado={String(c.valorPagado)}
@@ -529,20 +360,12 @@ const pageDesc = municipio
 						))}
 					</div>
 
-					<p class="text-xs text-ink-subtle">
-						* El dataset público <code class="font-mono text-[11px]">jbjy-vk9h</code> de SECOP II
-						reporta días adicionados (<span class="font-medium text-ink-muted">Pidió más plazo</span>),
-						pero no desglosa valor inicial vs. adición monetaria; por eso no se inventa porcentaje
-						de sobrecosto.
-					</p>
+					<details class="text-sm text-ink-muted">
+						<summary class="vinculo py-2">¿Más plazo implica sobrecostos?</summary>
+						<p>SECOP II reporta días adicionales. La base pública <code>jbjy-vk9h</code> no separa el valor inicial de las adiciones en dinero. Con esos datos no podemos calcular un sobrecosto.</p>
+					</details>
 				</section>
-
-				<FuentePie
-					fuente={municipio.fuente}
-					urlOficial={municipio.urlOficial}
-					fechaCorte={municipio.fechaCorte}
-					nota="Nota metodológica: las cifras de ejecución local y obras se presentan según el último corte disponible en DNP y SECOP II."
-				/>
+				<p class="text-sm text-ink-muted"><a class="underline" href="https://www.datos.gov.co/d/jbjy-vk9h">SECOP II ↗</a> · <a class="underline" href="https://ciffit.dnp.gov.co/ciffit/OEC">Ingresos DNP ↗</a> · <a class="underline" href="https://www.dane.gov.co/index.php/estadisticas-por-tema/demografia-y-poblacion/proyecciones-de-poblacion">Población DANE ↗</a></p>
 			</div>
 		)
 	}
@@ -597,6 +420,12 @@ const pageDesc = municipio
 
 			<p id="dlg-objeto" class="text-sm leading-relaxed text-ink-muted"></p>
 
+			<div id="dlg-avance" hidden>
+				<p id="dlg-proporcion" class="mb-2 text-sm font-semibold"></p>
+				<div class="track" aria-hidden="true"><span id="dlg-barra" class="bg-accent"></span></div>
+				<p class="mt-2 text-xs text-ink-muted">El pago registrado en SECOP II no indica por sí solo el avance de la obra.</p>
+			</div>
+
 			<dl class="grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface p-4 text-xs sm:grid-cols-2">
 				<div>
 					<dt class="text-ink-subtle">Entidad</dt>
@@ -618,11 +447,12 @@ const pageDesc = municipio
 					<dt class="text-ink-subtle">Tipo / Modalidad</dt>
 					<dd id="dlg-tipo-mod" class="mt-0.5 font-medium text-ink-muted"></dd>
 				</div>
-				<div>
-					<dt class="text-ink-subtle">Firma / Actualización</dt>
-					<dd id="dlg-fechas" class="num mt-0.5 font-medium text-ink-muted"></dd>
-				</div>
 			</dl>
+			<ol aria-label="Fechas del contrato" class="flex items-center justify-between gap-3 border-t border-border pt-3 text-sm">
+				<li>Firma<strong class="block" id="dlg-firma"></strong></li>
+				<li aria-hidden="true" class="flex grow items-center"><span class="size-2 rounded-full bg-night"></span><span class="grow border-t border-dashed border-ink-muted"></span><span class="size-2 rounded-full bg-accent"></span></li>
+				<li class="text-right">Última actualización<strong class="block" id="dlg-actualizacion"></strong></li>
+			</ol>
 
 			<p
 				id="dlg-nota-cero"
@@ -655,6 +485,7 @@ const pageDesc = municipio
 	</dialog>
 
 	<script>
+		import { formatPorcentaje } from '../../lib/format';
 		const dialog = document.getElementById('dialog-contrato') as HTMLDialogElement | null;
 		const botones = document.querySelectorAll<HTMLButtonElement>('[data-contrato-detalle]');
 
@@ -679,7 +510,18 @@ const pageDesc = municipio
 					setText('dlg-valor', d.valor ?? '');
 					setText('dlg-pagado', esCero ? `${d.pagado ?? '$0'} (ver nota)` : (d.pagado ?? ''));
 					setText('dlg-tipo-mod', `${d.tipo ?? ''} · ${d.modalidad ?? ''}`);
-					setText('dlg-fechas', `${d.firma ?? 'Sin fecha'} · Act. ${d.actualizacion ?? 'N/D'}`);
+					setText('dlg-firma', d.firma || 'Sin fecha');
+					setText('dlg-actualizacion', d.actualizacion || 'Sin fecha reportada');
+					const fila = btn.closest<HTMLElement>('[data-valor-contrato]');
+					const total = Number(fila?.dataset.valorContrato);
+					const pagado = Number(fila?.dataset.valorPagado);
+					const porcentaje = pagado / total * 100;
+					const visible = total > 0 && pagado > 0 && Number.isFinite(porcentaje);
+					document.getElementById('dlg-avance')!.hidden = !visible;
+					if (visible) {
+						setText('dlg-proporcion', formatPorcentaje(porcentaje) + ' del valor del contrato pagado');
+						document.getElementById('dlg-barra')!.style.width = Math.min(100, porcentaje) + '%';
+					}
 
 					const prorrogaEl = document.getElementById('dlg-prorroga');
 					if (prorrogaEl) {

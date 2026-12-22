@@ -2,6 +2,7 @@
 	import { formatCOP, formatPorcentaje } from '../../lib/format';
 	import type { MunicipioResumen } from '../../lib/schemas';
 	import { crearNumeroAnimado } from '../../lib/tween.svelte';
+	import { seleccionMunicipal } from '../../lib/seleccionMunicipal';
 
 	interface Props {
 		municipios: MunicipioResumen[];
@@ -13,8 +14,8 @@
 		return municipios.find((m) => m.slug === preferido)?.slug ?? municipios[fallbackIndex]?.slug ?? '';
 	}
 
-	let slugA = $state(slugInicial('medellin', 0));
-	let slugB = $state(slugInicial('bogota', 1));
+	const slugA = $derived(slugInicial($seleccionMunicipal.a, 0));
+	const slugB = $derived(slugInicial($seleccionMunicipal.b, 1));
 
 	const ciudadA = $derived(
 		municipios.find((m) => m.slug === slugA) ?? municipios[0] ?? null,
@@ -23,20 +24,9 @@
 		municipios.find((m) => m.slug === slugB) ?? municipios[1] ?? municipios[0] ?? null,
 	);
 
-	function contarAtrasadas(m: MunicipioResumen): number {
-		return m.obras.filter((o) => o.estado === 'atrasada').length;
-	}
-
 	const maxInversionHab = $derived(
 		Math.max(1, ...municipios.map((m) => m.inversionPerCapitaCOP)),
 	);
-
-	const maxObrasAtrasadas = $derived(
-		Math.max(1, ...municipios.map((m) => Math.max(contarAtrasadas(m), m.obras.length))),
-	);
-
-	const atrasadasA = $derived(ciudadA ? contarAtrasadas(ciudadA) : 0);
-	const atrasadasB = $derived(ciudadB ? contarAtrasadas(ciudadB) : 0);
 
 	const propiaAAnim = crearNumeroAnimado(() => ciudadA?.plataPropiaPct ?? 0, 360);
 	const propiaBAnim = crearNumeroAnimado(() => ciudadB?.plataPropiaPct ?? 0, 360);
@@ -48,15 +38,28 @@
 	$effect(() => {
 		if (municipios.length >= 2 && slugA === slugB) {
 			const alternativa = municipios.find((m) => m.slug !== slugA);
-			if (alternativa) slugB = alternativa.slug;
+			if (alternativa) $seleccionMunicipal.b = alternativa.slug;
 		}
 	});
 </script>
 
 {#if ciudadA && ciudadB}
-	<div class="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+	{#snippet lectura(a: number, b: number, accion: string, unidad: string)}
+		<p class="relato" aria-live="polite">
+			{#if ciudadA.fechaCorte !== ciudadB.fechaCorte}
+				Los cortes son distintos. Revisa las fechas antes de comparar.
+			{:else if a === b}
+				Ambas ciudades registran el mismo valor.
+			{:else}
+				{a > b ? ciudadA.nombre : ciudadB.nombre} {accion}
+				<strong class="hallazgo">{unidad === 'pesos' ? formatCOP(Math.abs(a-b)) : unidad === 'obras' ? Math.abs(a-b) + (Math.abs(a-b) === 1 ? ' obra atrasada' : ' obras atrasadas') : Math.abs(a-b).toLocaleString('es-CO',{maximumFractionDigits:1}) + ' puntos porcentuales'}</strong>
+				más {unidad === 'pesos' ? 'por habitante ' : ''}que {a > b ? ciudadB.nombre : ciudadA.nombre}.
+			{/if}
+		</p>
+	{/snippet}
+	<div class="pt-4">
 		<!-- Selectores de ciudades -->
-		<div class="grid gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-end">
+		<div class="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-end">
 			<div class="space-y-1.5">
 				<label for="cmp-ciudad-a" class="flex items-center gap-2 text-xs font-semibold text-ink-muted">
 					<span class="h-2 w-2 rounded-full bg-accent" aria-hidden="true"></span>
@@ -64,12 +67,13 @@
 				</label>
 				<select
 					id="cmp-ciudad-a"
-					bind:value={slugA}
-					class="w-full cursor-pointer rounded-xl border border-border bg-bg px-3.5 py-2.5 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+					value={slugA}
+					onchange={e => $seleccionMunicipal.a = e.currentTarget.value}
+					class="w-full cursor-pointer border-b border-ink-muted min-h-11 py-2.5 sm:text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
 				>
 					{#each municipios as m (m.slug)}
-						<option value={m.slug} disabled={m.slug === slugB}>
-							{m.nombre} ({m.departamento})
+						<option title={m.departamento} value={m.slug} disabled={m.slug === slugB}>
+							{m.nombre}
 						</option>
 					{/each}
 				</select>
@@ -84,17 +88,18 @@
 
 			<div class="space-y-1.5">
 				<label for="cmp-ciudad-b" class="flex items-center gap-2 text-xs font-semibold text-ink-muted">
-					<span class="h-2 w-2 rounded-full bg-ink" aria-hidden="true"></span>
+					<span class="h-2 w-2 rounded-full bg-warn" aria-hidden="true"></span>
 					<span>Ciudad B</span>
 				</label>
 				<select
 					id="cmp-ciudad-b"
-					bind:value={slugB}
-					class="w-full cursor-pointer rounded-xl border border-border bg-bg px-3.5 py-2.5 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+					value={slugB}
+					onchange={e => $seleccionMunicipal.b = e.currentTarget.value}
+					class="w-full cursor-pointer border-b border-ink-muted min-h-11 py-2.5 sm:text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
 				>
 					{#each municipios as m (m.slug)}
-						<option value={m.slug} disabled={m.slug === slugA}>
-							{m.nombre} ({m.departamento})
+						<option title={m.departamento} value={m.slug} disabled={m.slug === slugA}>
+							{m.nombre}
 						</option>
 					{/each}
 				</select>
@@ -102,28 +107,29 @@
 		</div>
 
 		<!-- Filas de comparación -->
-		<div class="mt-6 divide-y divide-border rounded-xl border border-border bg-bg">
-			<!-- 1. Plata propia vs. Nación -->
-			<div class="space-y-3 p-4 sm:p-5">
+		<div class="mt-6 space-y-10">
+			<!-- 1. Ingresos propios -->
+			<div class="space-y-3">
 				<div class="flex flex-wrap items-baseline justify-between gap-2">
 					<h3 class="font-display text-sm font-semibold text-ink">
-						Plata propia vs. Nación
+						Ingresos propios
 					</h3>
 					<span class="text-[11px] text-ink-subtle">Porcentaje de ingresos propios</span>
 				</div>
 
+				{@render lectura(ciudadA.plataPropiaPct, ciudadB.plataPropiaPct, 'cubre con recursos propios', 'pp')}
 				<div class="grid gap-3 sm:grid-cols-2">
 					<div class="space-y-1.5">
-						<div class="flex items-baseline justify-between text-xs">
+						<div class="flex items-baseline justify-between text-sm">
 							<span class="font-medium text-ink">{ciudadA.nombre}</span>
 							<span class="num font-bold text-accent">
 								{formatPorcentaje(propiaAAnim.valor, { decimales: 0 })} propios
 							</span>
 						</div>
 						<div
-							class="flex h-2.5 overflow-hidden rounded-full bg-surface ring-1 ring-border"
+							class="flex h-2.5 overflow-hidden bg-panel"
 							role="img"
-							aria-label={`${ciudadA.nombre}: ${ciudadA.plataPropiaPct}% plata propia, ${ciudadA.plataNacionPct}% Nación`}
+							aria-label={`${ciudadA.nombre}: ${ciudadA.plataPropiaPct}% plata propia, ${ciudadA.otrosIngresosPct}% otros ingresos`}
 						>
 							<div
 								class="anim-bar-smooth h-full bg-accent"
@@ -131,36 +137,36 @@
 							></div>
 						</div>
 						<p class="num text-[11px] text-ink-subtle">
-							{formatPorcentaje(ciudadA.plataNacionPct, { decimales: 0 })} giros de la Nación
+							{formatPorcentaje(ciudadA.otrosIngresosPct, { decimales: 0 })} otros ingresos
 						</p>
 					</div>
 
 					<div class="space-y-1.5">
-						<div class="flex items-baseline justify-between text-xs">
+						<div class="flex items-baseline justify-between text-sm">
 							<span class="font-medium text-ink">{ciudadB.nombre}</span>
 							<span class="num font-bold text-ink">
 								{formatPorcentaje(propiaBAnim.valor, { decimales: 0 })} propios
 							</span>
 						</div>
 						<div
-							class="flex h-2.5 overflow-hidden rounded-full bg-surface ring-1 ring-border"
+							class="flex h-2.5 overflow-hidden bg-panel"
 							role="img"
-							aria-label={`${ciudadB.nombre}: ${ciudadB.plataPropiaPct}% plata propia, ${ciudadB.plataNacionPct}% Nación`}
+							aria-label={`${ciudadB.nombre}: ${ciudadB.plataPropiaPct}% plata propia, ${ciudadB.otrosIngresosPct}% otros ingresos`}
 						>
 							<div
-								class="anim-bar-smooth h-full bg-ink"
+								class="anim-bar-smooth h-full bg-warn"
 								style={`width: ${Math.max(0, Math.min(100, ciudadB.plataPropiaPct))}%`}
 							></div>
 						</div>
 						<p class="num text-[11px] text-ink-subtle">
-							{formatPorcentaje(ciudadB.plataNacionPct, { decimales: 0 })} giros de la Nación
+							{formatPorcentaje(ciudadB.otrosIngresosPct, { decimales: 0 })} otros ingresos
 						</p>
 					</div>
 				</div>
 			</div>
 
 			<!-- 2. Inversión por habitante -->
-			<div class="space-y-3 p-4 sm:p-5">
+			<div class="space-y-3">
 				<div class="flex flex-wrap items-baseline justify-between gap-2">
 					<h3 class="font-display text-sm font-semibold text-ink">
 						Inversión por habitante
@@ -168,32 +174,41 @@
 					<span class="text-[11px] text-ink-subtle">COP / año (escala relativa a las 6 ciudades)</span>
 				</div>
 
+				{@render lectura(ciudadA.inversionPerCapitaCOP, ciudadB.inversionPerCapitaCOP, 'invierte', 'pesos')}
+				{#if ciudadA.fechaCorte === ciudadB.fechaCorte}
+					<div class="relative h-2.5 bg-panel" aria-hidden="true">
+						<div class="h-full bg-accent" style:width={Math.min(ciudadA.inversionPerCapitaCOP, ciudadB.inversionPerCapitaCOP) / maxInversionHab * 100 + '%'}></div>
+						<div class="absolute inset-y-0 bg-amber-400 transition-all"
+							style:left={Math.min(ciudadA.inversionPerCapitaCOP, ciudadB.inversionPerCapitaCOP) / maxInversionHab * 100 + '%'}
+							style:width={Math.abs(ciudadA.inversionPerCapitaCOP - ciudadB.inversionPerCapitaCOP) / maxInversionHab * 100 + '%'}></div>
+					</div>
+				{/if}
 				<div class="grid gap-3 sm:grid-cols-2">
 					<div class="space-y-1.5">
-						<div class="flex items-baseline justify-between text-xs">
+						<div class="flex items-baseline justify-between text-sm">
 							<span class="font-medium text-ink">{ciudadA.nombre}</span>
 							<span class="num font-bold text-accent">
 								{formatCOP(invAAnim.valor)}/año
 							</span>
 						</div>
-						<div class="h-2.5 overflow-hidden rounded-full bg-surface ring-1 ring-border">
+						<div class="h-2.5 overflow-hidden bg-panel">
 							<div
-								class="anim-bar-smooth h-full rounded-full bg-accent"
+								class="anim-bar-smooth h-full bg-accent"
 								style={`width: ${(ciudadA.inversionPerCapitaCOP / maxInversionHab) * 100}%`}
 							></div>
 						</div>
 					</div>
 
 					<div class="space-y-1.5">
-						<div class="flex items-baseline justify-between text-xs">
+						<div class="flex items-baseline justify-between text-sm">
 							<span class="font-medium text-ink">{ciudadB.nombre}</span>
 							<span class="num font-bold text-ink">
 								{formatCOP(invBAnim.valor)}/año
 							</span>
 						</div>
-						<div class="h-2.5 overflow-hidden rounded-full bg-surface ring-1 ring-border">
+						<div class="h-2.5 overflow-hidden bg-panel">
 							<div
-								class="anim-bar-smooth h-full rounded-full bg-ink"
+								class="anim-bar-smooth h-full bg-warn"
 								style={`width: ${(ciudadB.inversionPerCapitaCOP / maxInversionHab) * 100}%`}
 							></div>
 						</div>
@@ -202,7 +217,7 @@
 			</div>
 
 			<!-- 3. Ejecución presupuestal -->
-			<div class="space-y-3 p-4 sm:p-5">
+			<div class="space-y-3">
 				<div class="flex flex-wrap items-baseline justify-between gap-2">
 					<h3 class="font-display text-sm font-semibold text-ink">
 						Ejecución presupuestal
@@ -210,32 +225,33 @@
 					<span class="text-[11px] text-ink-subtle">Porcentaje ya pagado del presupuesto</span>
 				</div>
 
+				{@render lectura(ciudadA.ejecucionPct, ciudadB.ejecucionPct, 'ha pagado', 'pp')}
 				<div class="grid gap-3 sm:grid-cols-2">
 					<div class="space-y-1.5">
-						<div class="flex items-baseline justify-between text-xs">
+						<div class="flex items-baseline justify-between text-sm">
 							<span class="font-medium text-ink">{ciudadA.nombre}</span>
 							<span class="num font-bold text-accent">
 								{formatPorcentaje(ejecAAnim.valor)}
 							</span>
 						</div>
-						<div class="h-2.5 overflow-hidden rounded-full bg-surface ring-1 ring-border">
+						<div class="h-2.5 overflow-hidden bg-panel">
 							<div
-								class="anim-bar-smooth h-full rounded-full bg-accent"
+								class="anim-bar-smooth h-full bg-accent"
 								style={`width: ${Math.max(0, Math.min(100, ciudadA.ejecucionPct))}%`}
 							></div>
 						</div>
 					</div>
 
 					<div class="space-y-1.5">
-						<div class="flex items-baseline justify-between text-xs">
+						<div class="flex items-baseline justify-between text-sm">
 							<span class="font-medium text-ink">{ciudadB.nombre}</span>
 							<span class="num font-bold text-ink">
 								{formatPorcentaje(ejecBAnim.valor)}
 							</span>
 						</div>
-						<div class="h-2.5 overflow-hidden rounded-full bg-surface ring-1 ring-border">
+						<div class="h-2.5 overflow-hidden bg-panel">
 							<div
-								class="anim-bar-smooth h-full rounded-full bg-ink"
+								class="anim-bar-smooth h-full bg-warn"
 								style={`width: ${Math.max(0, Math.min(100, ciudadB.ejecucionPct))}%`}
 							></div>
 						</div>
@@ -243,63 +259,20 @@
 				</div>
 			</div>
 
-			<!-- 4. Obras atrasadas -->
-			<div class="space-y-3 p-4 sm:p-5">
-				<div class="flex flex-wrap items-baseline justify-between gap-2">
-					<h3 class="font-display text-sm font-semibold text-ink">
-						Obras atrasadas
-					</h3>
-					<span class="text-[11px] text-ink-subtle">Conteo con rezago físico-financiero</span>
-				</div>
-
-				<div class="grid gap-3 sm:grid-cols-2">
-					<div class="space-y-1.5">
-						<div class="flex items-baseline justify-between text-xs">
-							<span class="font-medium text-ink">{ciudadA.nombre}</span>
-							<span class={`num font-bold ${atrasadasA > 0 ? 'text-alert' : 'text-ok'}`}>
-								{atrasadasA} {atrasadasA === 1 ? 'atrasada' : 'atrasadas'}
-								<span class="font-normal text-ink-subtle"> de {ciudadA.obras.length}</span>
-							</span>
-						</div>
-						<div class="h-2.5 overflow-hidden rounded-full bg-surface ring-1 ring-border">
-							<div
-								class={`anim-bar-smooth h-full rounded-full ${atrasadasA > 0 ? 'bg-alert' : 'bg-ok'}`}
-								style={`width: ${Math.max(atrasadasA > 0 ? 8 : 0, (atrasadasA / maxObrasAtrasadas) * 100)}%`}
-							></div>
-						</div>
-					</div>
-
-					<div class="space-y-1.5">
-						<div class="flex items-baseline justify-between text-xs">
-							<span class="font-medium text-ink">{ciudadB.nombre}</span>
-							<span class={`num font-bold ${atrasadasB > 0 ? 'text-alert' : 'text-ok'}`}>
-								{atrasadasB} {atrasadasB === 1 ? 'atrasada' : 'atrasadas'}
-								<span class="font-normal text-ink-subtle"> de {ciudadB.obras.length}</span>
-							</span>
-						</div>
-						<div class="h-2.5 overflow-hidden rounded-full bg-surface ring-1 ring-border">
-							<div
-								class={`anim-bar-smooth h-full rounded-full ${atrasadasB > 0 ? 'bg-alert' : 'bg-ok'}`}
-								style={`width: ${Math.max(atrasadasB > 0 ? 8 : 0, (atrasadasB / maxObrasAtrasadas) * 100)}%`}
-							></div>
-						</div>
-					</div>
-				</div>
-			</div>
 		</div>
 
 		<!-- Enlaces directos a cada lupa municipal -->
 		<div class="mt-4 grid gap-3 sm:grid-cols-2">
 			<a
 				href={`/tu-ciudad/${ciudadA.slug}`}
-				class="inline-flex items-center justify-between rounded-xl border border-border bg-bg px-4 py-2.5 text-xs font-semibold text-accent transition-colors hover:border-accent"
+				class="py-2 font-semibold text-accent hover:underline"
 			>
 				<span>Ver lupa de {ciudadA.nombre}</span>
 				<span aria-hidden="true">→</span>
 			</a>
 			<a
 				href={`/tu-ciudad/${ciudadB.slug}`}
-				class="inline-flex items-center justify-between rounded-xl border border-border bg-bg px-4 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
+				class="py-2 font-semibold text-accent hover:underline"
 			>
 				<span>Ver lupa de {ciudadB.nombre}</span>
 				<span aria-hidden="true">→</span>

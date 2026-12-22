@@ -1,11 +1,12 @@
 export const prerender = false;
 
 import type { APIRoute } from 'astro';
-import municipiosRaw from '../../../data/municipios.json';
-import { getKvJson } from '../../../lib/kv';
+import { ciudadesPara, leerContratos } from '../../../lib/ciudades';
+import { leerCorteMunicipal } from '../../../lib/corteMunicipal';
+import { porCodigo } from '../../../lib/territorios';
 import type { MunicipioResumen } from '../../../lib/schemas';
 
-const municipios = municipiosRaw as MunicipioResumen[];
+
 
 const CACHE_HEADERS = {
 	'Content-Type': 'application/json; charset=utf-8',
@@ -23,6 +24,8 @@ function normalizarClave(valor: string): string {
 export const GET: APIRoute = async ({ params, locals }) => {
 	const raw = params.codigo ?? '';
 	const clave = normalizarClave(decodeURIComponent(raw));
+	const corte = await leerCorteMunicipal(locals);
+	const municipios = ciudadesPara(corte?.zonas);
 
 	const local = municipios.find(
 		(m) =>
@@ -31,13 +34,15 @@ export const GET: APIRoute = async ({ params, locals }) => {
 			normalizarClave(m.nombre) === clave,
 	);
 
-	const desdeKv =
-		(await getKvJson<MunicipioResumen>(`municipio:${clave}`, locals)) ??
-		(local ? await getKvJson<MunicipioResumen>(`municipio:${local.codigoDane}`, locals) : null);
-
-	const resultado = desdeKv ?? local;
+	const lote = local ? await leerContratos(local.slug,locals) : null;
+	const resultado = local && {...local,contratosDestacados:lote?.contratos??[],consultaSecop:lote?.consulta};
 
 	if (!resultado) {
+		const zona = corte?.zonas.find(m=>m.id===clave) ?? porCodigo.get(clave);
+		if (zona) return Response.json({ ...zona, codigoDane:zona.id, fechaCorte:'2025-12-31',
+			consulta:corte?.consulta, fuente:'DNP · MapaInversiones, OEC, DANE y SECOP II',
+			urlOficial:'https://www.datos.gov.co/d/u3qu-swda' },
+			{headers:{...CACHE_HEADERS,'X-Colombobos-Source':corte?'kv':'snapshot'}});
 		return new Response(
 			JSON.stringify({
 				error: 'Municipio no encontrado.',
@@ -59,7 +64,8 @@ export const GET: APIRoute = async ({ params, locals }) => {
 		status: 200,
 		headers: {
 			...CACHE_HEADERS,
-			'X-Colombobos-Source': desdeKv ? 'kv' : 'snapshot',
+			'X-Colombobos-Source': corte ? 'kv' : 'snapshot',
+			'X-Colombobos-SECOP': lote?.origen ?? 'snapshot',
 		},
 	});
 };

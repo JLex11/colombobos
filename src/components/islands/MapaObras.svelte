@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatCOP, formatPorcentaje, formatPP } from '../../lib/format';
+	import { formatCOP, formatPorcentaje, formatPP, formatPresupuesto } from '../../lib/format';
 	import type { ObraPublica } from '../../lib/schemas';
 	import { crearNumeroAnimado } from '../../lib/tween.svelte';
 
@@ -14,7 +14,19 @@
 		obras.find((o) => o.estado === 'atrasada')?.id ?? obras[0]?.id ?? '';
 
 	let seleccionadaId = $state(idInicial());
-	let vista = $state<'cuadrante' | 'mapa'>('cuadrante');
+	let vista = $state<'lista' | 'cuadrante' | 'mapa'>('lista');
+	let zona = $state(false);
+	let enfasis = $state('');
+	let avisoCopia = $state('');
+
+	async function copiarPresupuesto(monto: number) {
+		try {
+			await navigator.clipboard.writeText(String(monto));
+			avisoCopia = 'Valor copiado en pesos';
+		} catch {
+			avisoCopia = 'Selecciona la cifra para copiarla.';
+		}
+	}
 
 	const obraActiva = $derived(
 		obras.find((o) => o.id === seleccionadaId) ??
@@ -131,13 +143,18 @@
 </script>
 
 {#if obras.length === 0}
-	<div class="rounded-2xl border border-border bg-surface p-6 text-sm text-ink-muted">
+	<div class="text-ink-muted">
 		No hay obras georreferenciadas disponibles para {ciudad} en este corte.
 	</div>
 {:else}
-	<div class="grid gap-6 lg:grid-cols-12 lg:items-start">
+	<div class="segments mb-4 max-sm:text-sm" role="group" aria-label="Modo de visualización de obras">
+		<button aria-pressed={vista === 'lista'} onclick={() => vista = 'lista'}>Lista</button>
+		<button aria-pressed={vista === 'cuadrante'} onclick={() => vista = 'cuadrante'}>Riesgo</button>
+		<button aria-pressed={vista === 'mapa'} onclick={() => vista = 'mapa'}>Mapa esquemático</button>
+	</div>
+	<div class="grid gap-10 lg:grid-cols-12 lg:items-start">
 		<!-- Lista interactiva de obras -->
-		<div class="space-y-3 lg:col-span-6">
+		<div class="space-y-5 lg:col-span-6 {vista !== 'lista' ? 'max-lg:hidden' : ''}">
 			{#each obras as obra (obra.id)}
 				{@const activa = obraActiva?.id === obra.id}
 				{@const meta = colorEstado(obra.estado)}
@@ -146,19 +163,15 @@
 					type="button"
 					onclick={() => (seleccionadaId = obra.id)}
 					aria-pressed={activa}
-					class={`block w-full cursor-pointer rounded-2xl border p-4 text-left transition-colors sm:p-5 ${
-						activa
-							? 'border-accent bg-surface ring-1 ring-accent/20'
-							: 'border-border bg-bg hover:border-ink-subtle hover:bg-surface/60'
-					}`}
+					class="block w-full border-l-2 py-3 pl-4 text-left transition-colors {activa ? 'border-accent' : 'border-border hover:border-ink-muted'}"
 				>
-					<div class="flex items-start justify-between gap-3">
+					<div class="flex flex-col items-start justify-between gap-2 sm:flex-row">
 						<div class="space-y-0.5">
-							<h3 class="font-display text-sm font-semibold text-ink sm:text-[15px]">
+							<h3 class="font-display text-base font-semibold text-ink">
 								{obra.nombre}
 							</h3>
 							<p class="text-xs text-ink-subtle">
-								{obra.sector} · <span class="num">{formatCOP(obra.presupuestoCOP, { compacto: true })}</span>
+								{obra.sector} · <span class="num">{formatPresupuesto(obra.presupuestoCOP)}</span>
 							</p>
 						</div>
 						<span
@@ -170,39 +183,40 @@
 
 					<div class="mt-3.5 grid gap-3 sm:grid-cols-2">
 						<div class="space-y-1">
-							<div class="flex items-baseline justify-between text-xs">
+							<div class="flex items-baseline justify-between text-sm">
 								<span class="text-ink-muted">Lo construido</span>
 								<span class={`num font-semibold ${meta.textFisico}`}>
 									{formatPorcentaje(obra.avanceFisicoPct, { decimales: 0 })}
 								</span>
 							</div>
-							<div class="h-2 overflow-hidden rounded-full bg-bg ring-1 ring-border">
+							<div class="h-2 overflow-hidden bg-panel">
 								<div
-									class={`h-full rounded-full ${meta.barFisico}`}
+									class={`h-full ${meta.barFisico}`}
 									style={`width: ${Math.max(0, Math.min(100, obra.avanceFisicoPct))}%`}
 								></div>
 							</div>
 						</div>
 
 						<div class="space-y-1">
-							<div class="flex items-baseline justify-between text-xs">
+							<div class="flex items-baseline justify-between text-sm">
 								<span class="text-ink-muted">Lo pagado</span>
 								<span class="num font-semibold text-ink">
 									{formatPorcentaje(obra.avanceFinancieroPct, { decimales: 0 })}
 								</span>
 							</div>
-							<div class="h-2 overflow-hidden rounded-full bg-bg ring-1 ring-border">
+							<div class="h-2 overflow-hidden bg-panel">
 								<div
-									class="h-full rounded-full bg-ink"
+									class="h-full bg-ink"
 									style={`width: ${Math.max(0, Math.min(100, obra.avanceFinancieroPct))}%`}
 								></div>
 							</div>
 						</div>
 					</div>
 
-					<div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5 text-[11px] text-ink-subtle">
+					<div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5 text-xs text-ink-subtle">
 						<span class="num">
-							Brecha: <strong class={brecha >= 15 ? 'text-alert' : 'text-ink-muted'}>{formatPP(brecha, { decimales: 0 })}</strong>
+							{brecha > 0 ? 'Pagos por delante' : brecha < 0 ? 'Obra por delante' : 'Avances iguales'}
+							{#if brecha !== 0} · <strong class={brecha >= 15 ? 'text-alert' : 'text-ink-muted'}>{formatPP(Math.abs(brecha), { conSigno: false, completo: true, decimales: Number.isInteger(brecha) ? 0 : 1 })}</strong>{/if}
 						</span>
 						{#if obra.retrasoMeses > 0}
 							<span class="num font-medium text-warn">
@@ -213,11 +227,15 @@
 						{/if}
 					</div>
 				</button>
+				{#if activa}
+					<a class="inline-flex min-h-11 items-center pl-4 text-sm font-semibold text-accent lg:hidden" href="#obra-activa">Ver detalles de la obra ↓</a>
+				{/if}
 			{/each}
 		</div>
 
 		<!-- Cuadrante de riesgo / Mapa SVG esquemático + ficha activa -->
-		<aside class="space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-5 lg:col-span-6">
+		<aside class="min-w-0 space-y-4 lg:col-span-6">
+			{#if vista !== 'lista'}
 			<div class="flex flex-wrap items-start justify-between gap-3">
 				<div>
 					<h3 class="font-display text-sm font-semibold text-ink">
@@ -233,40 +251,20 @@
 					{ciudad}
 				</span>
 			</div>
+			{#if vista === 'cuadrante' && obraActiva}
+				<p class="relato">Cada punto es una obra. <button class="vinculo hallazgo" aria-pressed={zona} onclick={() => zona = !zona}>Por encima de la diagonal</button> el porcentaje pagado supera el avance físico. Puede haber anticipos.</p>
+				<p class="relato">
+					En <strong>{obraActiva.nombre}</strong> se ha pagado el
+					<button class="vinculo" aria-pressed={enfasis === 'pago'} onclick={() => enfasis = enfasis === 'pago' ? '' : 'pago'}>{formatPorcentaje(obraActiva.avanceFinancieroPct)}</button>
+					y se ha construido el
+					<button class="vinculo" aria-pressed={enfasis === 'fisico'} onclick={() => enfasis = enfasis === 'fisico' ? '' : 'fisico'}>{formatPorcentaje(obraActiva.avanceFisicoPct)}</button>.
+					{#if brechaPp}
+						La diferencia es de <button class="vinculo" class:alerta={brechaPp >= 15} aria-pressed={enfasis === 'brecha'} onclick={() => enfasis = enfasis === 'brecha' ? '' : 'brecha'}>{Math.abs(brechaPp).toLocaleString('es-CO')} puntos porcentuales</button>.
+					{:else}Ambos porcentajes coinciden.{/if}
+				</p>
+			{/if}
 
-			<!-- Selector segmentado de vista -->
-			<div
-				class="inline-flex w-full rounded-xl border border-border bg-bg p-1 sm:w-auto"
-				role="group"
-				aria-label="Modo de visualización de obras"
-			>
-				<button
-					type="button"
-					aria-pressed={vista === 'cuadrante'}
-					onclick={() => (vista = 'cuadrante')}
-					class={`flex-1 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:flex-initial ${
-						vista === 'cuadrante'
-							? 'bg-accent text-bg'
-							: 'text-ink-muted hover:text-ink'
-					}`}
-				>
-					Cuadrante de riesgo
-				</button>
-				<button
-					type="button"
-					aria-pressed={vista === 'mapa'}
-					onclick={() => (vista = 'mapa')}
-					class={`flex-1 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:flex-initial ${
-						vista === 'mapa'
-							? 'bg-accent text-bg'
-							: 'text-ink-muted hover:text-ink'
-					}`}
-				>
-					Mapa esquemático
-				</button>
-			</div>
-
-			<div class="overflow-hidden rounded-xl border border-border bg-bg p-3">
+			<div class="overflow-hidden">
 				{#if vista === 'cuadrante'}
 					<svg
 						viewBox={`0 0 ${SCATTER_W} ${SCATTER_H}`}
@@ -278,7 +276,7 @@
 						<polygon
 							points={`${sx(0)},${sy(0)} ${sx(0)},${sy(100)} ${sx(100)},${sy(100)}`}
 							fill="#BE123C"
-							fill-opacity="0.06"
+							fill-opacity={zona ? .25 : .06}
 						/>
 
 						<!-- Rejilla de porcentaje -->
@@ -415,6 +413,11 @@
 							Lo pagado (%)
 						</text>
 
+						{#if obraActiva && enfasis === 'fisico'}
+							<line x1={sx(obraActiva.avanceFisicoPct)} x2={sx(obraActiva.avanceFisicoPct)} y1={sy(0)} y2={sy(obraActiva.avanceFinancieroPct)} stroke="currentColor" stroke-width="2" />
+						{:else if obraActiva && enfasis === 'pago'}
+							<line x1={sx(0)} x2={sx(obraActiva.avanceFisicoPct)} y1={sy(obraActiva.avanceFinancieroPct)} y2={sy(obraActiva.avanceFinancieroPct)} stroke="currentColor" stroke-width="2" />
+						{/if}
 						<!-- Línea vertical punteada de brecha para la obra seleccionada -->
 						{#if obraActiva && etiquetaBrecha && Math.abs(brechaPp) > 0}
 							{#key obraActiva.id}
@@ -425,7 +428,7 @@
 										x2={etiquetaBrecha.x}
 										y2={etiquetaBrecha.yFis}
 										stroke={colorBrechaActiva}
-										stroke-width="1.75"
+										stroke-width={enfasis === 'brecha' ? 4 : 1.75}
 										stroke-dasharray="3 3"
 									/>
 									<circle
@@ -474,10 +477,11 @@
 								tabindex="0"
 								aria-pressed={activa}
 								aria-label={`${obra.nombre}: ${obra.avanceFisicoPct}% construido, ${obra.avanceFinancieroPct}% pagado (${meta.label})`}
-								class="cursor-pointer outline-none"
+								class="cursor-pointer"
 								onclick={() => (seleccionadaId = obra.id)}
 								onkeydown={(e) => seleccionarConTeclado(e, obra.id)}
 							>
+								<circle {cx} {cy} r="17" fill="transparent" />
 								<title>{obra.nombre} — Construido {obra.avanceFisicoPct}% · Pagado {obra.avanceFinancieroPct}%</title>
 								{#if activa}
 									<circle {cx} {cy} r="13" fill={meta.ring} class="anim-dot-pop" style="--dot-delay: 0ms;" />
@@ -544,10 +548,11 @@
 								tabindex="0"
 								aria-pressed={activa}
 								aria-label={`${obra.nombre} (${meta.label})`}
-								class="cursor-pointer outline-none"
+								class="cursor-pointer"
 								onclick={() => (seleccionadaId = obra.id)}
 								onkeydown={(e) => seleccionarConTeclado(e, obra.id)}
 							>
+								<circle {cx} {cy} r="17" fill="transparent" />
 								<title>{obra.nombre} — {meta.label}</title>
 								{#if activa}
 									<circle {cx} {cy} r="15" fill={meta.ring} class="anim-dot-pop" style="--dot-delay: 0ms;" />
@@ -567,11 +572,21 @@
 					</svg>
 				{/if}
 			</div>
+			<label class="block text-sm text-ink-muted lg:hidden">
+				Obra seleccionada
+				<select class="block min-h-11 w-full border-b border-border text-base font-medium text-ink"
+					value={obraActiva?.id} onchange={(e) => seleccionadaId = e.currentTarget.value}>
+					{#each obras as obra}
+						<option value={obra.id}>{obra.nombre}</option>
+					{/each}
+				</select>
+			</label>
+			{/if}
 
 			{#if obraActiva}
 				{@const meta = colorEstado(obraActiva.estado)}
-				<article
-					class="space-y-3 rounded-xl border border-border bg-bg p-4"
+				<article id="obra-activa" tabindex="-1"
+					class="space-y-4"
 					aria-live="polite"
 				>
 					<div class="flex flex-wrap items-center justify-between gap-2">
@@ -581,7 +596,7 @@
 							{meta.label}
 						</span>
 						<span class="num text-xs text-ink-subtle">
-							Presupuesto: <strong class="font-medium text-ink">{formatCOP(obraActiva.presupuestoCOP, { compacto: true })}</strong>
+							Presupuesto · <strong class="font-medium text-ink">{formatPresupuesto(obraActiva.presupuestoCOP)}</strong>
 						</span>
 					</div>
 
@@ -595,7 +610,7 @@
 					</div>
 
 					<div class="grid gap-3 sm:grid-cols-2">
-						<div class="space-y-1.5 rounded-lg border border-border bg-surface p-3">
+						<div class="space-y-1.5">
 							<div class="flex items-baseline justify-between text-xs">
 								<span class="text-ink-muted">Lo construido</span>
 								<span class={`num text-sm font-bold ${meta.textFisico}`}>
@@ -610,7 +625,7 @@
 							</div>
 						</div>
 
-						<div class="space-y-1.5 rounded-lg border border-border bg-surface p-3">
+						<div class="space-y-1.5">
 							<div class="flex items-baseline justify-between text-xs">
 								<span class="text-ink-muted">Lo pagado</span>
 								<span class="num text-sm font-bold text-ink">
@@ -626,11 +641,19 @@
 						</div>
 					</div>
 
+					{#key obraActiva.id}
+						<details ontoggle={() => avisoCopia = ''} class="text-sm">
+							<summary class="vinculo py-2">Ver presupuesto en pesos</summary>
+							<strong class="num select-all">{formatCOP(obraActiva.presupuestoCOP)}</strong>
+							<button class="vinculo ml-3 min-h-11" onclick={() => copiarPresupuesto(obraActiva.presupuestoCOP)}>Copiar valor</button>
+							<span role="status" class="block">{avisoCopia}</span>
+						</details>
+					{/key}
 					<div class="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5 text-xs">
 						<p class="num text-ink-muted">
-							Brecha financiero vs. físico:
+							Pagado menos construido ·
 							<strong class={brechaPp >= 15 ? 'font-semibold text-alert' : 'font-semibold text-ink'}>
-								{formatPP(brechaPp, { decimales: 0 })}
+								{formatPP(brechaPp, { completo: true, decimales: Number.isInteger(brechaPp) ? 0 : 1 })}
 							</strong>
 							{#if obraActiva.retrasoMeses > 0}
 								<span class="text-border"> · </span>
@@ -653,6 +676,7 @@
 				</article>
 			{/if}
 
+			{#if vista !== 'lista'}
 			<!-- Leyenda -->
 			<div class="flex flex-wrap items-center gap-4 pt-1 text-xs text-ink-muted">
 				<span class="inline-flex items-center gap-1.5">
@@ -668,6 +692,7 @@
 					Entregada
 				</span>
 			</div>
+			{/if}
 		</aside>
 	</div>
 {/if}

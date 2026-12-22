@@ -1,0 +1,80 @@
+---
+import departamentos from '../../data/departamentos.json';
+import type { MunicipioResumen } from '../../lib/schemas';
+
+interface Props { municipios: MunicipioResumen[] }
+const { municipios } = Astro.props;
+// Natural Earth 1:10m, Admin 1 y Populated Places. Mismos ejes en puntos y límites:
+// x = 66 + 17 × (longitud + 79,2), y = 16 + 17 × (12,6 − latitud).
+const posiciones: Record<string, number[]> = {
+	barranquilla: [141, 44, 236, 27],
+	cartagena: [129, 53, 98, 42],
+	medellin: [128, 123, 88, 109],
+	bucaramanga: [169, 109, 236, 91],
+	bogota: [153, 152, 251, 167],
+	cali: [112, 172, 62, 185],
+};
+---
+<figure id="mapa" class="min-w-0">
+	<div class="relative mx-auto max-w-[460px]">
+		<svg class="block w-full" viewBox="0 0 360 310" aria-label="Municipios disponibles en Colombia" role="group">
+			<g class="territorio">
+				{Object.entries(departamentos).map(([nombre,d]) => {
+					const disponible = municipios.some(m => m.departamento === nombre && posiciones[m.slug]);
+					return <path d={d} data-depto={disponible ? nombre : undefined}><title>{nombre}</title></path>;
+				})}
+			</g>
+			{municipios.filter(m => posiciones[m.slug]).map(m => {
+				const [x,y,tx,ty] = posiciones[m.slug];
+				const izq = tx < x;
+				return (
+					<g data-punto={m.slug} role="button" tabindex="0" aria-label={m.nombre} aria-pressed="false">
+						<line x1={x} y1={y} x2={tx} y2={ty} stroke="currentColor" stroke-width=".9"/>
+						<circle cx={x} cy={y} r="10" fill="currentColor" opacity=".16"/>
+						<circle cx={x} cy={y} r="5" fill="currentColor" stroke="white" stroke-width="1.5"/>
+						<rect x={izq ? tx-95 : tx} y={ty-20} width={izq ? 95 : 120} height="40" fill="transparent"/>
+						<text x={tx+(izq ? -5 : 5)} y={ty+4} text-anchor={izq ? 'end' : 'start'}>{m.nombre}</text>
+					</g>
+				);
+			})}
+		</svg>
+		<output hidden aria-hidden="true" class="pointer-events-none absolute bottom-4 right-1 w-fit rounded-lg bg-white/85 px-3 py-2 text-sm font-semibold shadow-sm backdrop-blur-sm"></output>
+	</div>
+	<figcaption class="flex flex-wrap items-center justify-between text-xs text-ink-muted">
+		<button type="button" class="vinculo min-h-11 text-sm" data-ampliar aria-expanded="false">Ampliar departamento</button>
+		<a class="ml-1 inline-block underline" href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth ↗</a>
+	</figcaption>
+	<div class="mt-1" data-lectura>
+		<div aria-live="polite">
+			<p class="font-semibold"></p>
+			<p class="relato mt-1" data-diferencia></p>
+		</div>
+		<div class="flex flex-wrap items-center gap-x-5 text-sm font-semibold text-accent">
+			<a class="py-3" data-ficha>Ver ficha ↗</a>
+			<button class="min-h-11" data-comparar>Comparar con…</button>
+			<a class="py-3" href="#comparador-titulo" data-par></a>
+		</div>
+	</div>
+</figure>
+
+<style>
+	.territorio { transform-origin: var(--centro, center); transition: transform .28s var(--ease-smooth-out); }
+	path { fill: #e4eaf1; stroke: white; stroke-width: .85; stroke-linejoin: round; }
+	[data-depto] { fill: #b8cffb; cursor: zoom-in; transition: fill .16s; }
+	[data-depto]:hover { fill: #91b4fa; }
+	[data-punto] { color: #385685; cursor: pointer; }
+	text { font-weight: 600; font-size: 12.5px; fill: currentColor; stroke: white; stroke-width: 4px; paint-order: stroke; }
+	[data-punto][aria-pressed=true] { color: var(--color-accent); }
+	[data-punto][data-segunda] { color: var(--color-warn); }
+	[data-punto][aria-pressed=true] text { font-weight: 750; }
+	[data-punto]:is(:hover,:focus-visible,[data-activo]) circle:first-of-type { opacity: .38; }
+	[data-punto]:is(:focus-visible,[data-activo]) text { text-decoration: underline; }
+	[data-punto][data-oculto] { display: none; }
+	figure[data-zoom] .territorio { transform: translate(var(--dx),var(--dy)) scale(2.4); pointer-events: none; }
+	figure[data-zoom] [data-punto] { transform: translate(var(--dx),var(--dy)); }
+	figure[data-zoom] [data-punto] :is(line,text,rect) { display: none; }
+	@media (max-width: 639px) {
+		svg { max-height: 310px; }
+		text { font-size: 14px; }
+	}
+</style>
