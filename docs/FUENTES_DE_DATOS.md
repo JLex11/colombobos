@@ -20,11 +20,8 @@ Este proyecto se sostiene en **neutralidad auditable**: cada cifra publicada deb
 
 Para evitar que el sitio se quede desactualizado o mezcle opinión con datos:
 
-1. **Capa automatizable (80% — `src/data/`, Cloudflare KV y Cron Trigger):**
-   - **Macro / Series / PGN (`/` y `/sin-cuento`):** snapshots JSON versionados en `src/data/` para prerendering limpio (0 latencia, 100% auditable en Git).
-   - **Endpoints API ligeros (`/api/macro`, `/api/municipio/[codigo]`, `/api/secop`):** servidos desde **Cloudflare KV**, con refresco periódico mediante un **Cron Trigger** en Cloudflare Workers para no golpear `datos.gov.co` en cada visita y absorber rezagos o caídas temporales.
-   - **Prueba en vivo ejecutada (`2026-12-21`):** los endpoints `5phs-yqfw` (PGN), `jbjy-vk9h` (SECOP II Contratos) y `p6dx-8zbt` (SECOP II Procesos) responden `HTTP 200` sin token obligatorio. En producción conviene enviar un `X-App-Token` gratuito de Socrata para cuota dedicada y respetar los encabezados `ETag` / `Last-Modified` en el Cron Trigger.
-2. **Capa editorial curada (20% — `src/content/reformas/` y `src/data/glosario.json`):** fichas estructuradas de reformas grandes en trámite, explicaciones de 1 línea *"¿En qué te afecta?"*, límites de la analogía del hogar y argumentos simétricos `Lo que defienden` / `Lo que critican`.
+1. **Datos oficiales**. El Worker actualiza KV en segundo plano. Las páginas dinámicas y los endpoints usan el mismo corte validado. El repositorio incluye una copia de respaldo.
+2. **Revisión editorial**. fichas estructuradas de reformas grandes en trámite, explicaciones de 1 línea *"¿En qué te afecta?"*, límites de la analogía del hogar y argumentos simétricos `Lo que defienden` / `Lo que critican`.
 
 ## Esquemas verificados en vivo (`datos.gov.co` — SODA2)
 
@@ -82,16 +79,18 @@ export interface DatoFiscal<T = number> {
 - **Diferencias metodológicas:** cuando cifras de MinHacienda (PGN/SIIF), BanRep (SPNF) y DNP no coincidan, mostrar una nota breve aclarando qué metodología se está usando.
 - **Límite de Modo Casa:** incluir siempre una nota honesta aclarando que un Estado emite deuda soberana y recauda sobre su propia economía (no funciona exactamente igual que un hogar).
 
-## Cifras base unificadas para prototipo UI (referencia Stitch)
+## Actualización y recuperación
 
-Mientras se conecta el ETL en vivo con `datos.gov.co`, **todas las vistas deben compartir exactamente estas cifras de muestra** (corte `Dic 2026`) para evitar contradicciones visuales:
+El Worker de `src/worker.ts` usa el binding `DATA_KV` y el cron `0 */6 * * *` de `cloudflare.config.ts`. Hay que desplegar el Worker con ambos recursos para activar la programación. El token `SOCRATA_APP_TOKEN` es opcional. Las advertencias se registran en `[colombobos:cron]`.
 
-| Indicador | Valor unificado | Detalle de referencia |
-| --- | --- | --- |
-| Déficit fiscal (`¿Alcanza la plata?`) | `−5,1% del PIB` | Ingresos `16,2% PIB` · Gastos `21,3% PIB` · Modo Casa `$4M`: gastas `$4,2M` |
-| Deuda pública (`Lo que debemos`) | `58,4% del PIB` | `21% del PGN` solo a intereses · Tendencia 2022–2026: `+4,2 pp` · Pico 2020: `61,4%` |
-| Ejecución PGN (`Lo prometido vs. lo gastado`) | `68,2% pagado` | `100%` En papel · `81,0%` Con contrato · `68,2%` Ya pagado · `31,8%` rezago |
-| Recaudo DIAN (`¿Está entrando la plata esperada?`) | `$264,5 billones` | `96,0%` de la meta (`$275,5 B`) · Faltante: `$11,0 B` |
-| Presupuesto sin inflación vs. a plata de hoy | `+8,4%` vs. `+1,2%` | Brecha: `−7,2 pp se los comió la inflación` · Modo Casa `$4M`: `$48.000` reales vs. `$336.000` |
-| Ejemplo Reforma (`Art. 14` / `95 UVT`) | `95 UVT ≈ $4,9M/mes` | Ingreso `$5,5M/mes`: impacto `+$42.000` a `+$68.000/mes` |
-| Ejemplo Territorial (`Medellín, Antioquia`) | `64%` propios / `36%` Nación | Inversión/hab `$1.840.000/año` · Ejecución `71,4%` · Obra rezagada: `42%` construido / `78%` pagado (`9 meses`, `36 pp`) |
+- `cifras:v2` contiene PGN, PGN comparable, referencias DANE y recaudo DIAN. Los montos se almacenan en pesos. Se comprueban las sumas por sector y origen y el orden de las etapas. Si falta el IPC, se mantiene la última comparación válida. Cada indicador conserva su fecha.
+- [DANE](https://www.dane.gov.co/index.php/estadisticas-por-tema/precios-y-costos/indice-de-precios-al-consumidor-ipc) aporta el IPC anual del mismo mes y las proyecciones nacionales de los dos años. El ajuste por habitante se realiza antes de descontar inflación.
+- [DIAN](https://www.dian.gov.co/dian/cifras/Paginas/EstadisticasRecaudo.aspx) aporta recaudo bruto por seccionales en millones. La suma debe coincidir con el total anual acumulado. Al cambiar la vigencia, confirmar el archivo en `cifras.ts` y la meta del [Plan Financiero vía CARF](https://www.carf.gov.co/documents/d/guest/seguimiento-fiscal-noviembre#page=9) en `macro.json`. Se rechaza un año sin meta compatible.
+- `secop:v2:<slug>` guarda contratos trazables de seis ciudades por sede de la entidad. `secop:v2:latest` reúne hasta veinte cuando todas responden. El [atlas municipal](territorios.md) tiene su propio proceso y año de comparación.
+- Si falla una fuente, se conserva el último registro válido sin vencimiento. Si falla KV se usa el respaldo. `/api/macro` indica el origen en `X-Colombobos-Source`. Las verificaciones se calculan a partir de estos datos. Las noticias sin revisión quedan fuera del flujo.
+
+### Reproducir el corte
+
+1. Ejecutar `bun scripts/actualizar.ts` desde la raíz. Usa memoria local y regenera los respaldos solo si las consultas terminan sin errores. Para SECOP guarda cinco contratos por ciudad.
+2. Ejecutar `uv run --with xlrd python scripts/cierres.py` para cotejar las series de deuda y el balance con el [cuadro 6 de BanRep](https://www.banrep.gov.co/sites/default/files/paginas/bie.xls). El flujo de GitHub Actions lo revisa los días 1 y 15 y muestra diferencias en el registro. Para incorporar revisiones locales usar `--actualizar`. Un nuevo año exige comprobar también el presupuesto inicial, el IPC de diciembre y quién gobernaba al cierre. Las leyes presupuestales y los montos de partida están en `series.json`.
+3. Revisar diferencias, ejecutar `bun test` y `bun run build`. Las metas, proyecciones, novedades judiciales, tarifas tributarias y textos legislativos requieren revisión de las publicaciones oficiales antes de cambiar de vigencia.

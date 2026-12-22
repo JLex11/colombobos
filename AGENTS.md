@@ -78,7 +78,7 @@ Gestiónalo con `astro dev stop`, `astro dev status` y `astro dev logs`.
 ## Documentación del proyecto (lectura obligatoria)
 
 - [Arquitectura, rutas e islas Svelte 5](docs/ARQUITECTURA.md)
-- [Sistema de diseño, referencias Stitch y guía de microcopy](docs/SISTEMA_DISENO_Y_CONTENIDO.md)
+- [Design system real, guía de microcopy y referencias Stitch](DESIGN.md)
 - [Fuentes oficiales, contratos de datos y cifras base](docs/FUENTES_DE_DATOS.md)
 
 ## Documentación oficial de Astro

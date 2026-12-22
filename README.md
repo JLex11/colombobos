@@ -18,6 +18,7 @@ Medio digital de periodismo de datos fiscales enfocado en el ciudadano de a pie 
 ```bash
 bun install                 # Instalar dependencias
 bun run dev                 # Levantar servidor local
+bun scripts/actualizar.ts   # Regenerar respaldos desde las fuentes oficiales
 bun test                    # Ejecutar tests unitarios (cálculos, formato y esquemas)
 bun run build               # Compilar producción (Cloudflare Workers)
 bun run preview             # Probar el build localmente
@@ -28,8 +29,8 @@ bun run generate-types      # Generar tipos de Cloudflare Workers
 
 - [AGENTS.md](AGENTS.md) — Reglas obligatorias para agentes y colaboradores (JS mínimo, islas Svelte 5, rutas reales, `bun test`, rigor editorial).
 - [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) — Mapa de rutas, endpoints API + KV + Cron, islas Svelte 5, estructura de `src/` y roadmap por hitos.
-- [docs/SISTEMA_DISENO_Y_CONTENIDO.md](docs/SISTEMA_DISENO_Y_CONTENIDO.md) — Tokens Tailwind v4, `Inter` + `Geist`, IDs de las 10 pantallas en Stitch y guía de microcopy coloquial.
-- [docs/FUENTES_DE_DATOS.md](docs/FUENTES_DE_DATOS.md) — APIs y portales oficiales (`datos.gov.co`, BanRep, DANE, DNP, SECOP II), contrato de datos y cifras base unificadas.
+- [DESIGN.md](DESIGN.md) — Design system real verificado en código, tokens Tailwind v4, `Inter` + `Geist`, guía de microcopy coloquial y referencias históricas de Stitch.
+- [docs/FUENTES_DE_DATOS.md](docs/FUENTES_DE_DATOS.md) — APIs y portales oficiales (`datos.gov.co`, BanRep, DANE, DNP, SECOP II), validaciones, fechas de corte y actualización programada.
 
 ## Roadmap
 

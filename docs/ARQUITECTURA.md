@@ -34,20 +34,20 @@ No existe routing condicional en cliente ni vistas tipo SPA. Cada sección del p
 
 | Ruta | Vista / Propósito | Renderizado | Justificación |
 | --- | --- | --- | --- |
-| `/` | **Tu bolsillo** — Portada editorial: caja del país, presets Modo Casa, flujo del gasto y accesos destacados | `prerender = true` | Datos macro por snapshot/corte; máximo rendimiento (TTFB mínimo, 0 KB JS base). |
-| `/sin-cuento` | **Lo que no te dicen** — Comprobador de cifras, toggles (`Sin inflación`, `A plata de hoy`, `% del PIB`, `Por persona`, `En papel vs. Ya pagado`), serie multi-gobierno y los 5 trucos | `prerender = true` | Las series históricas y fórmulas viven en snapshots auditables versionados. |
+| `/` | **Tu bolsillo** — Portada editorial: caja del país, presets Modo Casa, flujo del gasto y accesos destacados | `prerender = false` | Lee el último corte validado desde KV con respaldo local. |
+| `/sin-cuento` | **Lo que no te dicen** — Comprobador de cifras, toggles (`Sin inflación`, `A plata de hoy`, `% del PIB`, `Por persona`, `En papel vs. Ya pagado`), serie multi-gobierno y los 5 trucos | `prerender = false` | Lee el último corte validado desde KV con respaldo local. |
 | `/reformas` | Índice de reformas en trámite y archivadas | `prerender = true` | Generado desde Content Collection (`src/content/reformas/`). |
 | `/reformas/[slug]` | **¿Qué cambia con esta ley?** — Stepper legislativo, filtros por perfil/impacto, slider de ingreso y bloque simétrico `¿Qué dice cada lado?` | `prerender = true` | Una página real por reforma para SEO y enlaces directos desde WhatsApp/redes. |
-| `/tarjeta` | **Arma tu tarjeta para WhatsApp** — Estudio de previsualización (1:1, 9:16, 16:9, Claro/Oscuro) y descarga | `prerender = true` | Lee parámetros opcionales (`?dato=...&tema=...`) con fallback estático listo. |
+| `/tarjeta` | **Arma tu tarjeta para WhatsApp** — Estudio de previsualización (1:1, 9:16, 16:9, Claro/Oscuro) y descarga | `prerender = false` | Lee el último corte validado desde KV con respaldo local. |
 | `/api/tarjeta.png` | Endpoint generador de imagen PNG verificable con `astro-og-canvas` + `sharp` | `prerender = false` (SSR) | Permite compartir imágenes con fuente oficial y fecha de corte no recortables. |
-| `/tu-ciudad` | **¿Y en mi municipio qué?** — Buscador por departamento/municipio y accesos a capitales principales | `prerender = true` | Formulario GET real hacia `/tu-ciudad/[municipio]` sin necesidad de JS. |
+| `/tu-ciudad` | **¿Y en mi municipio qué?** — Buscador por departamento/municipio y accesos a capitales principales | `prerender = false` | Lee el último corte validado desde KV con respaldo local. |
 | `/tu-ciudad/[municipio]` | Ficha territorial: cuentas locales (`TerriData/CIFFIT`), obras (`MapaInversiones`) y contratos (`SECOP II`) | `prerender = false` (SSR + KV) | 1.100+ municipios en Colombia y contratos refrescados periódicamente vía Cron Trigger + KV. |
 | `/api/macro` | Endpoint JSON ligero de indicadores macro unificados | `prerender = false` (SSR + KV) | Sirve snapshots refrescados por Cron sin golpear APIs oficiales por usuario. |
 | `/api/municipio/[codigo]` | Endpoint JSON ligero de cuentas locales y obras del municipio | `prerender = false` (SSR + KV) | Consulta KV (y refresca bajo demanda solo si expira o falta). |
 | `/api/secop` | Endpoint JSON ligero de contratos recientes filtrables (`?municipio=&categoria=`) | `prerender = false` (SSR + KV) | Evita exponer llamadas directas lentas a `datos.gov.co` desde el navegador. |
-| `/metodologia` | Metodología abierta, fórmulas, límites de analogías y catálogo de fuentes | `prerender = true` | Respalda neutralidad auditable desde cualquier enlace de pie de tarjeta. |
+| `/metodologia` | Metodología abierta, fórmulas, límites de analogías y catálogo de fuentes | `prerender = false` | Lee el último corte validado desde KV con respaldo local. |
 
-> **Nota de configuración Astro + Cloudflare:** `astro.config.mjs` usa `@astrojs/cloudflare`. En rutas estáticas declara explícitamente `export const prerender = true;` y en rutas dinámicas/API `export const prerender = false;`. Declara el binding de **Cloudflare KV** y el **Cron Trigger** en `cloudflare.config.ts` cuando se implemente la sincronización en el Hito 4, y emite cabeceras `Cache-Control` adecuadas (`s-maxage` + `stale-while-revalidate`).
+> **Nota de configuración Astro + Cloudflare:** `astro.config.mjs` usa `@astrojs/cloudflare`. En rutas estáticas declara explícitamente `export const prerender = true;` y en rutas dinámicas/API `export const prerender = false;`. La programación y el binding de KV están en `cloudflare.config.ts`. Consulta [el proceso de actualización](FUENTES_DE_DATOS.md#actualización-y-recuperación).
 
 ## Estrategia de islas Svelte 5 (`src/components/islands/`)
 
