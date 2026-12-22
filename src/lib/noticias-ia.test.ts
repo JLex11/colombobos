@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import macroRaw from '../data/macro.json';
-import verificacionesRaw from '../data/verificaciones.json';
+import { macroPara, respaldo, verificacionesPara } from './cifras';
+const macroRaw=macroPara(respaldo);
+const verificacionesRaw=verificacionesPara(respaldo);
 import {
 	combinarVerificaciones,
 	extraerVerificacionesConWorkersAi,
@@ -56,7 +57,7 @@ describe('noticias-ia', () => {
 		expect(oficiales[0]?.origen).toBe('oficial');
 		expect(oficiales[0]?.pagadoPct).toBe(macro.ejecucionPGN.pagadoPct);
 		expect(oficiales[1]?.id).toBe('recaudo-dian-meta');
-		expect(oficiales[1]?.faltanteLabel).toBe('Faltan $11,0 B');
+		expect(oficiales[1]?.faltanteLabel).toBe('Faltan $54,4 B');
 	});
 
 	test('extraerVerificacionesConWorkersAi parsea JSON envuelto en markdown y filtra fuera de rango', async () => {

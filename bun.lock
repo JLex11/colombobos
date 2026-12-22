@@ -10,11 +10,13 @@
         "@astrojs/rss": "^4.0.20",
         "@astrojs/sitemap": "^3.7.8",
         "@astrojs/svelte": "^9.1.7",
+        "@resvg/resvg-wasm": "2.6.2",
         "@tailwindcss/vite": "^4.3.5",
         "astro": "^7.5.2",
         "astro-iconify": "^1.3.1",
         "astro-og-canvas": "^0.13.3",
         "cf": "^1.2.0",
+        "fflate": "0.8.4",
         "sharp": "^0.35.0",
         "svelte": "^5.63.0",
         "tailwindcss": "^4.3.5",
@@ -226,6 +228,8 @@
     "@poppinss/dumper": ["@poppinss/dumper@0.6.5", "", { "dependencies": { "@poppinss/colors": "^4.1.5", "@sindresorhus/is": "^7.0.2", "supports-color": "^10.0.0" } }, "sha512-NBdYIb90J7LfOI32dOewKI1r7wnkiH6m920puQ3qHUeZkxNkQiFnXVWoE6YtFSv6QOiPPf7ys6i+HWWecDz7sw=="],
 
     "@poppinss/exception": ["@poppinss/exception@1.2.3", "", {}, "sha512-dCED+QRChTVatE9ibtoaxc+WkdzOSjYTKi/+uacHWIsfodVfpsueo3+DKpgU5Px8qXjgmXkSvhXvSCz3fnP9lw=="],
+
+    "@resvg/resvg-wasm": ["@resvg/resvg-wasm@2.6.2", "", {}, "sha512-FqALmHI8D4o6lk/LRWDnhw95z5eO+eAa6ORjVg09YRR7BkcM6oPHU9uyC0gtQG5vpFLvgpeU4+zEAz2H8APHNw=="],
 
     "@rolldown/binding-android-arm-eabi": ["@rolldown/binding-android-arm-eabi@1.5.1", "", { "os": "android", "cpu": "arm" }, "sha512-ZGJ1GJMeVhFHiNbnHbct7YzanG2lBXfP1hiKVck278QOe2jQhPttXQ+euA1UbwrR9QgL057bMzJZVICpFnbXAQ=="],
 

@@ -1,9 +1,8 @@
 export const prerender = false;
 
 import type { APIRoute } from 'astro';
-import macroFallback from '../../data/macro.json';
-import { getKvJson } from '../../lib/kv';
-import type { MacroSnapshot } from '../../lib/schemas';
+import { macroPara, respaldo } from '../../lib/cifras';
+import { leerCifras } from '../../lib/actualizar';
 
 const CACHE_HEADERS = {
 	'Content-Type': 'application/json; charset=utf-8',
@@ -11,8 +10,9 @@ const CACHE_HEADERS = {
 };
 
 export const GET: APIRoute = async ({ locals }) => {
-	const desdeKv = await getKvJson<MacroSnapshot>('macro:latest', locals);
-	const data = desdeKv ?? macroFallback;
+	const datos = await leerCifras(locals);
+	const desdeKv = datos !== respaldo;
+	const data = {...macroPara(datos),...datos};
 
 	return new Response(JSON.stringify(data), {
 		status: 200,

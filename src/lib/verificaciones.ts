@@ -16,7 +16,7 @@ export interface VerificacionCalculada extends VerificacionDebate {
 	enlaceTarjeta: string;
 }
 
-const PICO_DEUDA_2020_PCT_PIB = 61.4;
+
 
 function redondear1(valor: number): number {
 	return Math.round(valor * 10) / 10;
@@ -24,7 +24,7 @@ function redondear1(valor: number): number {
 
 export function calcularVerificacionCard(v: VerificacionDebate): VerificacionCalculada {
 	const realPct = redondear1(variacionRealPct(v.nominalPct, v.inflacionPct));
-	const brechaPP = redondear1(realPct - v.nominalPct);
+	const brechaPP = redondear1(variacionRealPct(v.nominalPct, v.inflacionPct) - v.nominalPct);
 
 	let lenteSugerida: LenteSugerida = 'real';
 	let cifraDiceLabel: string;
@@ -47,8 +47,8 @@ export function calcularVerificacionCard(v: VerificacionDebate): VerificacionCal
 		const actual = v.pibActualPct ?? 0;
 		const antes = v.pibAntesPct ?? 0;
 		const antesAnio = v.pibAntesAnio ?? 2022;
-		const picoPct = v.pibPicoPct ?? PICO_DEUDA_2020_PCT_PIB;
-		const picoAnio = v.pibPicoAnio ?? 2020;
+		const picoPct = v.pibPicoPct ?? Math.max(actual, antes);
+		const picoAnio = v.pibPicoAnio ?? Number(v.fechaCorte.slice(0,4));
 		const delta = redondear1(actual - antes);
 		cifraDiceLabel = `${formatPorcentaje(actual)} del PIB`;
 		cifraContextoLabel = `${formatPP(delta)} vs. ${antesAnio}`;

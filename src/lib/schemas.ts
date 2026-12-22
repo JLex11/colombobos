@@ -39,11 +39,7 @@ export interface MacroSnapshot {
 		gastosPctPib: number;
 		modoCasaBasePct: number;
 	};
-	deudaPublica: DatoFiscal<number> & {
-		interesesPctPgn: number;
-		tendencia2022_2026Pp: number;
-		pico2020PctPib: number;
-	};
+	deudaPublica: DatoFiscal<number>;
 	ejecucionPGN: DatoFiscal<number> & {
 		apropiadoPct: number;
 		comprometidoPct: number;
@@ -188,7 +184,8 @@ export interface MunicipioResumen {
 	departamento: string;
 	poblacion: number;
 	plataPropiaPct: number;
-	plataNacionPct: number;
+	proyeccion2026: number;
+	otrosIngresosPct: number;
 	inversionPerCapitaCOP: number;
 	ejecucionPct: number;
 	fechaCorte: string;
@@ -388,9 +385,6 @@ export function parseMacroSnapshot(input: unknown): MacroSnapshot {
 		},
 		deudaPublica: {
 			...parseDatoFiscal(deudaRaw, 'macro.deudaPublica'),
-			interesesPctPgn: exigirNumero(deudaRaw, 'interesesPctPgn', 'macro.deudaPublica'),
-			tendencia2022_2026Pp: exigirNumero(deudaRaw, 'tendencia2022_2026Pp', 'macro.deudaPublica'),
-			pico2020PctPib: exigirNumero(deudaRaw, 'pico2020PctPib', 'macro.deudaPublica'),
 		},
 		ejecucionPGN: {
 			...parseDatoFiscal(pgnRaw, 'macro.ejecucionPGN'),
@@ -608,8 +602,8 @@ export function parseContratoSecopSoda(raw: unknown): ContratoSecop {
 		estado: normalizarEstadoSecop(raw.estado_contrato),
 		tipo: limpiarTextoSoda(raw.tipo_de_contrato, 'No reportado'),
 		modalidad: limpiarTextoSoda(raw.modalidad_de_contratacion, 'No reportada'),
-		valorContrato: parseNumeroOpcionalSoda(raw.valor_del_contrato, 0),
-		valorPagado: parseNumeroOpcionalSoda(raw.valor_pagado, 0),
+		valorContrato: parseNumeroSoda(raw.valor_del_contrato),
+		valorPagado: parseNumeroSoda(raw.valor_pagado),
 		diasAdicionados: Math.max(0, Math.round(parseNumeroOpcionalSoda(raw.dias_adicionados, 0))),
 		fechaFirma,
 		ultimaActualizacion,

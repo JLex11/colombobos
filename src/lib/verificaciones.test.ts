@@ -1,13 +1,14 @@
 import { describe, expect, test } from 'bun:test';
-import verificacionesRaw from '../data/verificaciones.json';
+import {respaldo, verificacionesPara} from './cifras';
+const verificacionesRaw=verificacionesPara(respaldo);
 import { parseVerificaciones } from './schemas';
 import { calcularVerificacionCard } from './verificaciones';
 
 describe('verificaciones', () => {
-	test('parseVerificaciones valida el archivo real de src/data/verificaciones.json', () => {
+	test('parseVerificaciones valida el feed público', () => {
 		const items = parseVerificaciones(verificacionesRaw);
-		expect(items.length).toBe(6);
-		expect(items.some((v) => v.origen === 'noticia')).toBe(true);
+		expect(items.length).toBe(5);
+		expect(items.some((v) => v.origen === 'noticia')).toBe(false);
 		expect(items.some((v) => v.origen === 'oficial')).toBe(true);
 		expect(items.some((v) => v.etiquetaOjo === 'OJO AL DATO')).toBe(false);
 	});
@@ -57,7 +58,8 @@ describe('verificaciones', () => {
 	});
 
 	test('calcularVerificacionCard calcula modo inflacion y barras proporcionales', () => {
-		const [presupuesto, , , , , regional] = parseVerificaciones(verificacionesRaw);
+		const presupuesto = {...verificacionesRaw[0],nominalPct:8.4,inflacionPct:7.11};
+		const regional = {...presupuesto,nominalPct:6.5};
 
 		const cardP = calcularVerificacionCard(presupuesto);
 		expect(cardP.lenteSugerida).toBe('real');
@@ -84,21 +86,21 @@ describe('verificaciones', () => {
 
 		expect(cardPgn.lenteSugerida).toBe('pagado');
 		expect(cardPgn.cifraDiceLabel).toBe('$543,2 billones');
-		expect(cardPgn.cifraContextoLabel).toBe('68,2% pagado');
-		expect(cardPgn.brechaLabel).toBe('31,8% pendiente');
+		expect(cardPgn.cifraContextoLabel).toBe('78,3% pagado');
+		expect(cardPgn.brechaLabel).toBe('21,7% pendiente');
 
 		const dian = items.find((i) => i.id === 'recaudo-dian-meta')!;
 		const cardDian = calcularVerificacionCard(dian);
-		expect(cardDian.cifraDiceLabel).toBe('Meta $275,5 B');
-		expect(cardDian.cifraContextoLabel).toBe('$264,5 B (96,0%)');
-		expect(cardDian.brechaLabel).toBe('Faltan $11,0 B');
+		expect(cardDian.cifraDiceLabel).toBe('Meta $316,2 B');
+		expect(cardDian.cifraContextoLabel).toBe('$261,8 B (82,8%)');
+		expect(cardDian.brechaLabel).toBe('Faltan $54,4 B');
 
 		const url = new URL(`https://colombobos.co${cardDian.enlaceTarjeta}`);
 		expect(url.pathname).toBe('/tarjeta');
 		expect(url.searchParams.get('tema')).toBe('claro');
-		expect(url.searchParams.get('nominal')).toBe('Meta $275,5 B');
-		expect(url.searchParams.get('real')).toBe('$264,5 B (96,0%)');
-		expect(url.searchParams.get('brecha')).toBe('Faltan $11,0 B');
+		expect(url.searchParams.get('nominal')).toBe('Meta $316,2 B');
+		expect(url.searchParams.get('real')).toBe('$261,8 B (82,8%)');
+		expect(url.searchParams.get('brecha')).toBe('Faltan $54,4 B');
 	});
 
 	test('calcularVerificacionCard calcula modo pib usando hitos del dato', () => {
@@ -108,10 +110,10 @@ describe('verificaciones', () => {
 
 		expect(card.lenteSugerida).toBe('pib');
 		expect(card.pibAntesAnio).toBe(2022);
-		expect(card.pibPicoAnio).toBe(2020);
-		expect(card.pibPicoPct).toBe(61.4);
-		expect(card.cifraDiceLabel).toBe('58,4% del PIB');
-		expect(card.cifraContextoLabel).toBe('+4,2 pp vs. 2022');
-		expect(card.brechaLabel).toBe('Pico 2020: 61,4% del PIB');
+		expect(card.pibPicoAnio).toBe(2025);
+		expect(card.pibPicoPct).toBeCloseTo(62.90735695, 7);
+		expect(card.cifraDiceLabel).toBe('62,9% del PIB');
+		expect(card.cifraContextoLabel).toBe('+4,4 pp vs. 2022');
+		expect(card.brechaLabel).toBe('Pico 2025: 62,9% del PIB');
 	});
 });

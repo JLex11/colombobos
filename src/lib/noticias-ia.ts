@@ -10,7 +10,8 @@ export const RSS_FISCAL_COLOMBIA_URL =
 	'https://news.google.com/rss/search?q=(presupuesto+OR+%22deuda+p%C3%BAblica%22+OR+%22reforma+tributaria%22+OR+%22recaudo+DIAN%22+OR+%22ejecuci%C3%B3n+presupuestal%22)+Colombia&hl=es-419&gl=CO&ceid=CO:es-419';
 
 export const WORKERS_AI_MODELO = '@cf/meta/llama-3.1-8b-instruct-fast';
-export const INFLACION_BASE_DEFAULT_PCT = 7.11;
+import referencia from '../data/referencias.json';
+export const INFLACION_BASE_DEFAULT_PCT = referencia.ipc;
 
 export interface WorkersAiLike {
 	run(model: string, input: Record<string, unknown>): Promise<unknown>;
@@ -124,17 +125,17 @@ export function generarVerificacionesOficiales(macro: MacroSnapshot): Verificaci
 			id: 'ejecucion-pgn-caja',
 			tema: 'ejecucion',
 			origen: 'oficial',
-			titular: `Van ${totalPgnFmt} aprobados en el PGN`,
+			titular: `${totalPgnFmt} vigentes en el PGN`,
 			dondeSono: 'Seguimiento oficial de ejecución presupuestal (5phs-yqfw)',
 			fechaPublicacion: pgn.fechaCorte,
 			etiquetaOjo: 'Papel vs. Caja',
 			tipoCalculo: 'ejecucion',
-			nominalPct: 8.4,
-			inflacionPct: INFLACION_BASE_DEFAULT_PCT,
+			nominalPct: 0,
+			inflacionPct: 0,
 			montoRefLabel: totalPgnFmt,
 			comprometidoPct: pgn.comprometidoPct,
 			pagadoPct: pgn.pagadoPct,
-			loQueNoTeCuentan: `Una cosa es la plata anotada en papel y otra la que salió de caja. Con ${comprometidoFmt} contratado y ${pagadoFmt} pagado, el resto sigue sin girar.`,
+			loQueNoTeCuentan: `Una cosa es la plata anotada en papel y otra la que salió de caja. Con ${comprometidoFmt} comprometido y ${pagadoFmt} pagado, el resto sigue sin girar.`,
 			fuente: pgn.fuente,
 			urlOficial: pgn.urlOficial,
 			fechaCorte: pgn.fechaCorte,
@@ -148,14 +149,14 @@ export function generarVerificacionesOficiales(macro: MacroSnapshot): Verificaci
 			fechaPublicacion: dian.fechaCorte,
 			etiquetaOjo: 'Meta vs. Caja',
 			tipoCalculo: 'ejecucion',
-			nominalPct: 6.0,
-			inflacionPct: INFLACION_BASE_DEFAULT_PCT,
+			nominalPct: 0,
+			inflacionPct: 0,
 			montoRefLabel: `Meta ${dianMetaCorto}`,
 			valorActualLabel: dianActualCorto,
-			faltanteLabel: `Faltan ${dianFaltanteCorto}`,
+			faltanteLabel: dian.faltanteBillones >= 0 ? `Faltan ${dianFaltanteCorto}` : 'Meta superada',
 			comprometidoPct: 100.0,
 			pagadoPct: dian.cumplimientoPct,
-			loQueNoTeCuentan: `Aunque el monto en pesos es alto (${formatBillones(dian.valor)}), frente a la meta anual (${formatBillones(dian.metaBillones)}) queda un faltante de ${formatBillones(dian.faltanteBillones)}.`,
+			loQueNoTeCuentan: `La meta anual es ${formatBillones(dian.metaBillones)}. Para saber si va al ritmo previsto habría que comparar con la meta acumulada para ese mismo mes.`,
 			fuente: dian.fuente,
 			urlOficial: dian.urlOficial,
 			fechaCorte: dian.fechaCorte,

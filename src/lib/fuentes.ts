@@ -172,35 +172,6 @@ function escaparLiteralSoql(valor: string): string {
 	return valor.replace(/'/g, "''");
 }
 
-export async function fetchPgnResumen2026(
-	opciones: SodaFetchOpciones = {},
-): Promise<ResumenPgnMes | null> {
-	const fetchImpl = opciones.fetchFn ?? fetch;
-	const params = new URLSearchParams({
-		$select:
-			'anio,nombremes,vigencia,sum(apropiacionvigente) as apropiacionvigente,sum(compromisos) as compromisos,sum(obligaciones) as obligaciones,sum(pagos) as pagos',
-		$where: "anio='2026' AND vigencia='VigenciaActual'",
-		$group: 'anio,nombremes,vigencia',
-		$limit: '50',
-	});
-
-	const url = `${SODA_BASE_URL}/${DATASET_PGN}.json?${params.toString()}`;
-	const resp = await fetchImpl(url, {
-		headers: construirHeadersSoda(opciones.appToken),
-	});
-
-	if (!resp.ok) {
-		throw new Error(`Error consultando PGN (${DATASET_PGN}): HTTP ${resp.status}`);
-	}
-
-	const data = await resp.json();
-	if (!Array.isArray(data)) {
-		throw new Error(`Respuesta inválida de PGN (${DATASET_PGN}): se esperaba un arreglo.`);
-	}
-
-	return seleccionarUltimoMesPgn(data as FilaPgnSoda[]);
-}
-
 export async function fetchSecopContratosCiudad(
 	ciudad: string,
 	opciones: SecopFetchOpciones = {},
@@ -230,14 +201,15 @@ export async function fetchSecopContratosCiudad(
 			'ultima_actualizacion',
 			'urlproceso',
 		].join(','),
-		$where: `upper(ciudad) = '${escaparLiteralSoql(ciudadLimpia.toUpperCase())}' AND valor_del_contrato IS NOT NULL`,
-		$order: 'valor_del_contrato DESC',
+		$where: `upper(ciudad) = '${escaparLiteralSoql(ciudadLimpia.toUpperCase())}' AND valor_del_contrato > 0 AND fecha_de_firma IS NOT NULL AND urlproceso IS NOT NULL`,
+		$order: 'fecha_de_firma DESC, valor_del_contrato DESC, id_contrato',
 		$limit: String(limit),
 	});
 
 	const url = `${SODA_BASE_URL}/${DATASET_SECOP_CONTRATOS}.json?${params.toString()}`;
 	const resp = await fetchImpl(url, {
 		headers: construirHeadersSoda(opciones.appToken),
+		signal: AbortSignal.timeout(30000),
 	});
 
 	if (!resp.ok) {
@@ -254,7 +226,10 @@ export async function fetchSecopContratosCiudad(
 	const contratos: ContratoSecop[] = [];
 	for (const fila of data) {
 		try {
-			contratos.push(parseContratoSecopSoda(fila));
+			const c = parseContratoSecopSoda(fila);
+			if (c.valorContrato > 0 && c.valorPagado >= 0 && c.fechaFirma <= new Date().toISOString().slice(0,10) && new Date(c.fechaFirma).toISOString().slice(0,10) === c.fechaFirma
+				&& /^https:\/\/(?:[a-z0-9-]+\.)*secop\.gov\.co\//i.test(c.urlProceso)
+				&& c.ciudad.localeCompare(ciudadLimpia, 'es', {sensitivity:'base'}) === 0) contratos.push(c);
 		} catch {
 			// Omitir filas incompletas sin `id_contrato` para no tumbar el listado.
 		}

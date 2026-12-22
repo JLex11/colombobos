@@ -1,8 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import { CRON_TTL_SECONDS, ejecutarSincronizacionCron } from './cron';
+import { ejecutarSincronizacionCron } from './cron';
 import type { KvStoreLike } from './kv';
-import type { ContratoSecop, MacroSnapshot, VerificacionDebate } from './schemas';
-import type { WorkersAiLike } from './noticias-ia';
+import { respaldo, sectores, serie, validarDatos, verificacionesPara, macroPara } from './cifras';
+import { leerCifras } from './actualizar';
+import { construirPayloadTarjeta } from './tarjeta-svg';
+import { variacionRealPct } from './calculo';
+import historico from '../data/series.json';
+import { leerContratos } from './ciudades';
 
 function crearKvMock() {
 	const store = new Map<string, { value: string; ttl?: number }>();
@@ -29,195 +33,58 @@ describe('ejecutarSincronizacionCron', () => {
 		expect(res.errores[0]).toContain('DATA_KV');
 	});
 
-	test('escribe macro:latest, secop:<slug> y secop:latest con TTL 24h', async () => {
-		const { kv, store } = crearKvMock();
-		const fetchMock: typeof fetch = async (input) => {
-			const url = String(input);
-			if (url.includes('5phs-yqfw')) {
-				return new Response(
-					JSON.stringify([
-						{
-							anio: '2026',
-							nombremes: 'Noviembre',
-							vigencia: 'VigenciaActual',
-							apropiacionvigente: '543234000000000',
-							compromisos: '473172000000000',
-							obligaciones: '426253000000000',
-							pagos: '425276000000000',
-						},
-					]),
-					{ status: 200 },
-				);
-			}
-			return new Response(
-				JSON.stringify([
-					{
-						id_contrato: url.includes('MEDELL') ? 'CO1.MED.1' : 'CO1.BOG.1',
-						nombre_entidad: 'Entidad Demo',
-						ciudad: url.includes('MEDELL') ? 'Medellín' : 'Bogotá',
-						departamento: url.includes('MEDELL') ? 'Antioquia' : 'Bogotá D.C.',
-						objeto_del_contrato: 'Obra vial',
-						proveedor_adjudicado: 'Proveedor Demo',
-						estado_contrato: 'En ejecución',
-						tipo_de_contrato: 'Obra',
-						modalidad_de_contratacion: 'Licitación pública',
-						valor_del_contrato: '15000000000',
-						valor_pagado: '0',
-						dias_adicionados: '30',
-						fecha_de_firma: '2026-10-01T00:00:00.000',
-						urlproceso: { url: 'https://community.secop.gov.co/demo' },
-					},
-				]),
-				{ status: 200 },
-			);
-		};
 
-		const res = await ejecutarSincronizacionCron(
-			{ DATA_KV: kv, SOCRATA_APP_TOKEN: 'token-demo' },
-			{
-				fetchFn: fetchMock,
-				ciudades: [
-					{ slug: 'medellin', nombre: 'Medellín' },
-					{ slug: 'bogota', nombre: 'Bogotá' },
-				],
-			},
-		);
-
-		expect(res.ok).toBe(true);
-		expect(res.pgnActualizado).toBe(true);
-		expect(res.ciudadesActualizadas).toEqual(['medellin', 'bogota']);
-		expect(res.errores).toHaveLength(0);
-
-		const macroGuardado = JSON.parse(store.get('macro:latest')!.value) as MacroSnapshot;
-		expect(store.get('macro:latest')!.ttl).toBe(CRON_TTL_SECONDS);
-		expect(macroGuardado.ejecucionPGN.pagadoPct).toBeCloseTo(78.3, 1);
-		expect(macroGuardado.ejecucionPGN.fechaCorte).toBe('2026-11-01');
-
-		const med = JSON.parse(store.get('secop:medellin')!.value) as ContratoSecop[];
-		expect(med).toHaveLength(1);
-		expect(med[0]?.diasAdicionados).toBe(30);
-		expect(store.has('secop:latest')).toBe(true);
+	test('actualiza PGN sin publicar noticias ni perder IPC, soporta una ciudad caída',async()=>{
+		const {kv,store}=crearKvMock();
+		const p=respaldo.pgn;
+		const total={anio:'2026',nombremes:'Noviembre',vigencia:'VigenciaActual',inicial:p.inicial,vigente:p.vigente,compromisos:p.compromisos,obligaciones:p.obligaciones,pagos:p.pagos-10000000000000};
+		const filas=sectores.map(([sector],i)=>({anio:'2026',sector,fuente:'Nación',vigente:p.sectores[i],pagos:i===1?p.educacionPagos:0,compromisos:i===1?p.educacionCompromisos:0,obligaciones:0,inicial:0}));
+		const suma=p.sectores.reduce((s,n)=>s+n,0);
+		const detalle=[...filas,{...total,sector:'Otros',fuente:'Propios',vigente:p.propios,pagos:0,obligaciones:0,compromisos:0,inicial:0},
+			{...total,sector:'Otros',fuente:'Nación',vigente:p.vigente-suma-p.propios,compromisos:p.compromisos-p.educacionCompromisos,pagos:total.pagos-p.educacionPagos},
+			{anio:'2025',sector:'EDUCACION',vigente:p.educacionAnterior},{anio:'2025',sector:'Otros',vigente:p.anterior-p.educacionAnterior}];
+		const opciones={ciudades:[{nombre:'Cali',slug:'cali'},{nombre:'Medellín',slug:'medellin'}],fetchFn:(async(input:RequestInfo|URL)=>{
+			const url=new URL(String(input));
+			if(url.pathname.includes('5phs-yqfw'))return Response.json(url.searchParams.get('$group')?.includes('sector')?detalle:[total,{...total,anio:'2025',vigente:p.anterior}]);
+			if(!url.href.includes('MEDELL'))return new Response(null,{status:503});
+			return Response.json([{id_contrato:'CO1.PCCNTR.123',ciudad:'Medellín',valor_del_contrato:'12345',valor_pagado:'0',fecha_de_firma:'2026-10-30',urlproceso:{url:'https://community.secop.gov.co/test'}}]);
+		}) as typeof fetch};
+		const resultado=await ejecutarSincronizacionCron({DATA_KV:kv},opciones);
+		expect(resultado.pgnActualizado).toBe(true);
+		expect(resultado.errores.join()).toContain('IPC');
+		expect(resultado.ciudadesActualizadas).toEqual(['medellin']);
+		expect(store.get('secop:v2:medellin')?.ttl).toBeUndefined();
+		expect((await leerContratos('medellin',kv))?.contratos[0].valorContrato).toBe(12345);
+		expect((await leerContratos('cali',kv))?.origen).toBe('snapshot');
+		const datos=await leerCifras(kv);
+		expect(datos.pgn.pagos).toBe(total.pagos);
+		expect(datos.referencia).toEqual(respaldo.referencia);
+		expect(verificacionesPara(datos).every(v=>v.origen==='oficial')).toBe(true);
+		expect(verificacionesPara(datos)[1].pagadoPct).toBe(macroPara(datos).ejecucionPGN.pagadoPct);
+		expect(construirPayloadTarjeta({datos,dato:'ejecucion-pgn'}).cifraPrincipal).toContain('76,4%');
+		detalle.pop();
+		expect((await ejecutarSincronizacionCron({DATA_KV:kv},opciones)).pgnActualizado).toBe(false);
+		expect(await leerCifras(kv)).toEqual(datos);
 	});
 
-	test('tolera fallo parcial de una ciudad sin abortar las demás', async () => {
-		const { kv, store } = crearKvMock();
-		const fetchMock: typeof fetch = async (input) => {
-			const url = String(input);
-			if (url.includes('5phs-yqfw')) {
-				return new Response('Error upstream', { status: 503 });
-			}
-			if (url.includes('CALI')) {
-				return new Response('Timeout', { status: 504 });
-			}
-			return new Response(
-				JSON.stringify([
-					{
-						id_contrato: 'CO1.MED.2',
-						nombre_entidad: 'Alcaldía de Medellín',
-						ciudad: 'Medellín',
-						departamento: 'Antioquia',
-						objeto_del_contrato: 'Colegio público',
-						proveedor_adjudicado: 'Unión Temporal',
-						estado_contrato: 'Modificado',
-						tipo_de_contrato: 'Obra',
-						modalidad_de_contratacion: 'Licitación pública',
-						valor_del_contrato: '8000000000',
-						valor_pagado: '2000000000',
-						dias_adicionados: '0',
-						fecha_de_firma: '2026-09-10T00:00:00.000',
-						urlproceso: { url: 'https://community.secop.gov.co/med2' },
-					},
-				]),
-				{ status: 200 },
-			);
-		};
-
-		const res = await ejecutarSincronizacionCron(
-			{ DATA_KV: kv },
-			{
-				fetchFn: fetchMock,
-				ciudades: [
-					{ slug: 'medellin', nombre: 'Medellín' },
-					{ slug: 'cali', nombre: 'Cali' },
-				],
-			},
-		);
-
-		expect(res.ok).toBe(true);
-		expect(res.pgnActualizado).toBe(false);
-		expect(res.ciudadesActualizadas).toEqual(['medellin']);
-		expect(res.verificacionesActualizadas).toBe(true);
-		expect(res.errores.length).toBeGreaterThanOrEqual(2);
-		expect(store.has('secop:medellin')).toBe(true);
-		expect(store.has('secop:cali')).toBe(false);
-		expect(store.has('verificaciones:latest')).toBe(true);
+	test('descarta KV malformado, datos imposibles y cortes no comparables',async()=>{
+		const {kv}=crearKvMock();
+		await kv.put('cifras:v2','{"pgn":{}}');
+		expect(await leerCifras(kv)).toEqual(respaldo);
+		for(const cambio of [{pagos:1e15},{vigente:null},{sectores:[]},{fecha:'2099-01-31'},{compromisos:-1}]){
+			expect(()=>validarDatos({...respaldo,pgn:{...respaldo.pgn,...cambio} as typeof respaldo.pgn})).toThrow();
+		}
+		expect(()=>validarDatos({...respaldo,referencia:{...respaldo.referencia,fecha:'2025-12-31'}})).toThrow();
 	});
 
-	test('sincroniza RSS + Workers AI y escribe verificaciones:latest en DATA_KV', async () => {
-		const { kv, store } = crearKvMock();
-		const rssXml = `<?xml version="1.0"?><rss><channel><item><title>Gasto en vias sube 9,5% - Portafolio</title><link>https://www.portafolio.co/vias</link><pubDate>Mon, 21 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>`;
-
-		const fetchMock: typeof fetch = async (input) => {
-			const url = String(input);
-			if (url.includes('rss.demo')) {
-				return new Response(rssXml, { status: 200 });
-			}
-			if (url.includes('5phs-yqfw')) {
-				return new Response(
-					JSON.stringify([
-						{
-							anio: '2026',
-							nombremes: 'Noviembre',
-							vigencia: 'VigenciaActual',
-							apropiacionvigente: '543200000000000',
-							compromisos: '450000000000000',
-							obligaciones: '400000000000000',
-							pagos: '380000000000000',
-						},
-					]),
-					{ status: 200 },
-				);
-			}
-			return new Response(JSON.stringify([]), { status: 200 });
-		};
-
-		const aiMock: WorkersAiLike = {
-			async run() {
-				return {
-					response: JSON.stringify([
-						{
-							indice: 1,
-							titular: 'Gasto en vías sube 9,5%',
-							nominalPct: 9.5,
-							tema: 'regiones',
-							montoRefLabel: '+9,5% nominal',
-							loQueNoTeCuentan: 'Con inflación cerca de 7,11%, el alza real es menor.',
-						},
-					]),
-				};
-			},
-		};
-
-		const res = await ejecutarSincronizacionCron(
-			{ DATA_KV: kv, AI: aiMock },
-			{
-				fetchFn: fetchMock,
-				ciudades: [{ slug: 'medellin', nombre: 'Medellín' }],
-				rssUrl: 'https://rss.demo/fiscal',
-			},
-		);
-
-		expect(res.ok).toBe(true);
-		expect(res.pgnActualizado).toBe(true);
-		expect(res.verificacionesActualizadas).toBe(true);
-		expect(res.totalVerificaciones).toBe(6);
-		expect(res.errores).toHaveLength(0);
-
-		const entry = store.get('verificaciones:latest')!;
-		expect(entry.ttl).toBe(CRON_TTL_SECONDS);
-		const guardadas = JSON.parse(entry.value) as VerificacionDebate[];
-		expect(guardadas.some((v) => v.id.startsWith('rss-'))).toBe(true);
-		const pgnCard = guardadas.find((v) => v.id === 'ejecucion-pgn-caja')!;
-		expect(pgnCard.pagadoPct).toBeCloseTo(70.0, 1);
+	test('los cierres históricos se reproducen a partir de montos y del IPC',()=>{
+		const montos=historico.presupuestoInicial;
+		for(const [i,p] of serie.puntos.entries()){
+			expect(p.anio).toBe(2010+i);
+			expect(p.variacionNominalPct).toBeCloseTo(100*(montos[i+1]/montos[i]-1),8);
+			expect(p.variacionRealPct).toBeCloseTo(variacionRealPct(p.variacionNominalPct,p.inflacionPct),8);
+		}
+		expect(Math.max(...serie.puntos.map(p=>p.deudaPctPib))).toBe(verificacionesPara(respaldo)[3].pibPicoPct!);
+		expect(serie.puntos.at(-1)?.deudaPctPib).toBe(macroPara(respaldo).deudaPublica.valor);
 	});
 });

@@ -1,9 +1,8 @@
 export const prerender = false;
 
 import type { APIRoute } from 'astro';
-import verificacionesFallback from '../../data/verificaciones.json';
-import { getKvJson } from '../../lib/kv';
-import { parseVerificaciones, type VerificacionDebate } from '../../lib/schemas';
+import { verificacionesPara, respaldo } from '../../lib/cifras';
+import { leerCifras } from '../../lib/actualizar';
 import { calcularVerificacionCard } from '../../lib/verificaciones';
 
 const CACHE_HEADERS = {
@@ -12,21 +11,9 @@ const CACHE_HEADERS = {
 };
 
 export const GET: APIRoute = async ({ locals }) => {
-	const desdeKv = await getKvJson<unknown>('verificaciones:latest', locals);
-	let source: 'kv' | 'snapshot' = 'snapshot';
-	let base: VerificacionDebate[];
-
-	if (desdeKv !== null) {
-		try {
-			base = parseVerificaciones(desdeKv);
-			source = 'kv';
-		} catch {
-			base = parseVerificaciones(verificacionesFallback);
-		}
-	} else {
-		base = parseVerificaciones(verificacionesFallback);
-	}
-
+	const datos = await leerCifras(locals);
+	const source = datos===respaldo?'snapshot':'kv';
+	const base = verificacionesPara(datos);
 	const items = base.map(calcularVerificacionCard);
 
 	return new Response(JSON.stringify({ source, items }), {

@@ -1,12 +1,11 @@
 export const prerender = false;
 
 import type { APIRoute } from 'astro';
-import municipiosRaw from '../../data/municipios.json';
+import { municipios, leerContratos } from '../../lib/ciudades';
 import { DATASET_SECOP_CONTRATOS, NOTA_PAGOS_SECOP } from '../../lib/fuentes';
-import { getKvJson } from '../../lib/kv';
 import type { ContratoSecop, MunicipioResumen } from '../../lib/schemas';
 
-const municipios = municipiosRaw as MunicipioResumen[];
+
 
 const CACHE_HEADERS = {
 	'Content-Type': 'application/json; charset=utf-8',
@@ -38,25 +37,26 @@ export const GET: APIRoute = async ({ url, locals }) => {
 	const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(Math.round(limitRaw), 1), 50) : 10;
 
 	if (!municipioParam) {
-		const desdeKv = await getKvJson<ContratoSecop[]>('secop:latest', locals);
+		const lote = await leerContratos('latest',locals);
+		const desdeKv = lote?.contratos;
 		const contratosBase =
 			desdeKv ??
 			municipios
 				.flatMap((m) => m.contratosDestacados)
-				.sort((a, b) => b.valorContrato - a.valorContrato);
+				.sort((a, b) => b.fechaFirma.localeCompare(a.fechaFirma));
 
 		return new Response(
 			JSON.stringify({
 				municipio: null,
 				fuente: `SECOP II · datos.gov.co (${DATASET_SECOP_CONTRATOS})`,
-				notaPagos: NOTA_PAGOS_SECOP,
+				notaPagos: NOTA_PAGOS_SECOP, consulta:lote?.consulta,
 				contratos: contratosBase.slice(0, limit),
 			}),
 			{
 				status: 200,
 				headers: {
 					...CACHE_HEADERS,
-					'X-Colombobos-Source': desdeKv ? 'kv' : 'snapshot',
+					'X-Colombobos-Source': lote?.origen ?? 'snapshot',
 				},
 			},
 		);
@@ -77,7 +77,8 @@ export const GET: APIRoute = async ({ url, locals }) => {
 		);
 	}
 
-	const desdeKv = await getKvJson<ContratoSecop[]>(`secop:${encontrado.slug}`, locals);
+	const lote = await leerContratos(encontrado.slug,locals);
+	const desdeKv = lote?.contratos;
 	const contratos = (desdeKv ?? encontrado.contratosDestacados).slice(0, limit);
 
 	return new Response(
@@ -89,14 +90,14 @@ export const GET: APIRoute = async ({ url, locals }) => {
 				departamento: encontrado.departamento,
 			},
 			fuente: `SECOP II · datos.gov.co (${DATASET_SECOP_CONTRATOS})`,
-			notaPagos: NOTA_PAGOS_SECOP,
+			notaPagos: NOTA_PAGOS_SECOP, consulta:lote?.consulta,
 			contratos,
 		}),
 		{
 			status: 200,
 			headers: {
 				...CACHE_HEADERS,
-				'X-Colombobos-Source': desdeKv ? 'kv' : 'snapshot',
+				'X-Colombobos-Source': lote?.origen ?? 'snapshot',
 			},
 		},
 	);

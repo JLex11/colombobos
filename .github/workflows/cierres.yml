@@ -1,0 +1,19 @@
+name: Auditar cierres fiscales
+on:
+  schedule:
+    - cron: '17 12 1,15 * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  banrep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m pip install xlrd==2.0.2
+      - run: python scripts/cierres.py --actualizar
+      - name: Detectar revisiones pendientes
+        run: git diff --exit-code -- src/data/series.json src/data/macro.json

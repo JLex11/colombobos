@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import glosarioData from '../data/glosario.json';
-import macroData from '../data/macro.json';
+import { macroPara, respaldo } from './cifras';
+const macroData = macroPara(respaldo);
 import {
 	parseContratoSecopSoda,
 	parseDatoFiscal,
@@ -103,6 +104,10 @@ describe('parseSeriesHistoricas y parseTrucos', () => {
 });
 
 describe('parseContratoSecopSoda', () => {
+	test('un pago sin reportar no se convierte en cero', () => {
+		expect(() => parseContratoSecopSoda({id_contrato:'abc',valor_del_contrato:'100',valor_pagado:null})).toThrow();
+	});
+
 	test('normaliza trampas reales de jbjy-vk9h', () => {
 		const c = parseContratoSecopSoda({
 			id_contrato: 'CO1.PCCNTR.7969114',
@@ -147,10 +152,10 @@ describe('snapshots reales del proyecto', () => {
 
 	test('macro.json cumple el esquema y las sumas de flujo cierran en 100%', () => {
 		const m = parseMacroSnapshot(macroData);
-		expect(m.deficitFiscal.valor).toBe(-5.1);
-		expect(m.deudaPublica.valor).toBe(58.4);
-		expect(m.ejecucionPGN.pagadoPct).toBe(68.2);
-		expect(m.recaudoDIAN.valor).toBe(264.5);
+		expect(m.deficitFiscal.valor).toBeCloseTo(-6.35440183, 7);
+		expect(m.deudaPublica.valor).toBeCloseTo(62.90735695, 7);
+		expect(m.ejecucionPGN.pagadoPct).toBeCloseTo(78.3,1);
+		expect(m.recaudoDIAN.valor).toBeCloseTo(261.819387627816,7);
 
 		const sumaSector = m.flujoGasto.porSector.reduce((acc, item) => acc + item.porcentaje, 0);
 		const sumaOrigen = m.flujoGasto.porOrigen.reduce((acc, item) => acc + item.porcentaje, 0);
