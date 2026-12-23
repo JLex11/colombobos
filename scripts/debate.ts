@@ -30,9 +30,10 @@ if (noticias.length && process.argv.includes('--proponer')) {
 			: typeof fila;
 		console.log('Clasificación:', JSON.stringify(campos));
 	}
-	const { indice } = await leerRespaldo();
+	const { indice, cortes } = await leerRespaldo();
+	const archivo = indice.anios.flatMap(anio => [...cortes[anio].historias].reverse());
 	const nuevas = prepararDebate(noticias, seleccion, indice,
-		(fila, motivo) => console.log('Resultado de clasificación', fila, motivo));
+		(fila, motivo) => console.log('Resultado de clasificación', fila, motivo), archivo);
 	console.log('Propuestas pendientes de revisión:', nuevas.length);
 	if (nuevas.length) {
 		const registros = debate.parse([...nuevas, ...anteriores].slice(0,30));

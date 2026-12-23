@@ -60,5 +60,6 @@ jobs:
             La IA seleccionó candidatos. Al integrar se publicarán en «En el debate».
             - [ ] Abrir cada enlace y cotejar el titular, la fuente, la fecha y el porcentaje.
             - [ ] Revisar la pregunta de contexto y el periodo del hallazgo asociado.
+            - [ ] Si hay contraste numérico, cotejar el indicador, el denominador, el corte y el redondeo con la fuente oficial.
             - [ ] Quitar los registros dudosos y dejar hallazgo en null si no es comparable.
             - [ ] Confirmar que ninguna afirmación de prensa se presenta como dato verificado.

@@ -15,7 +15,8 @@ import trucosRaw from '../data/trucos.json';
 import { parseTrucos } from '../lib/schemas';
 import { calcularVerificacionCard } from '../lib/verificaciones';
 import Historia from '../components/hallazgos/Historia.astro';
-import { leerPortada } from '../lib/hallazgos/lectura';
+import { leerAnio, leerPortada } from '../lib/hallazgos/lectura';
+import { anioDe } from '../lib/hallazgos/archivo';
 import { temas } from '../lib/hallazgos/modelo';
 import { seleccionar } from '../lib/hallazgos/seleccion';
 import titulares from '../data/debate.json';
@@ -23,12 +24,17 @@ import { leerAprobadas } from '../lib/hallazgos/debate';
 import { agruparTitulares } from '../lib/hallazgos/compararTitulares';
 import Debate from '../components/hallazgos/Debate.astro';
 
-const { historias, version } = await leerPortada(Astro.locals);
+const indice = await leerPortada(Astro.locals);
+const { historias, version } = indice;
 Astro.response.headers.set('X-Hallazgos-Version', String(version));
 const { tema, seleccion } = seleccionar(historias, Astro.url.searchParams.get('tema'));
 const [principal, ...otras] = seleccion;
 const cantidad = Object.keys(temas).length - 1;
 const grupos = tema ? [] : agruparTitulares(leerAprobadas(titulares));
+const faltantes = new Set(grupos.flatMap(g => g.notas.flatMap(n =>
+	n.hallazgo && !historias.some(h => h.slug === n.hallazgo) ? [anioDe(n.hallazgo)!] : [])));
+const archivos = await Promise.all([...faltantes].map(anio => leerAnio(Astro.locals, indice, anio)));
+const referencias = historias.concat(...archivos);
 const trucos = parseTrucos(trucosRaw);
 const verificaciones = verificacionesPara(datos).map(calcularVerificacionCard);
 ---
@@ -66,7 +72,7 @@ const verificaciones = verificacionesPara(datos).map(calcularVerificacionCard);
 			{otras.slice(cantidad).map(historia => <Historia {historia} />)}
 		</div>
 	</details>}
-	{grupos.length > 0 && <Debate {grupos} />}
+	{grupos.length > 0 && <Debate {grupos} {referencias} />}
 	<section id="comprobador-libre" class="mt-section" tabindex="-1" aria-label="Calculadora libre de cifras">
 		<ComprobadorCifras {datos} client:visible />
 	</section>

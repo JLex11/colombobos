@@ -1,6 +1,7 @@
 import { z } from 'astro/zod';
 import { parsearRssItems, extraerTextoRespuestaAi, WORKERS_AI_MODELO, type WorkersAiLike } from '../noticias-ia';
-import { anioDe, type Portada } from './archivo';
+import { anioDe, type Portada, type Publicacion } from './archivo';
+import { contraste } from './contraste';
 
 const noticia = z.object({
 	titulo: z.string().trim().min(8).max(320),
@@ -100,7 +101,7 @@ export async function clasificar(noticias: Noticia[], ai: WorkersAiLike) {
 }
 
 export function prepararDebate(noticias: Noticia[], respuesta: unknown[], indice: Portada,
-	informar?: (fila: number, motivo: string) => void): Borrador[] {
+	informar?: (fila: number, motivo: string) => void, archivo: Publicacion[] = []): Borrador[] {
 	const seleccion = new Map<string,Borrador>();
 	for (const [i,candidato] of respuesta.entries()) {
 		const registrar = (motivo: string) => informar?.(i+1,motivo);
@@ -116,13 +117,18 @@ export function prepararDebate(noticias: Noticia[], respuesta: unknown[], indice
 		if (!contexto) { registrar('Categoría sin correspondencia'); continue; }
 		if (seleccion.has(original.enlace)) { registrar('Enlace repetido'); continue; }
 		if (seleccion.size >= 3) { registrar('Cupo de tres propuestas completo'); continue; }
-		const { indicador, lectura } = contexto;
-		const [id] = contrastes[indicador];
 		const anios = original.titulo.match(/\b20\d{2}\b/g) ?? [original.fechaISO.slice(0,4)];
-		const hallazgo = indice.historias.find(h => h.id === id &&
+		const cita = { ...original, porcentaje };
+		const exacto = [...indice.historias,...archivo].find(h =>
+			(h.id === contrastes[contexto.indicador][0] || (contexto.indicador === 'presupuesto' && h.id === 'etapas')) &&
+			contraste(cita,h));
+		const indicador = exacto?.id === 'etapas' ? 'ejecucion' : contexto.indicador;
+		const lectura = indicador === 'ejecucion' ? contrastes.ejecucion[1] : contexto.lectura;
+		const [id] = contrastes[indicador];
+		const hallazgo = exacto?.slug ?? indice.historias.find(h => h.id === id &&
 			anios.every(anio => anio === anioDe(h.slug)))?.slug ?? null;
 		seleccion.set(original.enlace, borrador.parse({ ...original, porcentaje, lectura, hallazgo }));
-		registrar('Aceptada como ' + indicador);
+		registrar('Aceptada como ' + indicador + (exacto ? ' · Contraste con ' + exacto.slug : ' · Sin contraste numérico'));
 	}
 	return [...seleccion.values()];
 }

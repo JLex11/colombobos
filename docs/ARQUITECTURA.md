@@ -104,6 +104,8 @@ La selección de prensa se mantiene fuera del archivo fiscal. La lectura de titu
 
 En cada visita sin filtro, `compararTitulares.ts` recorre las notas aprobadas de más a menos recientes. Las notas de revisiones anteriores pueden completar un grupo aunque ya haya tres bloques visibles. `Debate.astro` muestra los titulares comparables en paralelo con una sola pregunta, sin solicitudes adicionales a la IA ni cambios en el JSON aprobado.
 
+`contraste.ts` usa reglas deterministas tanto en el borrador de Actions como en el servidor. El borrador prioriza un corte compatible de la portada o el archivo y conserva su enlace en `hallazgo`. La página busca esa revisión en la portada y solo lee los años faltantes de las notas visibles, una vez por año. Si la referencia se retira durante la revisión o no se puede recuperar, no se sustituye por una cifra de otro corte. Cada titular se evalúa por separado. Solo se comparte el resultado cuando es idéntico para todas las notas del grupo.
+
 ```mermaid
 sequenceDiagram
     participant GH as debate.yml

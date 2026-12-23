@@ -137,6 +137,20 @@ Se excluyen rangos ambiguos, titulares con varios porcentajes y menciones de pun
 
 La clasificación de prensa admite índices numéricos o escritos como dígitos. Para comparar el porcentaje se ignora únicamente el espacio antes de `%` y se guarda el texto original del RSS. Las etiquetas «IVA», «salud» y «aportes a salud» solo se interpretan como tarifas si el titular aporta contexto tributario o de cotización. Estas preguntas quedan sin enlace a un indicador oficial. Actions registra el resultado por fila, incluido el límite de tres propuestas.
 
+### Contraste de titulares con cifras oficiales
+
+El contraste usa las cifras numéricas del gráfico archivado y conserva sus fuentes y fechas de corte. La IA propone el tema y el porcentaje literal. Las reglas requieren una frase reconocida con periodo explícito y una base comparable. La fecha de publicación de la noticia no reemplaza el periodo de la cifra. Se descartan referencias con cortes posteriores al titular.
+
+| Indicador | Comparación admitida |
+| --- | --- |
+| PGN | Pagos, obligaciones o compromisos acumulados sobre el presupuesto nacional vigente al mismo mes y año. |
+| DIAN | Recaudo bruto acumulado frente a la meta anual al mismo mes y año. |
+| SECOP II | Proporción de contratos directos por cantidad entre contratos de valor positivo al mismo mes y año. |
+| BanRep | Saldo de deuda bruta del Gobierno Nacional Central al cierre del año citado como porcentaje del PIB. |
+| CARF | Meta del Gobierno o proyección del CARF para el déficit anual del Gobierno Nacional Central como porcentaje del PIB, cada una con su propia referencia. |
+
+Se compara al nivel de precisión del titular. Si hay diferencia, se expresa en puntos porcentuales a partir de las cifras mostradas. La coincidencia numérica no verifica el resto de la noticia. No se contrastan tarifas con ingresos recaudados, porcentajes con puntos porcentuales, ni proyecciones con cierres observados. El revisor puede dejar `hallazgo` en `null` para retirar la comparación.
+
 ### Recaudo por impuesto y seccional
 
 La página `/recaudo` y `/api/macro` usan el mismo corte de la DIAN. En `dian.detalle`, cada posición de `seccionales[].porImpuesto` corresponde al mismo índice de `impuestos`. Los nombres siguen el catálogo de [columnas de la DIAN](../src/lib/dian.ts). Conservamos por separado aduanas, impuestos y Grandes Contribuyentes. La seccional identifica el registro del pago, no su origen económico.
