@@ -1,5 +1,5 @@
 {
-	"version": 3,
+	"version": 4,
 	"historias": [
 		{
 			"id": "etapas",
@@ -440,7 +440,7 @@
 				"El 79,7% de los contratos de SECOP II se firmó por contratación directa",
 				"¿Cuánto pesa la contratación directa en SECOP II?"
 			],
-			"resumen": "De 1.009.871 contratos registrados, 804.990 fueron directos. Cada contrato cuenta una vez, sin importar su valor.",
+			"resumen": "De 1.009.872 contratos registrados, 804.991 fueron directos. Cada contrato cuenta una vez, sin importar su valor.",
 			"contexto": "Contamos contratos firmados desde enero con valor positivo, incluidos los directos con ofertas. Una proporción alta no demuestra irregularidades.",
 			"fuentes": [
 				{
@@ -454,13 +454,14 @@
 			"pie": "Contratos directos sobre el total de contratos",
 			"grafico": {
 				"tipo": "waffle",
-				"porcentaje": 79.71216125623965,
+				"porcentaje": 79.71218134575471,
 				"nombre": "por contratación directa"
 			},
-			"magnitud": 0.7971216125623966,
-			"slug": "directa-2026-11",
-			"revision": 1,
-			"publicada": "2026-12-22"
+			"magnitud": 0.7971218134575472,
+			"desdeVersion": 4,
+			"slug": "directa-2026-11-r2",
+			"revision": 2,
+			"publicada": "2026-12-30"
 		},
 		{
 			"id": "entidades-directa",
@@ -498,7 +499,7 @@
 				"¿Qué entidades firmaron más contratos directos?",
 				"Cinco entidades concentran el 8,1% de los contratos directos"
 			],
-			"resumen": "Estas cinco entidades firmaron 65.090 de los 804.990 contratos directos registrados en SECOP II.",
+			"resumen": "Estas cinco entidades firmaron 65.090 de los 804.991 contratos directos registrados en SECOP II.",
 			"contexto": "Contamos contratos firmados desde enero con valor positivo, incluidos los directos con ofertas. Una proporción alta no demuestra irregularidades. Comparamos entidades con al menos 100 contratos. Dividimos sus contratos directos por todos los directos del país, sin ponderar por monto.",
 			"fuentes": [
 				{
@@ -516,30 +517,31 @@
 				"filas": [
 					{
 						"nombre": "INSTITUCIÓN UNIVERSITARIA ITM · 17.715",
-						"valor": 2.2006484552603136
+						"valor": 2.200645721504961
 					},
 					{
 						"nombre": "DISTRITO ESPECIAL INDUSTRIAL Y PORTUARIO DE BARRANQUILLA · 14.325",
-						"valor": 1.7795252114933104
+						"valor": 1.7795230008782708
 					},
 					{
 						"nombre": "ALCALDÍA DEL DISTRITO TURÍSTICO Y CULTURAL DE CARTAGENA DE INDIAS · 12.827",
-						"valor": 1.5934359433036436
+						"valor": 1.593433963857981
 					},
 					{
 						"nombre": "(Secretaría Distrital de Integración Social) · 10.523",
-						"valor": 1.3072212077168661
+						"valor": 1.307219583821434
 					},
 					{
 						"nombre": "AGENCIA NACIONAL DE TIERRAS - ANT · 9.700",
-						"valor": 1.2049839128436377
+						"valor": 1.2049824159524765
 					}
 				]
 			},
-			"magnitud": 0.08085814730617771,
-			"slug": "directa-concentracion-2026-11",
-			"revision": 1,
-			"publicada": "2026-12-22"
+			"magnitud": 0.08085804686015123,
+			"desdeVersion": 4,
+			"slug": "directa-concentracion-2026-11-r2",
+			"revision": 2,
+			"publicada": "2026-12-30"
 		},
 		{
 			"id": "directa-distribucion",
@@ -594,7 +596,7 @@
 				"¿Cuántos contratos directos figuran con ofertas?",
 				"La contratación directa también tiene una modalidad con ofertas"
 			],
-			"resumen": "SECOP II clasifica 5.361 de 804.990 contratos directos como «con ofertas».",
+			"resumen": "SECOP II clasifica 5.361 de 804.991 contratos directos como «con ofertas».",
 			"contexto": "Contamos contratos firmados desde enero con valor positivo, incluidos los directos con ofertas. Una proporción alta no demuestra irregularidades. La etiqueta de la modalidad no indica cuántos proponentes participaron.",
 			"fuentes": [
 				{
@@ -608,13 +610,14 @@
 			"pie": "Contratación directa con ofertas sobre el total de directos",
 			"grafico": {
 				"tipo": "waffle",
-				"porcentaje": 0.6659710058510043,
+				"porcentaje": 0.6659701785485801,
 				"nombre": "de los directos con ofertas"
 			},
-			"magnitud": 0.006659710058510043,
-			"slug": "directa-ofertas-2026-11",
-			"revision": 1,
-			"publicada": "2026-12-22"
+			"magnitud": 0.0066597017854858,
+			"desdeVersion": 4,
+			"slug": "directa-ofertas-2026-11-r2",
+			"revision": 2,
+			"publicada": "2026-12-30"
 		},
 		{
 			"id": "deficit",
